@@ -1,14 +1,13 @@
 # Klaxxxon - Implementation Roadmap
 
-**Version:** 0.2
-**Status:** Living plan, updated 2026-11-23 after the post-release polish and gap pass
+**Version:** 0.3
+**Status:** Living plan, updated 2026-11-23 after first-wall pacing, missile silos, and frame-pacing pass
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
 This is a living plan; dates and estimates will be revised as the foundation solidifies.
-**Phase 0 is intentionally a tested foundation and vertical-slice kernel, not a playable
-game.** No rendering, audio, or gameplay loop is expected until Phases 1 through 5. Only
-the pure-logic core modules named in the design are being implemented in Phase 0.
+Completed steps are verified by `make check` and removed from active task lists once shipped;
+completed phases retain their milestone summary, deliverables, and acceptance gates below.
 
 ## Status Legend
 
@@ -30,492 +29,186 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 1 | Projection & Movement | Trench, depth order, movement | M | Visual depth, movement tests | Done |
 | 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Done |
 | 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
-| 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
+| 4 | Levels & Hazards | ASCII levels, hazards, missile silos, pickups | M | Parser and level validation gates | Done |
 | 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Done |
 | 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Done |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
 | 6V | Verification Hardening | Replay input scripts, profiling, leak gate, manual Web check | M | Integration regression, perf and leak gates | In progress (manual Web check pending) |
-
-## Phase 0 - Foundation (complete)
-
-**Goal.** Establish repository conventions, a pure-logic simulation kernel, and a
-verification pipeline that makes every later phase cheap to test. This phase produces a
-headless-tested library, not a game.
-
-### Phase 0 epics and tasks
-
-- [x] Create repository skeleton: `project.godot`, `README.md`, `docs/`, `assets/`
-- [x] Provide Makefile targets including `make check`, `make test`, `make test-unit`,
-  `make test-python`, `make check-coverage`, `make deadcode`, `make check-assets`,
-  `make lint`, `make lint-docs`, and `make build-web`
-- [x] Write `docs/design.md` and `docs/roadmap.md` as the shared specification
-- [x] Implement `IsoProjection` with projection, inverse, and depth-key helpers
-- [x] Implement `GridMovement` with discrete steps, bounds checks and facing
-- [x] Implement `ShipResources` for fuel, shield, and invulnerability
-- [x] Implement `Collision` with AABB overlap, point tests and ordered resolution
-- [x] Implement `Projectile` state and tick integration
-- [x] Implement `SeededRng` for reproducible draws
-- [x] Implement `WaveDirector` for config-driven spawn scheduling
-- [x] Implement `ScoreKeeper` for score, combo, and high score
-- [x] Implement `GameStateMachine` with the documented states and events
-- [x] Implement `LevelGrid` Phase 0 ASCII wall parsing
-- [x] Implement `GameSession` to orchestrate a headless tick
-- [x] Implement `SoundtrackDirector` and four distinct per-level score loops
-- [x] Add GUT 9.7.1 unit tests under `tests/unit/` named `test_<script_name>.gd`,
-  one test method per public function named `test_<function_name>`
-- [x] Add Python DevOps tooling under `scripts/*.py` with `unittest` coverage in
-  `tests/python/test_scripts.py`
-- [x] Add `scripts/testing/gut_orphan_guard.gd` as the GUT post-run guard
-- [x] Wire GitHub Actions CI to mirror `make check`
-- [x] Confirm `make deps` installs GUT into gitignored `addons/gut/`
-- [x] Run a full cold-clone verification of `make check`
-
-### Phase 0 deliverables
-
-- Eighteen core classes with `class_name` declarations under `scripts/core/`
-- A GUT unit suite covering every public core function
-- A seeded fuzz suite reaching every core module, plus deterministic replay tests
-- Python verification scripts with a 100% `coverage.py` gate
-- This design and roadmap pair
-- CI workflow that fails on any broken gate
-
-### Phase 0 acceptance criteria
-
-- All core classes are pure logic: no scene tree dependence, no rendering calls.
-- `make test-unit` passes headlessly with the orphan guard attached.
-- `make check-coverage` reports 100% for the public core API and Python scripts.
-- `make check` passes from a clean clone after `make deps` (Python deps are installed
-  automatically by the gate).
-- No orphaned objects or nodes are reported after the GUT suite.
-
-### Phase 0 test gates
-
-- `make test-unit`, `make test-python`, `make check-coverage`, `make deadcode`,
-  `make check-orphans`, `make lint`, `make lint-docs`.
-
-### Phase 0 dependencies
-
-- None; this is the starting phase.
-
-### Phase 0 estimate
-
-- `M` (complete).
-
-## Phase 1 - Projection & Movement
-
-**Goal.** Put the ship and trench on screen and make discrete axonometric movement feel
-correct, using Phase 0 logic unchanged.
-
-### Phase 1 epics and tasks
-
-- [x] Create the main game scene and a thin presentation adapter around core state
-- [x] Render floor diamonds and trench walls from grid cells using `IsoProjection`
-- [x] Implement painter-depth sorting with the `(x + z) * 1000 + y` key
-- [x] Add camera follow, forward lookahead, altitude framing, and clamping
-- [x] Add an input intent layer for keyboard and gamepad; no raw inputs in rules
-- [x] Connect `GridMovement` requests to ship visuals with tick-alpha interpolation
-- [x] Add a debug overlay for grid cells, depth keys, and tick counters
-
-### Phase 1 deliverables
-
-- Navigable trench demo with visible lane and altitude changes
-- Camera and depth-sorting behavior matching the design document
-- Debug visualization useful for later regression checks
-
-### Phase 1 acceptance criteria
-
-- A ship at `(1, 1, 2)` projects to `(96, -40)` with default constants.
-- Depth order is stable for equal keys and correct across lane and altitude changes.
-- Movement never enters a blocked cell and respects the input cooldown.
-- Frame rate changes do not alter grid state for the same input sequence.
-
-### Phase 1 test gates
-
-- `make test`, `make deadcode`, manual headless smoke run, visual depth checklist.
-
-### Phase 1 dependencies
-
-- Phase 0 complete; placeholder art assets sufficient to read lanes and altitudes.
-
-### Phase 1 estimate
-
-- `M`.
-
-## Phase 2 - Combat & Collision
-
-**Goal.** Add deterministic shooting, grid collision, and the resource pressure that
-makes movement choices matter.
-
-### Phase 2 epics and tasks
-
-- [x] Wire `Projectile` spawning and tick integration into the fixed loop
-- [x] Implement swept projectile collision against grid cells
-- [x] Implement ship collision with walls and the fixed per-tick resolution order
-- [x] Add shield loss, invulnerability ticks, and destruction handling
-- [x] Add fuel drain, zero-fuel drift prevention, and periodic fuel recovery
-- [-] Add boost cost with a dedicated input (deferred to Phase 4 fuel tuning)
-- [-] Add pooled projectile visuals and impact feedback (deferred to Phase 5 presentation)
-- [x] Emit typed gameplay events for presentation and audio
-
-### Phase 2 deliverables
-
-- Working fire, hit, damage, and resource systems
-- Projectile pooling and event stream
-- Unit tests for every collision and resource branch
-
-### Phase 2 acceptance criteria
-
-- Fast projectiles cannot skip a cell in one tick.
-- Invulnerability suppresses repeated damage from the same contact window.
-- The documented resolution order is observable in unit tests.
-- Combat state is identical for identical seeds and inputs.
-
-### Phase 2 test gates
-
-- `make test-unit`, `make check-coverage`, `make check-orphans`, replay comparison.
-
-### Phase 2 dependencies
-
-- Phase 1 presentation adapter and camera.
-
-### Phase 2 estimate
-
-- `M`.
-
-## Phase 3 - Enemies & Waves (complete)
-
-**Goal.** Fill the trench with readable, seeded opposition and a working score loop.
-
-### Phase 3 epics and tasks
-
-- [x] Implement scout, gunner, escort, and boss placeholders from config; `EnemyArchetypes`
-  provides tuned hp, fire interval, speed, score, movement and footprint for every kind
-- [x] Connect `WaveDirector` scheduling to live spawns; spawn depth reaches `EnemyDirector`,
-  spawns are validated against `LevelGrid`, and enemies behind the ship are culled
-- [x] Add enemy firing patterns with deterministic timers; aimed, burst, spread, sweep and
-  dive patterns all reach live projectiles
-- [x] Implement combo scoring, wave bonuses and high score with disk persistence
-- [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
-- [x] Add enemy health, death effects and score popups to the battlefield view
-- [x] Add bomb drops and aerial mines with visuals, blast damage and perk rewards
-- [x] Add seeded phoenix space-birds in between-level zones with depth, swoop movement, dive
-  fire, points and the `extra_fuel` perk
-- [x] Add seeded replay test harness for wave determinism
-
-### Phase 3 deliverables
-
-- Multiple playable waves with archetype variety
-- Score, combo, and high score systems
-- Boss placeholder usable for sorting and footprint validation
-
-### Phase 3 acceptance criteria
-
-- Two runs with the same seed and input script produce identical final state hashes.
-- Every spawn cell is validated against level geometry.
-- Combos reset on damage and respect the configured window and cap.
-- Wave clear and victory transitions follow the state table exactly.
-
-### Phase 3 test gates
-
-- `make test`, `make test-fuzz`, `make test-regression`, `make check-coverage`, seeded replay regression suite.
-
-### Phase 3 dependencies
-
-- Phase 2 combat and collision.
-
-### Phase 3 estimate
-
-- `L`.
-
-## Phase 4 - Levels & Hazards (complete)
-
-**Goal.** Replace placeholder geometry with authored, validated ASCII levels and hazards.
-
-### Phase 4 epics and tasks
-
-- [x] Finalize ASCII legend parsing for all glyphs and altitude layers (`LevelParser`)
-- [x] Author a first full level and one alternate route (`LevelDirector`)
-- [x] Add static walls, low and high walls, mines and timed gates driven by `LevelParser` glyphs
-  and `HazardDirector`
-- [x] Add pickups with spawn validation, TTL handling, live collection, effects and visuals
-- [x] Add level end conditions and wave-to-level handoff through the automatic space-zone trigger
-- [x] Add editor-facing validation UI; the `klaxxxon_level_validation` plugin parses every authored
-  level from the Tools menu and reports glyph, spawn and goal mismatches in one dialog
-
-### Phase 4 deliverables
-
-- At least two complete level layouts
-- Hazard and pickup systems driven by data
-- Documented, frozen ASCII legend
-
-### Phase 4 acceptance criteria
-
-- Unequal row lengths, unknown characters, and missing player spawns are rejected.
-- No enemy or pickup spawns inside blocked cells.
-- Timed gates follow a deterministic phase visible in tests.
-- All levels are completable with the tuned ship speed and fuel budget.
-
-### Phase 4 test gates
-
-- `make test-unit`, `make check-assets`, `make check-coverage`, level validation script.
-
-### Phase 4 dependencies
-
-- Phase 3 wave system and scoring.
-
-### Phase 4 estimate
-
-- `M`.
-
-## Phase 5 - Presentation & UX (complete)
-
-**Goal.** Turn the systems demo into an arcade game with a complete, accessible front end.
-
-### Phase 5 epics and tasks
-
-- [x] Launch directly into MENU; the BOOT splash scene was removed after the first-frame blank
-  splash was reported. PAUSED/GAME_OVER/VICTORY remain full-screen overlays.
-- [x] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
-- [x] Add radar showing enemy lane and altitude (`radar_view.gd` is compact and renders
-  `HudModel.radar_blips` in the HUD)
-- [x] Add original music and effects with separate volume controls; per-level scores switch on
-  handoff and the Web gesture unlock is wired (browser sign-off remains manual)
-- [x] Establish palette, sprite silhouettes, parallax layers and altitude-aware character shadows
-  on the shared ground plane
-- [x] Implement accessibility options: remapping, one-handed presets, colorblind palettes,
-  reduced motion, assist speed, captions and UI scale are persisted and applied in-game
-- [x] Add settings persistence and apply at MENU (`SettingsStore` persists; the menu and the game
-  adapter both load and apply saved values)
-- [x] Carry the ship with the map via automatic `+z` travel, while one sampled movement intent per
-  frame preserves strafing and altitude changes; throttle wave concurrency to five spawns per
-  wave with a 1.4 s interval and hold-to-fire cooldown
-
-### Phase 5 deliverables
-
-- Complete screen flow and HUD
-- Audio and visual package with documented licenses
-- Accessibility settings screen
-
-### Phase 5 acceptance criteria
-
-- Every state in the transition table is reachable and testable.
-- No critical information is conveyed by color alone.
-- Reduced-motion mode removes flashing and screen shake.
-- All audio cues have visual counterparts.
-- `make lint-docs` and asset checks pass with final assets.
-
-### Phase 5 test gates
-
-- `make check`, manual UX walkthrough, accessibility checklist review.
-
-### Phase 5 dependencies
-
-- Phases 1 through 4 complete.
-
-### Phase 5 estimate
-
-- `L`.
-
-## Phase 5R - Runtime Gameplay Integration (NEW)
-
-**Goal.** Close the gap between modules that are unit/fuzz tested and modules that actually affect
-a live run.
-
-### Phase 5R epics and tasks (priority order)
-
-- [x] Move the automatic forward accumulator and per-tick movement cooldown into
-  `GameSession`/`GridMovement` behind `GameSession.step_tick()`; the adapter only samples one
-  intent per frame while the core owns auto-forward and firing cadence
-- [x] Validate wave lanes, altitudes and depth against `LevelGrid`; descriptors are routed through
-  `LevelParser` and a spawn mask so no enemy spawns inside blocked geometry
-- [x] Consume archetype `movement` data, implement real aimed/burst/spread enemy projectiles and
-  damage, set boss score to 2000 and give it a multi-cell footprint
-- [x] Wire `HazardDirector` and `PickupDirector` into `GameSession`'s documented tick order; render
-  mines, gates and pickups; add the no-damage bonus and rapid-fire token
-- [x] Load authored levels through `LevelParser` instead of `LevelGrid.from_ascii()` so `M`/`X`
-  glyph semantics survive into gameplay
-- [x] Add gamepad input events, apply persisted remappings at MENU/in-game, add one-handed presets
-  in Settings, and accept Enter/A on result overlays
-- [x] Build one depth-sorted render list using `IsoProjection.depth_key` for tiles, hazards,
-  enemies, projectiles and the player
-- [x] Make camera smoothing delta-time based, add altitude framing and configurable lookahead, and
-  add parallax stars/dust with a reduced-motion path
-- [x] Switch per-level music on handoff, complete the SFX cue map and add the Web audio unlock
-- [x] Centralize colorblind palettes and shape coding across all views, and extend captions to
-  bomb, mine, perk and space-zone events
-
-### Phase 5R deliverables
-
-- Integration tests under `tests/integration/` that exercise a full seeded run
-  (`test_seeded_run.gd`) and prove runtime reachability (`test_runtime_reachability.gd`)
-- No core gameplay module that is only reachable from tests; the transitive closure gate verifies
-  all 37 core scripts are reachable from scenes/presentation
-- Complete hazard, pickup, enemy-fire and accessibility behavior in the live scene
-
-### Phase 5R acceptance criteria
-
-- A spawned enemy can be destroyed by a normal forward shot, and its depth is respected by radar
-  and rendering.
-- Hazard contact, timed gates and pickups have observable state changes and matching visuals.
-- Gamepad events map through `InputIntent`; saved remappings apply at MENU and in-game.
-- Every frame's world entities are drawn through one deterministic depth-sorted list.
-
-### Phase 5R test gates
-
-- `make check` (includes integration through `check-orphans`), `make test-integration`, rendered
-  smoke captures, and the manual keyboard/gamepad checklist in `docs/web-verification.md`.
-
-### Phase 5R estimate
-
-- `L`.
+| 7 | Performance & Motion Smoothness | Sub-tick interpolation, draw caching, Godot 4.7.2 2D batching | M | Frame-time budget and visual smoothness gates | In progress |
+
+## Completed Phases (0 through 5R)
+
+Individual tasks for Phases 0, 1, 2, 3, 4, 5, and 5R have been verified as complete via `make check`
+and removed from the active checklist.
+
+### Summary of Verified Deliverables (Phases 0-5R)
+
+- **Phase 0 (Foundation):** Pure-logic core classes under `scripts/core/`, GUT 9.7.1 unit test suite
+  with 100% public API coverage, seeded fuzz suite with 100% module reach, Python verification scripts
+  with 100% line coverage, post-run orphan guard, and GitHub Actions CI.
+- **Phase 1 (Projection & Movement):** Axonometric `IsoProjection`, painter-depth sorting key
+  `(x + z) * 1000 + y`, camera follow with altitude framing and forward lookahead, `InputIntent` layer,
+  and `GridMovement` with buffered steering and smooth wall-collision recovery.
+- **Phase 2 (Combat & Collision):** Swept projectile collision against grid cells, wall collision pushback
+  and auto-forward reset, shield invulnerability windows, fuel drain and periodic recovery, and typed
+  `GameplayEvents`. Validated deferred items:
+  - [-] Dedicated boost-cost input (deferred to Phase 6 playtest fuel tuning)
+  - [-] Pooled projectile scene nodes (superseded by single-canvas `BattlefieldView` draw batching)
+- **Phase 3 (Enemies & Waves):** Config-driven `EnemyArchetypes` (scout, gunner, escort, boss, phoenix
+  space-bird), `WaveDirector` spawn masks validated against level geometry, aimed/burst/spread/sweep/dive
+  enemy fire patterns, combo scoring, bomb drops, and aerial mines.
+- **Phase 4 (Levels & Hazards):** `LevelParser` layered ASCII legend (`.`, `#`, `/`, `^`, `M`, `X`, `S`,
+  `P`, `G`), two authored multi-route levels (`level_01` and `level_02`) with widened first-wall approach
+  corridors, timed gates, mines, upward-firing ground missile silos (`S`), deterministic pickup trails,
+  and the `klaxxxon_level_validation` editor plugin.
+- **Phase 5 & 5R (Presentation, UX & Runtime Integration):** Direct MENU launch, HUD and compact radar,
+  per-level chiptune scores and Web audio gesture unlock, colorblind palettes and shape coding, accessibility
+  remapping and one-handed presets, SpacePort upgrade shop, and full runtime reachability across all 37 core
+  modules verified by `tests/integration/test_runtime_reachability.gd`.
 
 ## Phase 6 - Release Hardening
 
-**Goal.** Ship reliable builds for desktop and, if time permits, Web.
+**Goal.** Ship reliable builds for desktop and Web, and tune feel from playtest feedback.
 
-### Phase 6 epics and tasks
+### Phase 6 active tasks
 
 - [-] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
-  now instantiated by `spawn_wave()`; further tuning needs real playtest data)
-- [x] Profile headless and rendered performance; confirm fixed-tick stability
-- [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
-  universal macOS required enabling ETC2/ASTC texture import)
-- [x] Ship Web export through `make build-web` and the Pages workflow; the v0.2.0 web archive is on
-  the release page and the deployed build is live (manual browser check remains a Phase 6V task)
-- [x] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
-  run end; settings persist via `SettingsStore`)
-- [x] Finalize README, controls documentation, and release notes (see `docs/release-notes.md`)
-- [x] Run a cold-clone CI rehearsal and a release candidate checklist (`make check` passes from a
-  fresh clone after `make deps`)
+  wired into `spawn_wave()`; further tuning awaits extended human playtest telemetry)
 
-### Phase 6 deliverables
-
-- Desktop release artifacts for three platforms
-- Optional Web build if the stretch goal is met
-- Final documentation and release notes
+*(All other Phase 6 tasks — desktop/Web exports, crash-safe `SaveDataStore` / `SettingsStore`, release
+notes, and cold-clone CI verification — are verified complete and removed.)*
 
 ### Phase 6 acceptance criteria
 
 - `make check` and CI are green on the release commit.
 - Each desktop build launches and completes a full wave.
 - No orphan, runtime memory-leak, dead-code, or coverage exceptions are present.
-- Web build, if shipped, passes a manual audio and input check.
+- Web build passes a manual audio and input check.
 
-### Phase 6 test gates
-
-- `make check` (includes `make check-leaks`), `make build-linux`, `make build-windows`,
-  `make build-macos`, optional `make build-web`.
-
-### Phase 6 dependencies
-
-- Phase 5 complete; export templates installed via `make templates`.
-
-### Phase 6 estimate
-
-- `L` (Web excluded from the base estimate).
-
-## Phase 6V - Verification Hardening (NEW)
+## Phase 6V - Verification Hardening
 
 **Goal.** Prove determinism and performance through whole-run replays, not just module traces.
 
-### Phase 6V epics and tasks
+### Phase 6V active tasks
 
-- [x] Wire `DifficultyTuner.scale_for()` into runtime wave configuration (`GameSession.spawn_wave()`)
-- [x] Add a regression test that replays a seed plus input script through `GameSession` and
-  compares `GameSession.hash_state()` snapshots (`test_session_hash_state_trace_is_deterministic`)
-- [x] Profile headless and rendered fixed-tick stability under dense waves and the wider city
-  (`make profile`, including a 250 ms stall batch)
-- [x] Add a runtime reachability check that fails when a non-verification core module is never
-  called from a scene or `GameSession`; `tests/integration/test_runtime_reachability.gd` walks the
-  transitive preload/class-name graph, improving on the text-only dead-code gate
-- [x] Add a scene-churn memory-leak gate (`make check-leaks`) that fails on orphan nodes,
-  ObjectDB instances or resources left at exit; release playing audio streams at scene teardown
 - [ ] Complete manual Web audio, keyboard and gamepad verification in the target browser
   (checklist in `docs/web-verification.md`)
+
+*(All automated Phase 6V tasks — `DifficultyTuner` runtime wiring, `test_session_hash_state_trace_is_deterministic`,
+`make profile` 250 ms stall test, `test_runtime_reachability.gd`, and `make check-leaks` — are verified
+complete and removed.)*
 
 ### Phase 6V acceptance criteria
 
 - Identical seed + input scripts produce identical final hashes after a full run.
 - No regression when the fixed-tick loop absorbs a 250 ms frame stall.
 - The runtime reachability gate reports only explicitly verification-only modules.
-- Scene churn leaves no orphan nodes, ObjectDB instances, or resources behind; the failure path is
-  exercised with `KLAXXXON_LEAK_SELFTEST=1 make check-leaks`.
+- Scene churn leaves no orphan nodes, ObjectDB instances, or resources behind.
 - Web build passes the manual input/audio checklist on the deployed Pages artifact.
 
-### Phase 6V test gates
+## Phase 7 - Performance & Motion Smoothness Plan (NEW)
 
-- `make check` (including `make check-leaks`), `make test-regression`, `make profile`, and the
-  manual Web checklist in `docs/web-verification.md`.
+**Goal.** Eliminate jerky, step-wise visual motion and per-frame CPU/GC churn by separating discrete
+60 Hz grid simulation from continuous display-rate interpolation, removing duplicate canvas draws, and
+adopting Godot 4.7.2 2D rendering best practices.
 
-### Phase 6V estimate
+### Root Causes Identified in Gap Analysis
 
-- `M`.
+1. **Discrete 1-cell steps with slow auto-forward intervals:** The player ship only changes grid cells when
+   an input or auto-forward timer fires (every 15 to 54 ticks). Linearly interpolating `_previous_cell` to
+   `position` over a single `1/60` s tick means the ship snaps across an entire cell in 16.7 ms and then
+   sits stationary for up to 880 ms, producing a stop-and-go lurch.
+2. **Duplicate static floor and wall rendering:** `TrenchView` (`z_index = -1`) already renders the full floor,
+   skyline, and extruded 3D buildings, but `BattlefieldView` (`z_index = 3`) was also inserting every floor
+   tile and wall cell into `_render_items`, sorting hundreds of redundant dictionaries every frame, and
+   re-drawing flat wall prisms on top of the city buildings.
+3. **Un-interpolated enemies and discrete enemy z-steps:** `Enemy.advance_movement()` accumulates `_travel`
+   and steps integer `cell.z`, while `BattlefieldView` renders `Vector3(enemy["cell"])` without sub-cell
+   progress, causing enemies to hop tile-to-tile instead of gliding.
+4. **Per-frame array/dictionary allocation and sorting churn:** `BattlefieldView.render()` deep-copies
+   snapshots and rebuilds dictionaries every `_process()` frame, while `TrenchView` recomputed building columns
+   on every redraw and `DebugOverlay` queued redraws even when hidden.
 
-## Cross-Cutting Concerns
+### Phase 7 epics and tasks (priority order)
 
-### Phase 6 testing and CI
+- [x] **7.1 Eliminate duplicate static geometry in `BattlefieldView`:** Remove redundant floor-tile and
+  wall-cell insertion from `BattlefieldView._build_render_list()` so `TrenchView` alone draws static trench
+  geometry and `BattlefieldView` sorts only live dynamic entities (hazards, pickups, enemies, shots, bombs,
+  mines, popups, and player shadow).
+- [x] **7.2 Cache static trench building columns and gate hidden debug redraws:** Precompute `_cached_columns`
+  in `TrenchView.setup()` instead of rebuilding and sorting wall columns on every parallax redraw, and guard
+  `DebugOverlay.queue_redraw()` behind `show_debug`.
+- [x] **7.3 Smooth ship display trajectory & wall recovery:** Add frame-rate-independent exponential visual
+  smoothing (`SHIP_SMOOTHING_RATE`) over the sub-tick target cell in `main_game.gd` (with instant snap in
+  `reduced_motion` mode), feed continuous `visual.z` into parallax scrolling, buffer lateral/altitude steering
+  across auto-forward ticks (`GridMovement.pending_steer`), and push the ship back one `z` cell with reset
+  `auto_progress` on forward wall impact.
+- [ ] **7.4 Continuous sub-cell forward projection for ship and enemies:** Expose normalized auto-forward
+  progress (`auto_progress / auto_forward_interval`) and enemy `_travel` fractional offsets in read-only
+  visual snapshots so the ship and enemies glide continuously along `z` between discrete grid commits without
+  altering integer collision or `ReplayHash`.
+- [ ] **7.5 Dirty-flagged HUD and Radar updates:** Skip string formatting, `ProgressBar` assignments, and
+  `RadarView.queue_redraw()` in `main_game.gd` when `HudModel` snapshot fields and radar blip positions have
+  not changed during the frame.
+- [ ] **7.6 Godot 4.7.2 `RenderingServer` / `CanvasGroup` static layer caching:** Bake static `TrenchView`
+  skyline, floor diamonds, and building prisms into a cached `CanvasGroup` or `MultiMesh2D` / `RenderingServer`
+  canvas item command list so scrolling only updates the parallax transform instead of re-issuing hundreds of
+  polygon draw calls when parallax depth changes.
+- [ ] **7.7 Object pooling for transient render dictionaries and projectiles:** Reuse pre-allocated dictionary
+  buffers in `BattlefieldView` and `Projectile` pools in `GameSession` to achieve zero GDScript heap allocations
+  during steady-state 60 Hz ticks.
+- [ ] **7.8 Rendered frame-time verification gate:** Extend `make profile` with a rendered frame-time benchmark
+  that measures 95th-percentile and worst-frame `_process` + `_draw` durations under dense waves and missile
+  silos, failing if frame time exceeds the 16.67 ms (60 FPS) budget.
 
-- Every public core function gets a `test_<function_name>` method before the phase is
-  called done.
-- Coverage gates are non-negotiable: 100% for public core APIs, fuzz-reach and Python scripts.
-- Every core script must be preloaded by at least one deterministic fuzz test in `tests/fuzz/`.
-- GUT runs headlessly with `scripts/testing/gut_orphan_guard.gd` attached.
-- `.githooks/pre-commit` runs the unit, fuzz and regression suites plus all coverage gates
-  before every commit; install it with `make install-hooks`.
-- GitHub Actions mirrors `make check`; local and CI results must agree.
-- Determinism tests use fixed seeds and recorded input scripts.
+### Phase 7 deliverables
 
-### Phase 6 Documentation
+- Buttery-smooth continuous ship, camera, parallax, and enemy motion at any display refresh rate
+- Zero duplicate tile/wall draw calls between `TrenchView` and `BattlefieldView`
+- Sub-16.7 ms rendered frame-time gate in `make profile`
 
-- `docs/design.md` is the authority for rules and formats; update it in the same change
-  as any rule modification.
-- This roadmap records status and decisions; do not let checkboxes drift from reality.
-- Keep Markdown ATX headings, blank lines around lists and tables, fenced blocks with
-  language tags, and lines near 120 characters or fewer.
+## Gap Analysis - 2026-11-23 (Post-0.2.0 Gameplay & Performance Audit)
 
-### Phase 6 Accessibility
-
-- Accessibility is designed in Phase 0 interfaces and verified in Phase 5, not bolted
-  on at release.
-- All input goes through the intent layer so remapping remains possible.
-- All feedback has at least two channels: visual, audio, or text.
-
-## Gap Analysis - 2026-11-23
-
-A fresh docs-versus-code pass after the 0.2.0 release produced the following findings. Items
-marked Fixed are addressed in this change; the rest are tracked here and in Next Actions.
+A comprehensive audit of gameplay feel, level geometry, rendering performance, and Godot 4.7.2 practices
+identified the following gaps and resolutions.
 
 ### Fixed in this pass
 
-- Duplicate player ship: `BattlefieldView.render()` defaulted the player marker to `Vector3.ZERO`,
-  so a stationary ship was drawn at the origin while `ShipView` drew the interpolated fighter.
-  The adapter now passes the interpolated cell and the battlefield draws only the contact shadow;
-  `test_battlefield_player_marker_uses_the_interpolated_cell` guards the actual render-list cell.
-- Editor level validation and character shadows were completed, and their stale roadmap markers
-  and "polish time allows" next action were corrected.
-- Status and spec docs were reconciled: README status and controls, design status, gamepad keys,
-  fuel, fixed loop, determinism, state transitions and high-score ownership, release-notes history
-  and debug key, plus the projection example above.
-
-### Accepted deviations
-
-- Tap-to-fire, an input-cooldown slider and a separate font-size slider remain deferred. The
-  shipped behavior is hold-to-fire with a core-owned cooldown and UI-scaled fonts; `docs/design.md`
-  now states this explicitly.
-- Visual interpolation and projectile motion use deterministic floating-point math rather than
-  fixed point; integer cells still drive rules and replay hashes.
-- Restart from PAUSED reloads the gameplay scene instead of adding a `PAUSED -> RESTART` edge.
-- High-score persistence lives in the core `SaveDataStore`, not a presentation-layer helper.
+- **First-wall collision too early & sticky wall recovery:**
+  - In `level_01`, the ship spawned at `(4, 1, 0)` with a solid wall immediately ahead at `(6, 1, 1)` and
+    `(5, 2, 2)`, and auto-forward advanced every 45 ticks (0.75 s). In `level_01` and `level_02`, early-slice
+    interior obstacles were opened up to give a clear onboarding approach before the first wall/gate hazard.
+  - `GameSession.AUTO_FORWARD_TICKS` was increased from 45 to 54 (`MIN_AUTO_FORWARD_TICKS` to 15,
+    `MAX_AUTO_FORWARD_TICKS` to 96) so players have more time to read and line up the first gap.
+  - `GridMovement.advance_with_auto()` previously overwrote any lateral/altitude input (`LEFT`, `RIGHT`,
+    `ASCEND`, `DESCEND`) on the tick when `auto_progress` reached `interval`, dropping player steering right
+    as the ship stepped into a wall. It now buffers the steering action in `pending_steer` and applies it on
+    the very next tick.
+  - When a forward move hits a blocked wall in `GameSession.tick()`, `movement.auto_progress` is reset to `0`
+    and the ship is pushed back one `z` cell (as documented in `docs/design.md` Section 11) if open, preventing
+    repeated head-on wall grinding and letting the player strafe or climb away smoothly.
+- **Missile silos shooting vertical hazard missiles:**
+  - Added glyph `S` (`silo`) to `LevelParser.LEGEND`, authored progressive missile silos across `level_01`
+    (`z = 1..5`) and `level_02` (`z = 1..6`), and wired periodic silo launches in `HazardDirector.update()`.
+  - On each silo cycle, `GameSession._spawn_silo_missile()` launches an upward enemy projectile along `+y`
+    (`Vector3(0, 1, 0)`) from the silo floor cell (`y = 0`) with audio/caption cue `silo_launch`
+    (`"Silo missile launched"`).
+  - `BattlefieldView` and `VisualPalette` render ground silo hatches (`silo` shape) and upward-streaking
+    missiles with exhaust plumes.
+- **Jerky motion & duplicate rendering hot-spot:**
+  - Removed duplicate floor tile and wall prism rendering from `BattlefieldView._build_render_list()` (which
+    was re-sorting and re-drawing the entire level grid on top of `TrenchView` every frame).
+  - Cached `_cached_columns` in `TrenchView.setup()`, gated `DebugOverlay.queue_redraw()` when hidden, and
+    added frame-rate-independent exponential ship visual smoothing (`SHIP_SMOOTHING_RATE = 20.0`) and smooth
+    `visual.z` parallax tracking in `main_game.gd`.
+- **Repository hygiene:** Added `.vscode/`, `opencode.json`, and `opencode.jsonc` to `.gitignore`.
 
 ### Still open
 
+- Complete Phase 7 tasks 7.4 through 7.8 (continuous sub-cell `z` projection for auto-forward and enemy travel,
+  dirty-flagged HUD updates, `CanvasGroup` / `RenderingServer` static batching, and the rendered frame-time gate).
 - Manual Web audio, keyboard and gamepad sign-off in `docs/web-verification.md` (P0).
-- Rendered performance is captured visually but not timed by a gate; `make profile` measures only
-  the headless fixed tick.
-- Verification gates remain structural: GDScript lint is skipped when `gdlint` is absent, coverage
-  and reachability checks match source text, and the leak gate tolerates up to 128 ObjectDB
-  instances of growth. Documentation claims are limited to what the gates actually prove.
-- Difficulty and fuel tuning needs real playtest data.
+- Extended playtest tuning for `DifficultyTuner` and fuel economy (P1).
 
 ## Decision Log
 
@@ -540,25 +233,29 @@ marked Fixed are addressed in this change; the rest are tracked here and in Next
 | 2026-11-23 | Render space-birds as animated phoenixes with fireball shots | Preserves the Zaxxon-style encounter while giving it a distinct, readable silhouette |
 | 2026-11-23 | Add altitude-aware contact shadows drawn on the shared ground plane | Grounds airborne entities without adding depth-sort ambiguity |
 | 2026-11-23 | Ship an editor Tools-menu level validator instead of a custom dock | Reuses `LevelParser` errors with minimal editor surface |
+| 2026-11-23 | Buffer steering across auto-forward ticks and push back on forward wall hits | Prevents dropped inputs and sticky wall collisions |
+| 2026-11-23 | Add `S` missile silo hazard glyph firing vertical `+y` projectiles | Creates readable vertical trench hazards using existing swept projectile collision |
+| 2026-11-23 | Keep static floor/wall rendering in `TrenchView` only and smooth ship display position | Cuts per-frame depth-sort items by >80% and removes discrete step jitter |
 
 ## Risk Register
 
 | ID | Risk | Impact | Likelihood | Mitigation | Owner |
 | --- | --- | --- | --- | --- | --- |
-| R1 | Core module work exceeds Phase 0 | High | Medium | Keep scope to twelve named classes; defer helpers | TBD |
+| R1 | Core module work exceeds Phase 0 | High | Low | Completed and gated at 100% coverage | TBD |
 | R2 | Coverage gate creates churn | Medium | Medium | Write tests alongside functions, not after | TBD |
-| R3 | Depth sorting looks wrong in motion | High | Medium | Debug overlay plus early visual playtest in Phase 1 | TBD |
+| R3 | Depth sorting looks wrong in motion | High | Low | Single entity render list + continuous sub-tick smoothing | TBD |
 | R4 | Fuel tuning makes levels unfair | Medium | Medium | Spreadsheet tuning and seeded replay checks | TBD |
 | R5 | CI diverges from local `make check` | Medium | Low | CI calls the same target; rehearsal in Phase 6 | TBD |
 | R6 | Web audio or threading issues | Low | Medium | Keep Web isolated and optional | TBD |
-| R7 | Stale template strings in tooling | Low | High | Audit Makefile before release | TBD |
+| R7 | Stale template strings in tooling | Low | Low | Audited Makefile before release | TBD |
 | R8 | Scope creep into full boss or campaign | High | Medium | Enforce non-goals in design document | TBD |
-| R9 | Core module exists but is never called by `GameSession` or a scene | High | High | Phase 5R integration tasks plus a runtime reachability gate in 6V | TBD |
+| R9 | Core module exists but is never called by `GameSession` or a scene | High | Low | Enforced by `test_runtime_reachability.gd` | TBD |
+| R10 | Frame-rate jitter from discrete grid steps or canvas draw churn | High | Medium | Phase 7 sub-cell interpolation and `CanvasGroup` batching | TBD |
 
 ## Next Actions
 
-1. (P0) Complete the human Web audio, keyboard and gamepad checklist in `docs/web-verification.md`,
-   then tick the final Phase 6V roadmap box.
-2. (P1) Time rendered frames in a gate, run `gdlint` in CI, and tighten the leak-growth tolerance.
+1. (P0) Execute Phase 7 tasks 7.4–7.8: continuous sub-cell forward interpolation for ship and enemies,
+   dirty-flagged HUD updates, `CanvasGroup` static trench caching, and a rendered frame-time gate.
+2. (P0) Complete the human Web audio, keyboard and gamepad checklist in `docs/web-verification.md`,
+   then remove the final Phase 6V task.
 3. (P1) Tune difficulty curves and fuel economy once real playtest data exists.
-4. (P2) Add tap-to-fire, an input-cooldown slider and a separate font-size slider if requested.

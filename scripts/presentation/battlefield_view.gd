@@ -56,11 +56,11 @@ func render(session: GameSession, player: Vector3 = Vector3.ZERO) -> void:
 	_shots = []
 	for shot in session.active_projectiles():
 		if shot.active:
-			_shots.append({"position": shot.position, "ttl": shot.ttl})
+			_shots.append({"position": shot.position, "velocity": shot.velocity, "ttl": shot.ttl})
 	_enemy_shots = []
 	for shot in session.active_enemy_projectiles():
 		if shot.active:
-			_enemy_shots.append({"position": shot.position, "ttl": shot.ttl})
+			_enemy_shots.append({"position": shot.position, "velocity": shot.velocity, "ttl": shot.ttl})
 	_hazards = []
 	for hazard in session.hazards.snapshot():
 		var record: Dictionary = hazard.duplicate(true)
@@ -131,20 +131,8 @@ func render_item_count() -> int:
 
 
 func _build_render_list() -> void:
-	## Collect tiles and entities into one sortable list.
+	## Collect entities into one sortable list; TrenchView owns static floor/walls.
 	_render_items = []
-	if _grid != null:
-		var dims: Vector3i = _grid.dimensions()
-		for z in range(dims.z):
-			for x in range(dims.x):
-				_add_item("tile", Vector3(float(x), 0.0, float(z)), {
-					"x": x, "z": z, "width": dims.x,
-				})
-		for cell in _grid.wall_cells():
-			var wall: Vector3i = cell
-			_add_item("wall", Vector3(float(wall.x), float(wall.y), float(wall.z)), {
-				"cell": wall,
-			})
 	for hazard in _hazards:
 		_add_item("hazard", Vector3(hazard.get("cell", Vector3i.ZERO)), hazard)
 	for pickup in _pickups:
@@ -270,6 +258,8 @@ func _draw_hazard(data: Dictionary) -> void:
 		color = Color(color.r, color.g, color.b, 0.30)
 	if kind == "gate":
 		_draw_shape(center, "bar", color, 1.25)
+	elif kind == "silo":
+		_draw_shape(center, "silo", color, 1.0)
 	else:
 		_draw_shape(center, "ring", color, 1.0)
 		if active:
@@ -323,7 +313,16 @@ func _draw_shot(shot: Dictionary) -> void:
 
 func _draw_enemy_shot(shot: Dictionary) -> void:
 	var position: Vector3 = shot["position"]
+	var velocity: Vector3 = shot.get("velocity", Vector3.ZERO)
 	var center: Vector2 = Iso.project(position)
+	if velocity.y > 0.5:
+		var tail: Vector2 = Iso.project(position - Vector3(0.0, 0.5, 0.0))
+		var plume: Color = _color("fireball_glow")
+		var body: Color = _color("hazard_silo")
+		draw_line(tail, center, plume, 3.0)
+		_draw_shape(center, "arrow", body, 0.65)
+		draw_circle(tail, 3.0, _color("fireball_core"))
+		return
 	var tail: Vector2 = Iso.project(position + Vector3(0, 0, 0.6))
 	draw_line(tail, center, _color("enemy_shot"), 2.5)
 	_draw_shape(center, "square", _color("enemy_shot"), 0.45)
@@ -503,6 +502,12 @@ func _draw_shape(center: Vector2, shape: String, color: Color, scale: float) -> 
 			draw_line(center + Vector2(0, -10 * s), center + Vector2(0, 10 * s), color, 3.0)
 		"bar":
 			draw_rect(Rect2(center - Vector2(14 * s, 4 * s), Vector2(28 * s, 8 * s)), color)
+		"silo":
+			draw_arc(center, 10.0 * s, 0.0, TAU, 16, color, 2.5)
+			draw_circle(center, 5.5 * s, Color(0.04, 0.07, 0.12, 0.92))
+			_polygon(center, [
+				Vector2(0, -13) * s, Vector2(4, -3) * s, Vector2(-4, -3) * s,
+			], _color("fireball_core"))
 		"ring":
 			draw_arc(center, 7.0 * s, 0.0, TAU, 16, color, 2.5)
 		"droplet":

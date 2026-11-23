@@ -19,7 +19,7 @@ const CUE_MAP: Dictionary = {
 	"space_zone_complete": "sfx_wave_clear", "space_bird_spawn": "sfx_spawn",
 	"level_load": "sfx_wave_start", "level_advance": "sfx_wave_start",
 	"no_damage_bonus": "sfx_wave_clear", "spawn_rejected": "sfx_warning",
-	"perk": "sfx_wave_clear",
+	"perk": "sfx_wave_clear", "silo_launch": "sfx_enemy_shot",
 }
 
 const CAPTION_MAP: Dictionary = {
@@ -34,7 +34,7 @@ const CAPTION_MAP: Dictionary = {
 	"space_zone_complete": "Space zone cleared", "space_bird_spawn": "Space bird incoming",
 	"level_load": "Level loaded", "level_advance": "Level advanced",
 	"no_damage_bonus": "No-damage bonus", "spawn_rejected": "Spawn blocked",
-	"perk": "Perk gained",
+	"perk": "Perk gained", "silo_launch": "Silo missile launched",
 }
 
 const CHANNELS: Array[String] = ["master", "music", "sfx"]

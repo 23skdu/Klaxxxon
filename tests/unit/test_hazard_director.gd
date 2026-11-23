@@ -22,10 +22,11 @@ func test_load_hazards() -> void:
 		{"kind": "gate", "cell": Vector3i(4, 0, 0), "period": 0.0},
 		{"kind": "gate", "cell": Vector3i(5, 0, 0), "period": 3.0, "phase": 1.0},
 		{"kind": "gate", "cell": Vector3i(6, 0, 0)},
+		{"kind": "silo", "cell": Vector3i(7, 0, 0), "period": 1.5, "phase": 0.5},
 		"not a dictionary",
 	]
 	director.load_hazards(source)
-	assert_eq(director.hazards.size(), 6)
+	assert_eq(director.hazards.size(), 7)
 	assert_eq(director.elapsed, 0.0)
 	assert_eq(director.hazards[0]["kind"], "mine")
 	assert_eq(director.hazards[0]["cell"], Vector3i(1, 0, 0))
@@ -38,8 +39,12 @@ func test_load_hazards() -> void:
 	assert_almost_eq(float(director.hazards[4]["phase"]), 1.0, 0.0001)
 	assert_almost_eq(float(director.hazards[5]["period"]), Lib.DEFAULT_PERIOD, 0.0001)
 	assert_almost_eq(float(director.hazards[5]["phase"]), 0.0, 0.0001)
+	assert_eq(director.hazards[6]["kind"], "silo")
+	assert_almost_eq(float(director.hazards[6]["period"]), 1.5, 0.0001)
 	for hazard in director.hazards:
-		assert_true(hazard["kind"] == "mine" or hazard["kind"] == "gate")
+		assert_true(
+			hazard["kind"] == "mine" or hazard["kind"] == "gate" or hazard["kind"] == "silo"
+		)
 
 	source[0]["cell"] = Vector3i(9, 9, 9)
 	source[1]["period"] = 99.0
@@ -112,6 +117,21 @@ func test_update() -> void:
 	])
 	assert_eq(short_period.update(Lib.MIN_PERIOD * 0.75).size(), 1)
 	assert_eq(short_period.update(Lib.MIN_PERIOD * 0.25).size(), 1)
+
+	# Silos emit an event each time their period boundary is crossed.
+	var silo_director: HazardDirector = Lib.new()
+	silo_director.load_hazards([
+		{"kind": "silo", "cell": Vector3i(2, 0, 1), "period": 1.0, "phase": 0.0},
+	])
+	assert_eq(silo_director.update(0.5), [])
+	var silo_events: Array[Dictionary] = silo_director.update(0.6)
+	assert_eq(silo_events.size(), 1)
+	assert_eq(silo_events[0], {
+		"kind": "silo",
+		"cell": Vector3i(2, 0, 1),
+		"active": true,
+	})
+	assert_true(silo_director.active_at(Vector3i(2, 0, 1)))
 
 
 func test_active_at() -> void:

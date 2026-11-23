@@ -168,7 +168,7 @@ spikes, but pooled objects reset from logic data on every reuse.
 - Per-tick order is fixed: movement, wall check, projectile integration, projectile
   hits, hazard contact, pickup collection, cleanup.
 - Wall or hazard contact costs shield, grants brief invulnerability, and pushes the ship
-  back one `z` cell if space permits.
+  back one `z` cell if space permits while resetting the auto-forward progress timer.
 - Hits during invulnerability are ignored; timers decrement once per tick.
 - Collision only reports events. Sound, particles, and scenes react in presentation.
 
@@ -181,8 +181,9 @@ spikes, but pooled objects reset from logic data on every reuse.
 - At zero fuel, speed drops to a drift. Fuel pickups restore a capped amount.
 - Shield absorbs damage; each unblocked hit removes points, and zero emits `DIE`.
 - After a hit, an invulnerability window measured in ticks is handled entirely in logic.
-- Hazards: static walls, destructible armor, mines, and timed energy gates that toggle
-  on a deterministic phase.
+- Hazards: static walls, destructible armor, mines, timed energy gates that toggle
+  on a deterministic phase, and ground missile silos that fire vertical missiles straight
+  up along `+y` on a deterministic cycle.
 
 ## 13. Enemy Archetypes
 
@@ -222,6 +223,7 @@ altitude occupancy. The table below is the frozen legend implemented by `LevelPa
 | `^` | High wall, altitudes 2 and 3 |
 | `M` | Mine hazard |
 | `X` | Timed gate |
+| `S` | Missile silo (periodically fires upward missiles) |
 | `G` | Goal marker |
 | `P` | Player spawn |
 

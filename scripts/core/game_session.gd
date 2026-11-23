@@ -17,15 +17,17 @@ const UPGRADE_MAX_FUEL: int = 3
 const UPGRADE_MAX_SHIELD: int = 2
 const UPGRADE_MAX_WEAPON: int = 2
 const UPGRADE_MAX_THRUSTER: int = 2
-const AUTO_FORWARD_TICKS: int = 45
-const MIN_AUTO_FORWARD_TICKS: int = 12
-const MAX_AUTO_FORWARD_TICKS: int = 90
+const AUTO_FORWARD_TICKS: int = 54
+const MIN_AUTO_FORWARD_TICKS: int = 15
+const MAX_AUTO_FORWARD_TICKS: int = 96
 const FIRE_COOLDOWN_TICKS: int = 8
 const RAPID_FIRE_COOLDOWN_TICKS: int = 3
 const RAPID_FIRE_SECONDS: float = 8.0
 const NO_DAMAGE_BONUS: int = 500
 const ENEMY_SHOT_SPEED: float = 10.0
 const ENEMY_SHOT_TTL: float = 4.0
+const SILO_MISSILE_SPEED: float = 3.2
+const SILO_MISSILE_TTL: float = 2.0
 const MAX_ENEMY_PROJECTILES: int = 24
 const PICKUP_TTL: float = 18.0
 
@@ -133,6 +135,11 @@ func tick(delta: float, action: int) -> Dictionary:
 	if after != before:
 		if grid.is_blocked(after):
 			movement.position = before
+			movement.auto_progress = 0
+			if after.z > before.z and before.z > 0:
+				var fallback_cell: Vector3i = Vector3i(before.x, before.y, before.z - 1)
+				if not grid.is_blocked(fallback_cell):
+					movement.position = fallback_cell
 			report["blocked"] = true
 			events.emit("blocked", {"cell": after})
 			_damage_ship("wall", {})
@@ -177,6 +184,8 @@ func tick(delta: float, action: int) -> Dictionary:
 	var hazard_events: Array[Dictionary] = hazards.update(delta)
 	for hazard_event in hazard_events:
 		events.emit("hazard", hazard_event)
+		if str(hazard_event.get("kind", "")) == "silo":
+			_spawn_silo_missile(hazard_event.get("cell", Vector3i.ZERO))
 	if hazards.active_at(movement.position):
 		report["hazard_hit"] = true
 		_damage_ship("hazard", {"cell": movement.position})
@@ -651,6 +660,17 @@ func _apply_pickup(kind: String, collected: Dictionary) -> void:
 		_:
 			return
 	collected["effect"] = kind
+
+
+func _spawn_silo_missile(silo_cell: Vector3i) -> void:
+	## Launch a vertical hazard missile straight up (+y) from a ground silo.
+	if enemy_projectiles.size() >= MAX_ENEMY_PROJECTILES:
+		return
+	var origin: Vector3 = Vector3(float(silo_cell.x), 0.0, float(silo_cell.z))
+	var missile: Projectile = Projectile.new(
+		origin, Vector3(0.0, 1.0, 0.0), SILO_MISSILE_SPEED, 1, SILO_MISSILE_TTL)
+	enemy_projectiles.append(missile)
+	events.emit("silo_launch", {"cell": silo_cell})
 
 
 func _spawn_enemy_shots(fire_events: Array[Dictionary]) -> void:

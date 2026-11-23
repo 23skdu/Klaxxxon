@@ -138,8 +138,8 @@ func test_upgrades_and_assist_reach_the_live_tick() -> void:
 	session.apply_upgrades(values)
 	assert_true(session.load_level("level_01"))
 	session.configure_movement_assist(2.0, 1)
-	assert_true(session.auto_forward_interval >= 12)
-	assert_true(session.auto_forward_interval <= 17)
+	assert_true(session.auto_forward_interval >= 15)
+	assert_true(session.auto_forward_interval <= 22)
 	session.step_tick(Movement.Action.NONE, false)
 	assert_true(session.snapshot().has("fire_cooldown"))
 

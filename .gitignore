@@ -42,3 +42,8 @@ mono_crash.*.json
 *.apk
 *.ipa
 *.app
+
+# Editor and local tool configs
+.vscode/
+opencode.json
+opencode.jsonc

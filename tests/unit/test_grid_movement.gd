@@ -28,10 +28,16 @@ func test_advance_with_auto() -> void:
 	assert_eq(ship.auto_progress, 2)
 	assert_eq(ship.advance_with_auto(Movement.Action.LEFT, 3), Movement.Action.FORWARD)
 	assert_eq(ship.auto_progress, 0)
+	assert_eq(ship.pending_steer, Movement.Action.LEFT)
+	assert_eq(ship.advance_with_auto(Movement.Action.NONE, 3), Movement.Action.LEFT)
+	assert_eq(ship.pending_steer, Movement.Action.NONE)
+	ship.reset(Vector3i(2, 2, 2))
 	assert_eq(ship.advance_with_auto(Movement.Action.BACKWARD, 2), Movement.Action.BACKWARD)
 	assert_eq(ship.advance_with_auto(Movement.Action.ASCEND, 2), Movement.Action.FORWARD)
+	assert_eq(ship.pending_steer, Movement.Action.ASCEND)
 	ship.reset(Vector3i(1, 1, 1))
 	assert_eq(ship.auto_progress, 0)
+	assert_eq(ship.pending_steer, Movement.Action.NONE)
 
 
 func test_is_within() -> void:

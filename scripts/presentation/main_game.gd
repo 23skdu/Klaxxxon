@@ -6,6 +6,7 @@ extends Node2D
 
 const FIXED_TICK: float = 1.0 / 60.0
 const MAX_FRAME_DELTA: float = 0.25
+const SHIP_SMOOTHING_RATE: float = 20.0
 
 const Session = preload("res://scripts/core/game_session.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
@@ -68,6 +69,7 @@ var space_port: SpacePort = null
 var _accumulator: float = 0.0
 var _sfx_cache: Dictionary = {}
 var _previous_cell: Vector3i = Vector3i.ZERO
+var _display_cell: Vector3 = Vector3.ZERO
 var _tick_count: int = 0
 var _pending_action: int = Movement.Action.NONE
 var _last_credit_award: int = 0
@@ -86,7 +88,8 @@ func _ready() -> void:
 
 	var level: LevelGrid = session.grid
 	_previous_cell = session.movement.position
-	ship_view.set_visual_cell(Vector3(session.movement.position))
+	_display_cell = Vector3(session.movement.position)
+	ship_view.set_visual_cell(_display_cell)
 	ship_view.set_facing(session.movement.facing)
 	trench_view.setup(level)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
@@ -176,11 +179,20 @@ func _process(delta: float) -> void:
 			_step_once(_pending_action, fire_held)
 			_pending_action = Movement.Action.NONE
 		var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
-		visual = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
+		var target_cell: Vector3 = Interpolation.cell_lerp(
+			_previous_cell, session.movement.position, alpha)
+		if settings.reduced_motion:
+			_display_cell = target_cell
+		else:
+			var smooth_alpha: float = Interpolation.exponential_alpha(
+				delta, SHIP_SMOOTHING_RATE)
+			_display_cell = _display_cell.lerp(
+				target_cell, Interpolation.clamp_alpha(smooth_alpha))
+		visual = _display_cell
 		ship_view.set_visual_cell(visual)
 		ship_view.set_facing(session.movement.facing)
 		game_camera.follow(visual, delta, settings.reduced_motion)
-		trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
+		trench_view.set_parallax(not settings.reduced_motion, visual.z)
 		debug_overlay.update_info(_tick_count, session.movement.position, alpha)
 		_refresh_hud()
 	# ShipView owns the fighter silhouette; the battlefield marker only supplies
@@ -238,6 +250,8 @@ func _handoff_level() -> void:
 		screen_overlay.show_for(session.state.state)
 		return
 	var level: LevelGrid = session.grid
+	_previous_cell = session.movement.position
+	_display_cell = Vector3(session.movement.position)
 	trench_view.setup(level)
 	session.configure_movement_assist(settings.assist_speed, session.speed_boost)
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, settings.camera_lookahead)

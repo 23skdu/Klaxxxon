@@ -13,7 +13,8 @@ func update_info(tick: int, cell: Vector3i, tick_accumulator: float) -> void:
 	tick_count = tick
 	player_cell = cell
 	accumulator = tick_accumulator
-	queue_redraw()
+	if show_debug:
+		queue_redraw()
 
 
 func toggle() -> void:

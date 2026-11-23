@@ -3,7 +3,7 @@ extends GutTest
 
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 
-const GLYPHS: String = ".#/^MXPG"
+const GLYPHS: String = ".#/^MXSPG"
 
 
 func _cell(values: Array) -> Vector3i:

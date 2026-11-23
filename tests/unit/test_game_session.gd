@@ -84,7 +84,7 @@ func test_configure_movement_assist() -> void:
 	session.configure_movement_assist(0.5)
 	assert_eq(session.auto_forward_interval, Session.MAX_AUTO_FORWARD_TICKS)
 	session.configure_movement_assist(1.5, -5)
-	assert_eq(session.auto_forward_interval, 30)
+	assert_eq(session.auto_forward_interval, 36)
 
 
 func test_step_tick() -> void:
@@ -298,6 +298,32 @@ func test_wall_contact_damages_ship() -> void:
 	session.tick(1.0, Movement.Action.RIGHT)
 	assert_eq(session.movement.position, Vector3i.ZERO)
 	assert_true(session.resources.shield < session.resources.max_shield)
+	# Forward collision pushes the ship back one z cell and resets auto_progress.
+	session.movement.position = Vector3i(2, 1, 2)
+	session.movement.auto_progress = 20
+	session.grid.set_blocked(Vector3i(2, 1, 3), true)
+	session.tick(1.0, Movement.Action.FORWARD)
+	assert_eq(session.movement.position, Vector3i(2, 1, 1))
+	assert_eq(session.movement.auto_progress, 0)
+
+
+func test_silo_launches_upward_missile() -> void:
+	var session: GameSession = _playing_session()
+	session.hazards.load_hazards([
+		{"kind": "silo", "cell": Vector3i(2, 0, 2), "period": 1.0, "phase": 0.0},
+	])
+	session.movement.position = Vector3i(0, 1, 0)
+	session.tick(0.5, Movement.Action.NONE)
+	assert_eq(session.active_enemy_projectiles().size(), 0)
+	session.tick(0.6, Movement.Action.NONE)
+	var shots: Array = session.active_enemy_projectiles()
+	assert_eq(shots.size(), 1)
+	assert_true(shots[0].velocity.y > 0.0)
+	assert_almost_eq(shots[0].velocity.x, 0.0, 0.0001)
+	assert_almost_eq(shots[0].velocity.z, 0.0, 0.0001)
+	var events: Array[Dictionary] = session.drain_events()
+	assert_true(events.any(func(event: Dictionary) -> bool:
+		return event["type"] == "silo_launch"))
 
 
 func test_fuel_recovery() -> void:

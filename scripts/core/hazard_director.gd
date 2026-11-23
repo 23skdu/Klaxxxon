@@ -5,8 +5,8 @@ extends RefCounted
 ## Descriptors are `{kind, cell, period, phase}` dictionaries.  Mines are always
 ## active and announce themselves once on the first advancing update.  Gates
 ## cycle with `fmod(elapsed + phase, period)` and only emit events when their
-## active state changes.  Seeded fuzz coverage:
-## tests/fuzz/test_hazard_director_fuzz.gd.
+## active state changes.  Silos fire an upward missile once each `period` cycle.
+## Seeded fuzz coverage: tests/fuzz/test_hazard_director_fuzz.gd.
 
 const DEFAULT_PERIOD: float = 2.0
 const MIN_PERIOD: float = 0.001
@@ -16,6 +16,7 @@ var elapsed: float = 0.0
 
 var _gate_active: Array[bool] = []
 var _mine_reported: Array[bool] = []
+var _silo_cycle: Array[int] = []
 
 
 func load_hazards(descriptors: Array) -> void:
@@ -23,26 +24,31 @@ func load_hazards(descriptors: Array) -> void:
 	hazards.clear()
 	_gate_active.clear()
 	_mine_reported.clear()
+	_silo_cycle.clear()
 	elapsed = 0.0
 	for entry in descriptors:
 		if not entry is Dictionary:
 			continue
 		var descriptor: Dictionary = entry
 		var kind: String = str(descriptor.get("kind", ""))
-		if kind != "mine" and kind != "gate":
+		if kind != "mine" and kind != "gate" and kind != "silo":
 			continue
 		var period: float = float(descriptor.get("period", DEFAULT_PERIOD))
 		if not is_finite(period) or period < MIN_PERIOD:
 			period = MIN_PERIOD
+		var phase: float = float(descriptor.get("phase", 0.0))
+		if not is_finite(phase):
+			phase = 0.0
 		var hazard: Dictionary = {
 			"kind": kind,
 			"cell": descriptor.get("cell", Vector3i.ZERO),
 			"period": period,
-			"phase": float(descriptor.get("phase", 0.0)),
+			"phase": phase,
 		}
 		hazards.append(hazard)
 		_gate_active.append(kind == "gate" and _gate_is_active(hazard, elapsed))
 		_mine_reported.append(false)
+		_silo_cycle.append(_silo_index(hazard, elapsed))
 
 
 func update(delta: float) -> Array[Dictionary]:
@@ -58,6 +64,16 @@ func update(delta: float) -> Array[Dictionary]:
 				_mine_reported[i] = true
 				events.append({
 					"kind": "mine",
+					"cell": hazard["cell"],
+					"active": true,
+				})
+			continue
+		if hazard["kind"] == "silo":
+			var cycle: int = _silo_index(hazard, elapsed)
+			if cycle != _silo_cycle[i]:
+				_silo_cycle[i] = cycle
+				events.append({
+					"kind": "silo",
 					"cell": hazard["cell"],
 					"active": true,
 				})
@@ -78,7 +94,8 @@ func active_at(cell: Vector3i) -> bool:
 	for i in range(hazards.size()):
 		if hazards[i]["cell"] != cell:
 			continue
-		if hazards[i]["kind"] == "mine" or _gate_active[i]:
+		var kind: String = str(hazards[i]["kind"])
+		if kind == "mine" or kind == "silo" or (kind == "gate" and _gate_active[i]):
 			return true
 	return false
 
@@ -88,6 +105,7 @@ func clear() -> void:
 	hazards.clear()
 	_gate_active.clear()
 	_mine_reported.clear()
+	_silo_cycle.clear()
 	elapsed = 0.0
 
 
@@ -105,6 +123,11 @@ func snapshot() -> Array[Dictionary]:
 func _gate_is_active(hazard: Dictionary, at_time: float) -> bool:
 	var period: float = float(hazard["period"])
 	return fmod(at_time + float(hazard["phase"]), period) < period * 0.5
+
+
+func _silo_index(hazard: Dictionary, at_time: float) -> int:
+	var period: float = maxf(float(hazard["period"]), MIN_PERIOD)
+	return int(floor((at_time + float(hazard["phase"])) / period))
 
 
 func _comes_before(a: Dictionary, b: Dictionary) -> bool:

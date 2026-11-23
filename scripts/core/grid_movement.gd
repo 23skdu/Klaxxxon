@@ -13,6 +13,8 @@ var position: Vector3i = Vector3i.ZERO
 var facing: int = 1
 ## Deterministic accumulator used by the core auto-forward assist.
 var auto_progress: int = 0
+## Queued lateral/altitude action preserved when an auto-forward tick fires.
+var pending_steer: int = Action.NONE
 
 
 func _init(start: Vector3i = Vector3i.ZERO) -> void:
@@ -21,14 +23,24 @@ func _init(start: Vector3i = Vector3i.ZERO) -> void:
 
 func advance_with_auto(action: int, interval: int) -> int:
 	## Fold automatic forward travel into one intent per simulation tick.
-	## A brake intent cancels the injected step; all other intents still travel.
+	## A brake intent cancels the injected step; any other steering intent is
+	## buffered into `pending_steer` so it executes smoothly on the next tick.
+	if action != Action.NONE and pending_steer != Action.NONE:
+		pending_steer = Action.NONE
+	elif action == Action.NONE and pending_steer != Action.NONE:
+		action = pending_steer
+		pending_steer = Action.NONE
 	if interval <= 0:
 		return action
 	auto_progress += 1
 	if auto_progress < interval:
 		return action
 	auto_progress = 0
-	return Action.NONE if action == Action.BACKWARD else Action.FORWARD
+	if action == Action.BACKWARD:
+		return Action.NONE
+	if action != Action.NONE and action != Action.FORWARD:
+		pending_steer = action
+	return Action.FORWARD
 
 
 func step(action: int, bounds = null) -> Vector3i:
@@ -67,6 +79,7 @@ func reset(start: Vector3i = Vector3i.ZERO) -> void:
 	position = start
 	facing = 1
 	auto_progress = 0
+	pending_steer = Action.NONE
 
 
 func _delta_for(action: int) -> Vector3i:

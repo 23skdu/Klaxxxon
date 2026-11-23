@@ -29,6 +29,7 @@ const ROLE_COLORS: Dictionary = {
 	"fireball_glow": Color(1.0, 0.28, 0.05, 0.85),
 	"hazard_mine": Color(1.0, 0.35, 0.30, 1.0),
 	"hazard_gate": Color(1.0, 0.75, 0.25, 1.0),
+	"hazard_silo": Color(1.0, 0.50, 0.18, 1.0),
 	"pickup_fuel": Color(0.40, 0.90, 1.0, 1.0),
 	"pickup_shield": Color(0.45, 1.0, 0.70, 1.0),
 	"pickup_rapid_fire": Color(1.0, 0.70, 0.25, 1.0),
@@ -45,7 +46,7 @@ const PALETTE_TINTS: Dictionary = {
 const SHAPES: Dictionary = {
 	"scout": "diamond", "gunner": "square", "escort": "triangle",
 	"boss": "hexagon", "space_bird": "phoenix", "mine": "ring",
-	"gate": "bar", "fuel": "droplet", "shield": "shield",
+	"gate": "bar", "silo": "silo", "fuel": "droplet", "shield": "shield",
 	"rapid_fire": "arrow", "score": "star", "player": "ship",
 }
 

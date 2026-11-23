@@ -14,6 +14,7 @@ var show_grid: bool = false
 var parallax_enabled: bool = true
 var parallax_depth: float = 0.0
 var _palette: String = "default"
+var _cached_columns: Array[Vector3i] = []
 
 const FLOOR_COLOR := Color(0.055, 0.13, 0.26, 1.0)
 const FLOOR_ALT := Color(0.075, 0.17, 0.32, 1.0)
@@ -53,6 +54,7 @@ const STYLE_TOP: Array[Color] = [
 func setup(grid: LevelGrid) -> void:
 	## Attach a level and refresh the drawing.
 	level = grid
+	_cached_columns = _building_columns() if level != null else []
 	queue_redraw()
 
 
@@ -89,7 +91,7 @@ func _draw() -> void:
 		_draw_parallax(dims)
 	_draw_skyline(dims)
 	_draw_floor(dims)
-	for column in _building_columns():
+	for column in _cached_columns:
 		_draw_building(column)
 	if show_grid:
 		_draw_grid_guides(dims)

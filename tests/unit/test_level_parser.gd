@@ -27,13 +27,14 @@ func _cell_kinds(cells: Array[Dictionary]) -> Array[String]:
 
 func test_legend() -> void:
 	var legend: Dictionary = LevelParserLib.legend()
-	assert_eq(legend.size(), 8)
+	assert_eq(legend.size(), 9)
 	assert_eq(legend["."], "open")
 	assert_eq(legend["#"], "solid")
 	assert_eq(legend["/"], "low_wall")
 	assert_eq(legend["^"], "high_wall")
 	assert_eq(legend["M"], "mine")
 	assert_eq(legend["X"], "gate")
+	assert_eq(legend["S"], "silo")
 	assert_eq(legend["P"], "spawn")
 	assert_eq(legend["G"], "goal")
 

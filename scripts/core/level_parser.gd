@@ -15,6 +15,7 @@ const LEGEND := {
 	"^": "high_wall",
 	"M": "mine",
 	"X": "gate",
+	"S": "silo",
 	"P": "spawn",
 	"G": "goal",
 }
@@ -26,6 +27,7 @@ const SPAWN_KIND: String = "spawn"
 const GOAL_KIND: String = "goal"
 const MINE_KIND: String = "mine"
 const GATE_KIND: String = "gate"
+const SILO_KIND: String = "silo"
 
 
 static func legend() -> Dictionary:
@@ -111,7 +113,7 @@ static func parse(layers: Array) -> Dictionary:
 				var cell: Vector3i = Vector3i(x, y, z)
 				var kind: String = str(LEGEND.get(glyph, glyph))
 				cells.append({"cell": cell, "kind": kind})
-				if kind == MINE_KIND or kind == GATE_KIND:
+				if kind == MINE_KIND or kind == GATE_KIND or kind == SILO_KIND:
 					hazards.append({"kind": kind, "cell": cell})
 				elif kind == SPAWN_KIND and not spawn_found:
 					spawn = cell
