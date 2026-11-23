@@ -10,6 +10,9 @@ const GAME_SCENE: String = "res://scenes/main.tscn"
 const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
 const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
+const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
+const AudioUnlock = preload("res://scripts/presentation/audio_unlock.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 @onready var background: TextureRect = $Background
 @onready var start_prompt: Label = $StartPrompt
@@ -73,8 +76,9 @@ func _apply_settings() -> void:
 	start_prompt.add_theme_font_size_override(
 		"font_size", int(round(16.0 * settings.ui_scale)))
 	get_tree().root.content_scale_factor = settings.ui_scale
+	InputBindings.apply_remappings(settings)
 	if settings.colorblind_palette != "default":
-		background.modulate = Color(0.85, 0.95, 1.0, 1.0)
+		background.modulate = Palette.tint(settings.colorblind_palette)
 	menu_music = AudioStreamPlayer.new()
 	add_child(menu_music)
 	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
@@ -94,6 +98,13 @@ func _volume_db(linear: float) -> float:
 	return linear_to_db(clampf(linear, 0.0, 1.0))
 
 
+func _exit_tree() -> void:
+	## Release the menu score when leaving for Settings, SpacePort or the game.
+	if menu_music != null and is_instance_valid(menu_music):
+		menu_music.stop()
+		menu_music.stream = null
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if settings.reduced_motion:
@@ -103,6 +114,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	AudioUnlock.unlock(menu_music)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_S:
 			get_tree().change_scene_to_file("res://scenes/settings.tscn")

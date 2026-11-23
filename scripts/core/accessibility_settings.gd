@@ -9,11 +9,14 @@ const MIN_SCALE: float = 0.75
 const MAX_SCALE: float = 1.5
 const MIN_ASSIST: float = 0.5
 const MAX_ASSIST: float = 2.0
+const MIN_LOOKAHEAD: float = 0.0
+const MAX_LOOKAHEAD: float = 12.0
 
 var colorblind_palette: String = "default"
 var reduced_motion: bool = false
 var captions: bool = true
 var assist_speed: float = 1.0
+var camera_lookahead: float = 4.0
 var ui_scale: float = 1.0
 var master_volume: float = 0.8
 var music_volume: float = 0.7
@@ -51,6 +54,16 @@ func set_assist_speed(value: float) -> bool:
 	assist_speed = clampf(value, MIN_ASSIST, MAX_ASSIST)
 	if is_nan(assist_speed):
 		assist_speed = MIN_ASSIST
+	return in_range
+
+
+func set_camera_lookahead(value: float) -> bool:
+	## Clamp the forward camera lookahead in world cells.
+	var in_range: bool = not is_nan(value) \
+		and value >= MIN_LOOKAHEAD and value <= MAX_LOOKAHEAD
+	camera_lookahead = clampf(value, MIN_LOOKAHEAD, MAX_LOOKAHEAD)
+	if is_nan(camera_lookahead):
+		camera_lookahead = MIN_LOOKAHEAD
 	return in_range
 
 
@@ -112,6 +125,7 @@ func to_dict() -> Dictionary:
 		"reduced_motion": reduced_motion,
 		"captions": captions,
 		"assist_speed": assist_speed,
+		"camera_lookahead": camera_lookahead,
 		"ui_scale": ui_scale,
 		"master_volume": master_volume,
 		"music_volume": music_volume,
@@ -146,6 +160,12 @@ func load_dict(data: Dictionary) -> bool:
 		var assist: Variant = data["assist_speed"]
 		if assist is float:
 			all_valid = set_assist_speed(assist) and all_valid
+		else:
+			all_valid = false
+	if data.has("camera_lookahead"):
+		var lookahead: Variant = data["camera_lookahead"]
+		if lookahead is float:
+			all_valid = set_camera_lookahead(lookahead) and all_valid
 		else:
 			all_valid = false
 	if data.has("ui_scale"):
@@ -196,6 +216,7 @@ func reset() -> void:
 	reduced_motion = false
 	captions = true
 	assist_speed = 1.0
+	camera_lookahead = 4.0
 	ui_scale = 1.0
 	master_volume = 0.8
 	music_volume = 0.7

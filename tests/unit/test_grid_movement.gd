@@ -19,6 +19,21 @@ func test_step() -> void:
 	assert_eq(ship.step(99), Vector3i(2, 2, 2))
 
 
+func test_advance_with_auto() -> void:
+	var ship: GridMovement = Movement.new(Vector3i(2, 2, 2))
+	assert_eq(ship.advance_with_auto(Movement.Action.RIGHT, 0), Movement.Action.RIGHT)
+	assert_eq(ship.advance_with_auto(Movement.Action.RIGHT, -3), Movement.Action.RIGHT)
+	assert_eq(ship.advance_with_auto(Movement.Action.RIGHT, 3), Movement.Action.RIGHT)
+	assert_eq(ship.advance_with_auto(Movement.Action.LEFT, 3), Movement.Action.LEFT)
+	assert_eq(ship.auto_progress, 2)
+	assert_eq(ship.advance_with_auto(Movement.Action.LEFT, 3), Movement.Action.FORWARD)
+	assert_eq(ship.auto_progress, 0)
+	assert_eq(ship.advance_with_auto(Movement.Action.BACKWARD, 2), Movement.Action.BACKWARD)
+	assert_eq(ship.advance_with_auto(Movement.Action.ASCEND, 2), Movement.Action.FORWARD)
+	ship.reset(Vector3i(1, 1, 1))
+	assert_eq(ship.auto_progress, 0)
+
+
 func test_is_within() -> void:
 	var ship: GridMovement = Movement.new()
 	var bounds: AABB = AABB(Vector3(0, 0, 0), Vector3(3, 3, 3))

@@ -16,6 +16,7 @@ var spawned: int = 0
 var elapsed: float = 0.0
 var _config: Dictionary = {}
 var _accumulator: float = 0.0
+var _spawn_mask: Dictionary = {}
 
 
 func _init(source_rng: SeededRng = null) -> void:
@@ -48,6 +49,15 @@ func update(delta: float) -> Array:
 	return spawns
 
 
+func set_spawn_mask(blocked_cells: Array) -> void:
+	## Restrict spawn selection to authored cells that are not blocked/hazardous.
+	_spawn_mask = {}
+	for entry in blocked_cells:
+		var cell: Variant = _as_cell(entry)
+		if cell != null:
+			_spawn_mask[cell] = true
+
+
 func is_wave_complete() -> bool:
 	return spawned >= int(_config.get("count", 0))
 
@@ -61,11 +71,45 @@ func _make_spawn() -> Dictionary:
 	var types: Array = _config.get("types", ["scout"])
 	var lanes: Array = _config.get("lanes", [0])
 	var altitudes: Array = _config.get("altitudes", [2])
-	return {
+	var depth: int = int(_config.get("depth", _config.get("start_z", 0)))
+	var pair: Dictionary = _pick_spawn_pair(lanes, altitudes, depth)
+	var descriptor: Dictionary = {
 		"type": rng.pick(types),
-		"lane": rng.pick(lanes),
-		"altitude": rng.pick(altitudes),
-		"depth": int(_config.get("depth", _config.get("start_z", 0))),
+		"lane": pair["lane"],
+		"altitude": pair["altitude"],
+		"depth": depth,
 		"speed": float(_config.get("speed", DEFAULT_SPEED)),
 		"wave": wave_index,
 	}
+	# Only forward explicit tuning values.  A zero means "unset" downstream,
+	# so emitting it would create dead enemies instead of using archetype data.
+	if _config.has("hp"):
+		descriptor["hp"] = int(_config["hp"])
+	if _config.has("fire_interval"):
+		descriptor["fire_interval"] = float(_config["fire_interval"])
+	return descriptor
+
+
+func _pick_spawn_pair(lanes: Array, altitudes: Array, depth: int) -> Dictionary:
+	## Prefer a seeded valid cell; keep the original RNG order when no mask is set.
+	if _spawn_mask.is_empty():
+		return {"lane": rng.pick(lanes), "altitude": rng.pick(altitudes)}
+	var candidates: Array[Dictionary] = []
+	for lane in lanes:
+		for altitude in altitudes:
+			var cell: Vector3i = Vector3i(int(lane), int(altitude), depth)
+			if not _spawn_mask.has(cell):
+				candidates.append({"lane": int(lane), "altitude": int(altitude)})
+	if candidates.is_empty():
+		return {"lane": rng.pick(lanes), "altitude": rng.pick(altitudes)}
+	return rng.pick(candidates)
+
+
+func _as_cell(entry: Variant) -> Variant:
+	## Accept Vector3i or [x, y, z] arrays in spawn masks.
+	if entry is Vector3i:
+		return entry
+	if entry is Array and entry.size() == 3:
+		var values: Array = entry
+		return Vector3i(int(values[0]), int(values[1]), int(values[2]))
+	return null

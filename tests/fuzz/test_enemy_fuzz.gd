@@ -27,8 +27,11 @@ func test_enemy_fuzz() -> void:
 			failures.append("case %d: bad speed" % case)
 
 		var data: Dictionary = enemy.to_dict()
-		if data.size() != 7 or data["cell"] != cell or data["hp"] != start_hp:
+		if data.size() != 9 or data["cell"] != cell or data["hp"] != start_hp:
 			failures.append("case %d: bad to_dict" % case)
+		if data.has("movement") and data.has("footprint"):
+			if int(data["footprint"]) < 1:
+				failures.append("case %d: bad footprint" % case)
 		if data["pattern"] != pattern_name or data["shots"] != maxi(shot_count, 1):
 			failures.append("case %d: bad to_dict pattern" % case)
 

@@ -31,10 +31,10 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Done |
 | 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
 | 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
-| 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | In progress |
-| 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Planned |
+| 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Done |
+| 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Done |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
-| 6V | Verification Hardening | Replay input scripts, profiling, manual Web check | M | Integration regression and perf gate | Planned |
+| 6V | Verification Hardening | Replay input scripts, profiling, leak gate, manual Web check | M | Integration regression, perf and leak gates | In progress (manual Web check pending) |
 
 ## Phase 0 - Foundation (complete)
 
@@ -330,31 +330,33 @@ a live run.
 
 ### Phase 5R epics and tasks (priority order)
 
-- [ ] Move the automatic forward accumulator and per-tick movement cooldown into
-  `GameSession`/`GridMovement`; the adapter currently samples one intent per frame and injects a
-  `+z` step every 45 ticks
-- [ ] Validate wave lanes, altitudes and depth against `LevelGrid`; route descriptors through
-  `LevelParser` so no enemy spawns inside blocked geometry
-- [ ] Consume archetype `movement` data, implement real aimed/burst/spread enemy projectiles and
-  damage, correct boss score to 2000, and add its multi-cell footprint
-- [ ] Wire `HazardDirector` and `PickupDirector` into `GameSession`'s documented tick order; render
+- [x] Move the automatic forward accumulator and per-tick movement cooldown into
+  `GameSession`/`GridMovement` behind `GameSession.step_tick()`; the adapter only samples one
+  intent per frame while the core owns auto-forward and firing cadence
+- [x] Validate wave lanes, altitudes and depth against `LevelGrid`; descriptors are routed through
+  `LevelParser` and a spawn mask so no enemy spawns inside blocked geometry
+- [x] Consume archetype `movement` data, implement real aimed/burst/spread enemy projectiles and
+  damage, set boss score to 2000 and give it a multi-cell footprint
+- [x] Wire `HazardDirector` and `PickupDirector` into `GameSession`'s documented tick order; render
   mines, gates and pickups; add the no-damage bonus and rapid-fire token
-- [ ] Load authored levels through `LevelParser` instead of `LevelGrid.from_ascii()` so `M`/`X`
+- [x] Load authored levels through `LevelParser` instead of `LevelGrid.from_ascii()` so `M`/`X`
   glyph semantics survive into gameplay
-- [ ] Add gamepad input events, apply persisted remappings, add one-handed presets and accept
-  Enter/A on result overlays
-- [ ] Build one depth-sorted render list using `IsoProjection.depth_key` for tiles, hazards,
+- [x] Add gamepad input events, apply persisted remappings at MENU/in-game, add one-handed presets
+  in Settings, and accept Enter/A on result overlays
+- [x] Build one depth-sorted render list using `IsoProjection.depth_key` for tiles, hazards,
   enemies, projectiles and the player
-- [ ] Make camera smoothing delta-time based, add altitude framing and configurable lookahead, and
+- [x] Make camera smoothing delta-time based, add altitude framing and configurable lookahead, and
   add parallax stars/dust with a reduced-motion path
-- [ ] Switch per-level music on handoff, complete the SFX cue map and add the Web audio unlock
-- [ ] Centralize colorblind palettes and shape coding across all views, and extend captions to
+- [x] Switch per-level music on handoff, complete the SFX cue map and add the Web audio unlock
+- [x] Centralize colorblind palettes and shape coding across all views, and extend captions to
   bomb, mine, perk and space-zone events
 
 ### Phase 5R deliverables
 
 - Integration tests under `tests/integration/` that exercise a full seeded run
-- No core gameplay module that is only reachable from tests
+  (`test_seeded_run.gd`) and prove runtime reachability (`test_runtime_reachability.gd`)
+- No core gameplay module that is only reachable from tests; the transitive closure gate verifies
+  all 37 core scripts are reachable from scenes/presentation
 - Complete hazard, pickup, enemy-fire and accessibility behavior in the live scene
 
 ### Phase 5R acceptance criteria
@@ -367,7 +369,8 @@ a live run.
 
 ### Phase 5R test gates
 
-- `make check`, `make test-integration`, rendered smoke captures, manual keyboard/gamepad pass.
+- `make check` (includes integration through `check-orphans`), `make test-integration`, rendered
+  smoke captures, and the manual keyboard/gamepad checklist in `docs/web-verification.md`.
 
 ### Phase 5R estimate
 
@@ -379,8 +382,8 @@ a live run.
 
 ### Phase 6 epics and tasks
 
-- [ ] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` is unit/fuzz
-  tested but not yet instantiated by `spawn_wave()` or `_wave_config_for()`)
+- [-] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
+  now instantiated by `spawn_wave()`; further tuning needs real playtest data)
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
 - [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
   universal macOS required enabling ETC2/ASTC texture import)
@@ -403,13 +406,13 @@ a live run.
 
 - `make check` and CI are green on the release commit.
 - Each desktop build launches and completes a full wave.
-- No orphan, dead-code, or coverage exceptions are present.
+- No orphan, runtime memory-leak, dead-code, or coverage exceptions are present.
 - Web build, if shipped, passes a manual audio and input check.
 
 ### Phase 6 test gates
 
-- `make check`, `make build-linux`, `make build-windows`, `make build-macos`,
-  optional `make build-web`.
+- `make check` (includes `make check-leaks`), `make build-linux`, `make build-windows`,
+  `make build-macos`, optional `make build-web`.
 
 ### Phase 6 dependencies
 
@@ -425,24 +428,32 @@ a live run.
 
 ### Phase 6V epics and tasks
 
-- [ ] Wire `DifficultyTuner.scale_for()` into runtime wave configuration
-- [ ] Add a regression test that replays a seed plus input script through `GameSession` and
-  compares `GameSession.hash_state()` snapshots
-- [ ] Profile headless and rendered fixed-tick stability under dense waves and the wider city
-- [ ] Add a runtime reachability check that fails when a non-verification core module is never
-  called from a scene or `GameSession`; the current dead-code gate only checks text references
+- [x] Wire `DifficultyTuner.scale_for()` into runtime wave configuration (`GameSession.spawn_wave()`)
+- [x] Add a regression test that replays a seed plus input script through `GameSession` and
+  compares `GameSession.hash_state()` snapshots (`test_session_hash_state_trace_is_deterministic`)
+- [x] Profile headless and rendered fixed-tick stability under dense waves and the wider city
+  (`make profile`, including a 250 ms stall batch)
+- [x] Add a runtime reachability check that fails when a non-verification core module is never
+  called from a scene or `GameSession`; `tests/integration/test_runtime_reachability.gd` walks the
+  transitive preload/class-name graph, improving on the text-only dead-code gate
+- [x] Add a scene-churn memory-leak gate (`make check-leaks`) that fails on orphan nodes,
+  ObjectDB instances or resources left at exit; release playing audio streams at scene teardown
 - [ ] Complete manual Web audio, keyboard and gamepad verification in the target browser
+  (checklist in `docs/web-verification.md`)
 
 ### Phase 6V acceptance criteria
 
 - Identical seed + input scripts produce identical final hashes after a full run.
 - No regression when the fixed-tick loop absorbs a 250 ms frame stall.
 - The runtime reachability gate reports only explicitly verification-only modules.
+- Scene churn leaves no orphan nodes, ObjectDB instances, or resources behind; the failure path is
+  exercised with `KLAXXXON_LEAK_SELFTEST=1 make check-leaks`.
 - Web build passes the manual input/audio checklist on the deployed Pages artifact.
 
 ### Phase 6V test gates
 
-- `make check`, `make test-regression`, profiler report, manual Web checklist.
+- `make check` (including `make check-leaks`), `make test-regression`, `make profile`, and the
+  manual Web checklist in `docs/web-verification.md`.
 
 ### Phase 6V estimate
 

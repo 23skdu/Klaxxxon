@@ -14,9 +14,13 @@ var alive: bool = true
 var pattern: String = "single"
 var shots: int = 1
 var speed: float = 0.0
+var movement: String = "straight"
+var footprint: int = 1
 
 var _fired_since_reset: bool = false
 var _travel: float = 0.0
+var _origin: Vector3i = Vector3i.ZERO
+var _step_index: int = 0
 
 
 func _init(
@@ -25,15 +29,21 @@ func _init(
 		start_hp: int = 1,
 		start_pattern: String = "single",
 		start_shots: int = 1,
-		start_speed: float = 0.0) -> void:
+		start_speed: float = 0.0,
+		start_movement: String = "straight",
+		start_footprint: int = 1) -> void:
 	kind = kind_name
 	cell = start_cell
+	_origin = start_cell
 	hp = start_hp
 	alive = start_hp > 0
 	pattern = start_pattern if not start_pattern.is_empty() else "single"
 	shots = maxi(start_shots, 1)
 	speed = maxf(start_speed, 0.0)
+	movement = start_movement if not start_movement.is_empty() else "straight"
+	footprint = maxi(start_footprint, 1)
 	_travel = 0.0
+	_step_index = 0
 
 
 func advance(delta: float) -> bool:
@@ -57,7 +67,21 @@ func advance_movement(delta: float) -> void:
 	if steps <= 0:
 		return
 	_travel -= float(steps)
-	cell.z = maxi(0, cell.z - steps)
+	for step in range(steps):
+		cell.z = maxi(0, cell.z - 1)
+		_step_index += 1
+		_apply_movement_mode()
+
+
+func _apply_movement_mode() -> void:
+	## Apply archetype-specific lateral or altitude motion on one grid step.
+	match movement:
+		"zigzag":
+			cell.x = _origin.x + (1 if _step_index % 4 < 2 else -1)
+		"sweep":
+			cell.x = _origin.x + (2 if (_step_index / 2) % 2 == 0 else -2)
+		"swoop":
+			cell.y = maxi(0, _origin.y - (1 if _step_index % 4 != 3 else 0))
 
 
 func apply_damage(amount: int) -> bool:
@@ -87,4 +111,6 @@ func to_dict() -> Dictionary:
 		"alive": alive,
 		"pattern": pattern,
 		"shots": shots,
+		"movement": movement,
+		"footprint": footprint,
 	}

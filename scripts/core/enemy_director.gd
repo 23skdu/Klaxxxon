@@ -17,20 +17,25 @@ func spawn(descriptor: Dictionary) -> Enemy:
 	## Create an enemy from a WaveDirector descriptor and add it to the roster.
 	var kind: String = str(descriptor.get("type", "scout"))
 	var arch: EnemyArchetypes = ArchetypesLib.new()
-	var base_hp: int = int(arch.get_archetype(kind).get("hp", 1))
-	var base_interval: float = float(arch.get_archetype(kind).get("fire_interval", 2.0))
-	var pattern: Dictionary = arch.get_archetype(kind)
+	var pattern: Dictionary = arch.apply_archetype(kind)
+	var base_hp: int = int(pattern.get("hp", 1))
+	var base_interval: float = float(pattern.get("fire_interval", 2.0))
+	var requested_hp: int = int(descriptor.get("hp", base_hp))
+	var requested_interval: float = float(
+		descriptor.get("fire_interval", base_interval))
 	var enemy: Enemy = Enemy.new(
 		kind,
 		Vector3i(
 			int(descriptor.get("lane", 0)),
 			int(descriptor.get("altitude", 0)),
 			maxi(int(descriptor.get("depth", 0)), 0)),
-		int(descriptor.get("hp", base_hp)),
+		requested_hp,
 		str(descriptor.get("pattern", pattern.get("pattern", "single"))),
 		int(descriptor.get("shots", pattern.get("shots", 1))),
-		maxf(float(descriptor.get("speed", 0.0)), 0.0))
-	var interval: float = maxf(float(descriptor.get("fire_interval", base_interval)), 0.0)
+		maxf(float(descriptor.get("speed", 0.0)), 0.0),
+		str(descriptor.get("movement", pattern.get("movement", "straight"))),
+		int(descriptor.get("footprint", pattern.get("footprint", 1))))
+	var interval: float = maxf(requested_interval, 0.0)
 	enemy.reset_fire_timer(interval)
 	enemies.append(enemy)
 	_intervals.append(interval)
@@ -69,9 +74,9 @@ func update(delta: float, cull_depth: int = -1) -> Array[Dictionary]:
 
 
 func kill_at(cell: Vector3i) -> bool:
-	## Mark the first live enemy at `cell` dead; removal happens on update.
+	## Mark the first live enemy occupying `cell` dead; removal happens on update.
 	for enemy in enemies:
-		if enemy.alive and enemy.cell == cell:
+		if enemy.alive and _occupies(enemy, cell):
 			enemy.alive = false
 			return true
 	return false
@@ -79,11 +84,12 @@ func kill_at(cell: Vector3i) -> bool:
 
 func damage_at(cell: Vector3i, amount: int) -> Dictionary:
 	## Damage the first live enemy at `cell`; return hit/killed flags.
-	var result: Dictionary = {"hit": false, "killed": false}
+	var result: Dictionary = {"hit": false, "killed": false, "kind": ""}
 	for enemy in enemies:
-		if not enemy.alive or enemy.cell != cell:
+		if not enemy.alive or not _occupies(enemy, cell):
 			continue
 		result["hit"] = true
+		result["kind"] = enemy.kind
 		if amount > 0:
 			if enemy.apply_damage(amount):
 				result["killed"] = true
@@ -128,3 +134,11 @@ func snapshot() -> Array[Dictionary]:
 		return float(a["fire_timer"]) < float(b["fire_timer"])
 	)
 	return result
+
+
+func _occupies(enemy: Enemy, cell: Vector3i) -> bool:
+	## Large archetypes occupy a square footprint centred on their grid cell.
+	var reach: int = maxi(int(enemy.footprint) - 1, 0)
+	return absi(enemy.cell.x - cell.x) <= reach \
+		and absi(enemy.cell.y - cell.y) <= reach \
+		and absi(enemy.cell.z - cell.z) <= reach

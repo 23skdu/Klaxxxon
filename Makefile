@@ -42,8 +42,8 @@ PYTHON_SCRIPTS := scripts/check_bg.py scripts/remove_bg.py scripts/check_coverag
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
-	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-layout deadcode install-hooks \
+	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile \
+	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
 	clean clean-all
 
@@ -77,10 +77,12 @@ help:
 	@echo "  test-runner       Run custom headless SceneTree test runner (scripts/run_tests.gd)"
 	@echo "  test-scripts      Run unified test script (scripts/run_tests.sh)"
 	@echo "  test-python       Run Python utility unit and fuzz tests (tests/python)"
+	@echo "  profile           Profile fixed-tick stability incl. a 250 ms stall (scripts/profile_fixed_tick.gd)"
 	@echo "  check-orphans     Run the GUT suite with the post-run orphan guard (fails on any orphan)"
+	@echo "  check-leaks       Cycle every scene and fail on orphan/ObjectDB/resource leaks (scripts/check_leaks.gd)"
 	@echo ""
 	@echo "Linting & Verification:"
-	@echo "  check             Run check-godot, lint, deadcode, check-coverage, check-assets, test-python, and orphan-guarded test suite"
+	@echo "  check             Run lint, deadcode, coverage, assets, Python/GUT suites, orphan and memory-leak gates"
 	@echo "  ci                Alias for check (mirrors CI verification gate)"
 	@echo "  deadcode          Scan scripts and scenes for unreferenced files and unused symbols"
 	@echo "  check-coverage    Verify 100% GDScript API, fuzz-reach and Python script coverage"
@@ -227,6 +229,9 @@ test-scripts: check-godot deps import
 test-python:
 	"$(PYTHON)" -m unittest discover -s tests/python -v
 
+profile: check-godot
+	"$(GODOT)" --headless -s scripts/profile_fixed_tick.gd
+
 # ==============================================================================
 # Linting & Verification
 # ==============================================================================
@@ -303,6 +308,21 @@ check-coverage: deps-python check-unit-coverage check-fuzz-coverage
 check-orphans: test
 	@echo "Orphan check passed: GUT post-run guard found 0 orphans."
 
+check-leaks: check-godot
+	@LOG=$$(mktemp); \
+	echo "Checking Godot scene memory leaks..."; \
+	"$(GODOT)" --headless --verbose -s scripts/check_leaks.gd > "$$LOG" 2>&1; \
+	STATUS=$$?; \
+	grep -E "LEAK_CYCLE|LEAK_RESULT" "$$LOG" || true; \
+	if [ $$STATUS -ne 0 ] || grep -qE "leaked at exit|still in use at exit|Leaked instance" "$$LOG"; then \
+		echo "FAIL: Godot memory leak check detected a leak."; \
+		grep -E "SCRIPT ERROR|leaked at exit|Leaked instance|Resource still in use" "$$LOG" || true; \
+		rm -f "$$LOG"; \
+		exit 1; \
+	fi; \
+	rm -f "$$LOG"; \
+	echo "PASS: no Godot memory leaks detected."
+
 deadcode:
 	$(PYTHON) scripts/check_deadcode.py
 
@@ -313,7 +333,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint lint-docs check-layout deadcode check-coverage check-assets test-python test-fuzz test-regression check-orphans
+check: check-godot deps-python lint lint-docs check-layout deadcode check-coverage check-assets test-python test-fuzz test-regression check-orphans check-leaks
 	@echo "=========================================================="
 	@echo "  Klaxxxon local verification passed!"
 	@echo "=========================================================="

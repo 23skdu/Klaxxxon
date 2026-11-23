@@ -11,10 +11,24 @@ enum Action { NONE, LEFT, RIGHT, ASCEND, DESCEND, FORWARD, BACKWARD }
 var position: Vector3i = Vector3i.ZERO
 ## 1 faces +z (forward), -1 faces -z (backward).  Purely cosmetic for now.
 var facing: int = 1
+## Deterministic accumulator used by the core auto-forward assist.
+var auto_progress: int = 0
 
 
 func _init(start: Vector3i = Vector3i.ZERO) -> void:
 	position = start
+
+
+func advance_with_auto(action: int, interval: int) -> int:
+	## Fold automatic forward travel into one intent per simulation tick.
+	## A brake intent cancels the injected step; all other intents still travel.
+	if interval <= 0:
+		return action
+	auto_progress += 1
+	if auto_progress < interval:
+		return action
+	auto_progress = 0
+	return Action.NONE if action == Action.BACKWARD else Action.FORWARD
 
 
 func step(action: int, bounds = null) -> Vector3i:
@@ -52,6 +66,7 @@ func reset(start: Vector3i = Vector3i.ZERO) -> void:
 	## Restore the initial cell and forward facing.
 	position = start
 	facing = 1
+	auto_progress = 0
 
 
 func _delta_for(action: int) -> Vector3i:

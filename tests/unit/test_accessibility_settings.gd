@@ -65,6 +65,22 @@ func test_set_assist_speed() -> void:
 	assert_eq(settings.assist_speed, SettingsLib.MAX_ASSIST)
 
 
+func test_set_camera_lookahead() -> void:
+	var settings: AccessibilitySettings = _settings()
+	assert_true(settings.set_camera_lookahead(6.5))
+	assert_almost_eq(settings.camera_lookahead, 6.5, 0.0001)
+	assert_true(settings.set_camera_lookahead(SettingsLib.MIN_LOOKAHEAD))
+	assert_eq(settings.camera_lookahead, SettingsLib.MIN_LOOKAHEAD)
+	assert_true(settings.set_camera_lookahead(SettingsLib.MAX_LOOKAHEAD))
+	assert_eq(settings.camera_lookahead, SettingsLib.MAX_LOOKAHEAD)
+	assert_false(settings.set_camera_lookahead(-2.0))
+	assert_eq(settings.camera_lookahead, SettingsLib.MIN_LOOKAHEAD)
+	assert_false(settings.set_camera_lookahead(40.0))
+	assert_eq(settings.camera_lookahead, SettingsLib.MAX_LOOKAHEAD)
+	assert_false(settings.set_camera_lookahead(NAN))
+	assert_eq(settings.camera_lookahead, SettingsLib.MIN_LOOKAHEAD)
+
+
 func test_set_ui_scale() -> void:
 	var settings: AccessibilitySettings = _settings()
 	assert_true(settings.set_ui_scale(1.25))
@@ -145,12 +161,14 @@ func test_to_dict() -> void:
 	assert_true(settings.bind_action("fire", "Space"))
 	assert_true(settings.set_palette("tritanopia"))
 	assert_true(settings.set_assist_speed(1.5))
+	assert_true(settings.set_camera_lookahead(7.0))
 	var data: Dictionary = settings.to_dict()
-	assert_eq(data.size(), 9)
+	assert_eq(data.size(), 10)
 	assert_eq(data["colorblind_palette"], "tritanopia")
 	assert_false(data["reduced_motion"])
 	assert_true(data["captions"])
 	assert_almost_eq(data["assist_speed"], 1.5, 0.0001)
+	assert_almost_eq(data["camera_lookahead"], 7.0, 0.0001)
 	assert_almost_eq(data["ui_scale"], 1.0, 0.0001)
 	assert_almost_eq(data["master_volume"], 0.8, 0.0001)
 	assert_almost_eq(data["music_volume"], 0.7, 0.0001)
@@ -174,6 +192,7 @@ func test_load_dict() -> void:
 		"reduced_motion": true,
 		"captions": false,
 		"assist_speed": 0.1,
+		"camera_lookahead": -1.0,
 		"ui_scale": 9.0,
 		"master_volume": -0.4,
 		"music_volume": 0.42,
@@ -186,6 +205,7 @@ func test_load_dict() -> void:
 	assert_true(settings.reduced_motion)
 	assert_false(settings.captions)
 	assert_eq(settings.assist_speed, SettingsLib.MIN_ASSIST)
+	assert_eq(settings.camera_lookahead, SettingsLib.MIN_LOOKAHEAD)
 	assert_eq(settings.ui_scale, SettingsLib.MAX_SCALE)
 	assert_eq(settings.master_volume, 0.0)
 	assert_almost_eq(settings.music_volume, 0.42, 0.0001)
@@ -197,6 +217,7 @@ func test_load_dict() -> void:
 		"reduced_motion": "yes",
 		"captions": 1,
 		"assist_speed": "slow",
+		"camera_lookahead": "far",
 		"ui_scale": 1,
 		"master_volume": "loud",
 		"music_volume": 0.25,
@@ -208,6 +229,7 @@ func test_load_dict() -> void:
 	assert_true(settings.reduced_motion)
 	assert_false(settings.captions)
 	assert_eq(settings.assist_speed, SettingsLib.MIN_ASSIST)
+	assert_eq(settings.camera_lookahead, SettingsLib.MIN_LOOKAHEAD)
 	assert_eq(settings.ui_scale, SettingsLib.MAX_SCALE)
 	assert_eq(settings.master_volume, 0.0)
 	assert_almost_eq(settings.music_volume, 0.25, 0.0001)
@@ -224,6 +246,7 @@ func test_load_dict() -> void:
 		"reduced_motion": false,
 		"captions": true,
 		"assist_speed": 1.25,
+		"camera_lookahead": 6.0,
 		"ui_scale": 0.75,
 		"master_volume": 0.6,
 		"music_volume": 0.3,

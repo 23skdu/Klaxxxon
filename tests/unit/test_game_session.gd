@@ -10,8 +10,8 @@ const LevelDirector = preload("res://scripts/core/level_director.gd")
 
 
 func _level() -> LevelGrid:
-	var rows: Array[String] = [".....", "....."]
-	return Grid.from_ascii([rows, rows, rows])
+	var rows: Array[String] = [".....", ".....", "....."]
+	return Grid.from_ascii([rows, rows, rows, rows])
 
 
 func _playing_session() -> GameSession:
@@ -73,6 +73,102 @@ func test_wall_hit_can_end_run() -> void:
 	assert_true(report["blocked"])
 	assert_eq(session.state.state, GameStateMachine.State.GAME_OVER)
 	assert_false(session.state.is_playing())
+
+
+func test_configure_movement_assist() -> void:
+	var session: GameSession = _playing_session()
+	session.configure_movement_assist(1.0)
+	assert_eq(session.auto_forward_interval, Session.AUTO_FORWARD_TICKS)
+	session.configure_movement_assist(2.0, 2)
+	assert_eq(session.auto_forward_interval, Session.MIN_AUTO_FORWARD_TICKS)
+	session.configure_movement_assist(0.5)
+	assert_eq(session.auto_forward_interval, Session.MAX_AUTO_FORWARD_TICKS)
+	session.configure_movement_assist(1.5, -5)
+	assert_eq(session.auto_forward_interval, 30)
+
+
+func test_step_tick() -> void:
+	var session: GameSession = _playing_session()
+	# Keep an incomplete wave active so the empty default wave cannot win the run.
+	session.spawn_wave({"count": 100, "interval": 10.0}, 0)
+	session.configure_movement_assist(2.0, 0)
+	var report: Dictionary = session.step_tick(Movement.Action.RIGHT, true)
+	assert_eq(report["movement_action"], Movement.Action.RIGHT)
+	assert_true(report["moved"])
+	assert_true(report["fired"])
+	assert_eq(session.fire_cooldown, Session.FIRE_COOLDOWN_TICKS)
+	assert_false(session.step_tick(Movement.Action.NONE, true)["fired"])
+	assert_eq(session.fire_cooldown, Session.FIRE_COOLDOWN_TICKS - 1)
+	session.rapid_fire_ticks = 5.0
+	for i in range(Session.FIRE_COOLDOWN_TICKS):
+		session.step_tick(Movement.Action.NONE, false)
+	assert_eq(session.fire_cooldown, 0)
+	assert_true(session.step_tick(Movement.Action.NONE, true)["fired"])
+	assert_eq(session.fire_cooldown, Session.RAPID_FIRE_COOLDOWN_TICKS)
+
+
+func test_active_enemy_projectiles() -> void:
+	var session: GameSession = _playing_session()
+	assert_eq(session.active_enemy_projectiles().size(), 0)
+	session._spawn_enemy_shots([{
+		"cell": Vector3i(2, 1, 3), "pattern": "spread",
+	}])
+	assert_eq(session.active_enemy_projectiles().size(), 3)
+	var snapshot: Array = session.active_enemy_projectiles()
+	snapshot.clear()
+	assert_eq(session.active_enemy_projectiles().size(), 3)
+
+
+func test_enemy_projectile_damages_ship() -> void:
+	var session: GameSession = _playing_session()
+	session.movement.position = Vector3i(1, 1, 0)
+	session.spawn_wave({
+		"count": 1, "interval": 0.1, "types": ["scout"],
+		"lanes": [1], "altitudes": [1], "depth": 1,
+		"speed": 0.0, "fire_interval": 0.02,
+	}, 0)
+	session.update_wave(0.25)
+	assert_eq(session.active_enemy_projectiles().size(), 1)
+	var shield_before: int = session.resources.shield
+	var report: Dictionary = session.tick(0.25, Movement.Action.NONE)
+	assert_true(report["enemy_shot_hit"])
+	assert_eq(session.resources.shield, shield_before - 1)
+	assert_true(session.level_damage_taken)
+	assert_eq(session.active_enemy_projectiles().size(), 0)
+	var events: Array[Dictionary] = session.drain_events()
+	assert_true(events.any(func(event: Dictionary) -> bool:
+		return event["type"] == "ship_hit" \
+			and event["payload"]["cause"] == "enemy_shot"))
+
+
+func test_wave_spawn_validation() -> void:
+	var session: GameSession = _playing_session()
+	session.grid.set_blocked(Vector3i(4, 2, 0), true)
+	session.spawn_wave({
+		"count": 1, "interval": 0.1, "types": ["scout"],
+		"lanes": [4], "altitudes": [2],
+	}, 0)
+	session.update_wave(0.25)
+	assert_eq(session.enemies.alive_count(), 0)
+	var events: Array[Dictionary] = session.drain_events()
+	assert_true(events.any(func(event: Dictionary) -> bool:
+		return event["type"] == "spawn_rejected"))
+
+
+func test_difficulty_scales_wave() -> void:
+	var session: GameSession = _playing_session()
+	session.spawn_wave({
+		"count": 1, "interval": 1.0, "types": ["scout"],
+		"lanes": [1], "altitudes": [1], "speed": 4.0,
+	}, 3)
+	session.update_wave(1.0)
+	assert_eq(session.enemies.alive_count(), 1)
+	var enemy: Enemy = session.enemies.enemies[0]
+	assert_almost_eq(enemy.speed, 4.3, 0.0001)
+	assert_almost_eq(enemy.fire_timer, 0.85, 0.0001)
+	assert_eq(session.active_enemy_projectiles().size(), 0)
+	assert_eq(session.update_wave(1.0).size(), 1)
+	assert_eq(session.active_enemy_projectiles().size(), 1)
 
 
 func test_fire() -> void:
@@ -261,6 +357,10 @@ func test_load_level() -> void:
 	assert_eq(session.level_director.level_index, 0)
 	assert_eq(session.movement.position, Vector3i(4, 1, 0))
 	assert_eq(session.grid.dimensions(), Vector3i(16, 3, 6))
+	assert_true(bool(session.level_parse["valid"]))
+	assert_true(session.hazards.hazards.size() > 0)
+	assert_true(session.pickups.active_count() > 0)
+	assert_true(session.grid.is_blocked(Vector3i(0, 0, 0)))
 
 
 func test_advance_level() -> void:
@@ -282,6 +382,16 @@ func test_advance_level() -> void:
 	assert_eq(session.mines.active_count(), 0)
 	assert_false(session.space.active)
 	assert_eq(session.movement.position, Vector3i(4, 2, 0))
+	assert_eq(session.score.score, Session.NO_DAMAGE_BONUS)
+	var no_damage_events: Array[Dictionary] = session.drain_events()
+	assert_true(no_damage_events.any(func(event: Dictionary) -> bool:
+		return event["type"] == "no_damage_bonus"))
+	var damaged: GameSession = GameSession.new()
+	damaged.load_level("level_01")
+	damaged.begin_run()
+	damaged.level_damage_taken = true
+	damaged.advance_level()
+	assert_eq(damaged.score.score, 0)
 
 
 func test_combo_breaks_on_damage() -> void:

@@ -6,7 +6,7 @@ const ARCHETYPES: Dictionary = {
 	"scout": {"hp": 1, "fire_interval": 2.0, "speed": 4.0, "score": 100, "movement": "straight", "pattern": "single", "shots": 1},
 	"gunner": {"hp": 2, "fire_interval": 1.2, "speed": 3.0, "score": 200, "movement": "straight", "pattern": "burst", "shots": 2},
 	"escort": {"hp": 3, "fire_interval": 2.5, "speed": 2.5, "score": 300, "movement": "zigzag", "pattern": "spread", "shots": 3},
-	"boss": {"hp": 10, "fire_interval": 0.8, "speed": 2.0, "score": 1000, "movement": "sweep", "pattern": "sweep", "shots": 3},
+	"boss": {"hp": 10, "fire_interval": 0.8, "speed": 2.0, "score": 2000, "movement": "sweep", "pattern": "sweep", "shots": 3, "footprint": 2},
 	"space_bird": {"hp": 1, "fire_interval": 1.5, "speed": 5.0, "score": 250, "movement": "swoop", "perk": "extra_fuel", "pattern": "dive", "shots": 1},
 }
 
@@ -81,6 +81,8 @@ func apply_archetype(kind: String, overrides: Dictionary = {}) -> Dictionary:
 		base["pattern"] = DEFAULT_PATTERN
 	if int(base.get("shots", MIN_SHOTS)) < MIN_SHOTS:
 		base["shots"] = MIN_SHOTS
+	if int(base.get("footprint", 1)) < 1:
+		base["footprint"] = 1
 	if not base.has("score"):
 		base["score"] = 100
 	if not base.has("type"):

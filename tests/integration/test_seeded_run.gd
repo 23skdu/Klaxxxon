@@ -1,0 +1,95 @@
+extends GutTest
+## Whole-run integration coverage: the live scene's core wiring exercises every
+## subsystem through GameSession with the authored level and a seeded wave.
+
+const Session = preload("res://scripts/core/game_session.gd")
+const Rng = preload("res://scripts/core/seeded_rng.gd")
+const Movement = preload("res://scripts/core/grid_movement.gd")
+const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
+const SpacePortLib = preload("res://scripts/core/space_port.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
+const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
+
+const WAVE_CONFIG: Dictionary = {
+	"count": 10,
+	"interval": 0.5,
+	"types": ["scout", "gunner", "escort"],
+	"lanes": [3, 4, 5, 6, 7, 8, 9, 10, 11],
+	"altitudes": [0, 1, 2],
+	"depth": 5,
+	"speed": 3.0,
+	"total_waves": 2,
+	"clear_bonus": 250,
+}
+
+
+func _session(seed_value: int = 20261122) -> GameSession:
+	var session: GameSession = Session.new(null, Rng.new(seed_value))
+	session.begin_run()
+	var port: SpacePort = SpacePortLib.new()
+	session.apply_upgrades(port.upgrade_values())
+	assert_true(session.load_level("level_01"))
+	session.configure_movement_assist(1.0, 0)
+	session.spawn_wave(WAVE_CONFIG, 0)
+	return session
+
+
+func test_seeded_run_advances_every_subsystem() -> void:
+	var session: GameSession = _session()
+	var actions: Array[int] = [
+		Movement.Action.NONE, Movement.Action.RIGHT, Movement.Action.NONE,
+		Movement.Action.FORWARD, Movement.Action.NONE, Movement.Action.ASCEND,
+		Movement.Action.NONE, Movement.Action.LEFT,
+	]
+	for step in range(320):
+		session.step_tick(actions[step % actions.size()], step % 6 == 0)
+		if step == 120:
+			session.drop_bomb()
+		if step == 160:
+			session.drop_mine()
+	session.drain_events()
+	var snapshot: Dictionary = session.snapshot()
+	assert_true(int(snapshot["tick"]) > 0)
+	assert_true(int(snapshot["wave"]) >= 0)
+	assert_true(int(snapshot["spawned"]) > 0)
+	assert_true(snapshot.has("hazards"))
+	assert_true(snapshot.has("pickups"))
+	assert_true(snapshot.has("space"))
+	assert_true(snapshot.has("perks"))
+	assert_true(session.hash_state() != 0)
+
+
+func test_seeded_run_honors_level_parser_geometry() -> void:
+	var session: GameSession = _session()
+	for descriptor in session.waves.update(4.0):
+		var cell: Vector3i = Vector3i(
+			int(descriptor.get("lane", 0)), int(descriptor.get("altitude", 0)),
+			int(descriptor.get("depth", 0)))
+		if session._spawn_is_valid(descriptor):
+			assert_false(session.grid.is_blocked(cell),
+				"spawn %s must not be inside a wall" % cell)
+
+
+func test_upgrades_and_assist_reach_the_live_tick() -> void:
+	var values: Dictionary = {"fuel_cell": 2, "shield_plating": 1, "laser_capacitor": 1}
+	var session: GameSession = Session.new(null, Rng.new(7))
+	session.begin_run()
+	session.apply_upgrades(values)
+	assert_true(session.load_level("level_01"))
+	session.configure_movement_assist(2.0, 1)
+	assert_true(session.auto_forward_interval >= 12)
+	assert_true(session.auto_forward_interval <= 17)
+	session.step_tick(Movement.Action.NONE, false)
+	assert_true(session.snapshot().has("fire_cooldown"))
+
+
+func test_presentation_helpers_support_result_flow() -> void:
+	# Palette and input presets are presentation-only, but must be complete and
+	# deterministic so the live scene can apply saved settings without mutation.
+	for name in InputBindings.preset_names():
+		assert_true(InputBindings.is_preset(name))
+		assert_eq(InputBindings.PRESETS[name].size(), InputBindings.ACTIONS.size())
+	assert_false(InputBindings.is_preset("unknown"))
+	for role in ["player", "enemy_scout", "hazard_gate", "pickup_fuel"]:
+		assert_ne(Palette.color("tritanopia", role), Palette.color("default", role))
+	assert_eq(Palette.shape("boss"), "hexagon")

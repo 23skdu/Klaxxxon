@@ -27,6 +27,21 @@ func test_start_wave() -> void:
 	assert_eq(waves.update(Director.MIN_INTERVAL).size(), 1)
 
 
+func test_descriptor_forwards_explicit_tuning() -> void:
+	var waves: WaveDirector = Director.new(Rng.new(3))
+	waves.start_wave({"count": 1, "interval": 0.1}, 2)
+	var descriptor: Dictionary = waves.update(0.1)[0]
+	assert_false(descriptor.has("hp"))
+	assert_false(descriptor.has("fire_interval"))
+	var tuned: WaveDirector = Director.new(Rng.new(3))
+	tuned.start_wave({
+		"count": 1, "interval": 0.1, "hp": 4, "fire_interval": 1.25,
+	}, 2)
+	var tuned_descriptor: Dictionary = tuned.update(0.1)[0]
+	assert_eq(tuned_descriptor["hp"], 4)
+	assert_almost_eq(tuned_descriptor["fire_interval"], 1.25, 0.0001)
+
+
 func test_update() -> void:
 	var waves: WaveDirector = Director.new(Rng.new(3))
 	waves.start_wave(_config(), 0)
@@ -46,6 +61,31 @@ func test_update() -> void:
 	assert_eq(waves.update(5.0).size(), 0)
 	assert_eq(waves.spawned, 3)
 	assert_almost_eq(waves.elapsed, 3.0, 0.0001)
+
+
+func test_set_spawn_mask() -> void:
+	var config: Dictionary = _config()
+	config["count"] = 4
+	config["lanes"] = [0, 1]
+	config["altitudes"] = [0, 1]
+	var waves: WaveDirector = Director.new(Rng.new(11))
+	waves.set_spawn_mask([
+		Vector3i(0, 0, 6), [1, 0, 6], null, [1, 2], Vector3i(2, 2, 6),
+	])
+	waves.start_wave(config, 0)
+	var descriptors: Array = waves.update(4.0)
+	assert_eq(descriptors.size(), 4)
+	for descriptor in descriptors:
+		assert_eq(int(descriptor["altitude"]), 1)
+		assert_true(int(descriptor["lane"]) == 0 or int(descriptor["lane"]) == 1)
+
+	var blocked: WaveDirector = Director.new(Rng.new(11))
+	blocked.set_spawn_mask([
+		Vector3i(0, 0, 6), Vector3i(1, 0, 6),
+		Vector3i(0, 1, 6), Vector3i(1, 1, 6),
+	])
+	blocked.start_wave(config, 0)
+	assert_eq(blocked.update(4.0).size(), 4)
 
 
 func test_is_wave_complete() -> void:

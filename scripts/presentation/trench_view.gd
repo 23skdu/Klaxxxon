@@ -3,9 +3,17 @@ extends Node2D
 ## Pure projection math lives in IsoProjection; this script only draws it.
 
 const Iso = preload("res://scripts/core/iso_projection.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
+
+const STAR_COUNT: int = 96
+const DUST_COUNT: int = 48
+const PARALLAX_STEP: float = 0.18
 
 var level: LevelGrid = null
 var show_grid: bool = false
+var parallax_enabled: bool = true
+var parallax_depth: float = 0.0
+var _palette: String = "default"
 
 const FLOOR_COLOR := Color(0.055, 0.13, 0.26, 1.0)
 const FLOOR_ALT := Color(0.075, 0.17, 0.32, 1.0)
@@ -53,10 +61,32 @@ func set_grid_visible(value: bool) -> void:
 	queue_redraw()
 
 
+func set_palette(name: String) -> void:
+	## Route all trench colors through the shared palette lookup.
+	_palette = name
+	modulate = Palette.tint(name)
+	queue_redraw()
+
+
+func set_parallax(enabled: bool, depth: float) -> void:
+	## Camera-relative star/dust scroll; reduced motion disables the layer.
+	if depth == parallax_depth and enabled == parallax_enabled:
+		return
+	parallax_enabled = enabled
+	parallax_depth = depth
+	queue_redraw()
+
+
+func _color(role: String) -> Color:
+	return Palette.color(_palette, role)
+
+
 func _draw() -> void:
 	if level == null:
 		return
 	var dims: Vector3i = level.dimensions()
+	if parallax_enabled:
+		_draw_parallax(dims)
 	_draw_skyline(dims)
 	_draw_floor(dims)
 	for column in _building_columns():
@@ -65,15 +95,38 @@ func _draw() -> void:
 		_draw_grid_guides(dims)
 
 
+func _draw_parallax(dims: Vector3i) -> void:
+	## Deterministic star/dust field anchored to camera depth, drawn behind all
+	## geometry.  The two layers scroll at different rates for depth parallax.
+	var offset: float = parallax_depth * PARALLAX_STEP
+	for i in range(STAR_COUNT + DUST_COUNT):
+		var star: bool = i < STAR_COUNT
+		var index: float = float(i if star else i - STAR_COUNT)
+		var total: float = float(STAR_COUNT if star else DUST_COUNT)
+		var rate: float = 0.35 if star else 0.75
+		var span: float = float(dims.x + 24) * Iso.TILE_HALF_WIDTH
+		var span_y: float = 480.0
+		var x: float = fmod(index * 97.13 + offset * rate * 14.0, span) - span * 0.5
+		var y: float = fmod(index * 41.77 + offset * rate * 6.0, span_y)
+		var alpha: float = 0.35 if star else 0.14
+		var color: Color = _color("wall_edge")
+		color.a = alpha
+		if star:
+			draw_circle(Vector2(x, y), 0.8 + fmod(index, 3.0) * 0.35, color)
+		else:
+			draw_line(Vector2(x, y), Vector2(x - 6.0, y + 2.0), color, 1.0)
+
+
 func _draw_floor(dims: Vector3i) -> void:
 	for z in range(dims.z):
 		for x in range(dims.x):
 			var center: Vector2 = Iso.project(Vector3(float(x), 0.0, float(z)))
-			var color: Color = FLOOR_COLOR if (x + z) % 2 == 0 else FLOOR_ALT
+			var color: Color = _color("floor") if (x + z) % 2 == 0 \
+				else FLOOR_ALT
 			_draw_diamond(center, color)
 			if x == 1 or x == dims.x - 2:
 				draw_line(center, center + Vector2(0.0, Iso.TILE_HALF_HEIGHT * 0.5),
-					LANE_LIGHT, 1.5)
+					_color("player"), 1.5)
 	# Faint cross-slices give the trench a sense of forward speed.
 	for z in range(dims.z + 1):
 		var start: Vector2 = Iso.project(Vector3(0.0, 0.0, float(z)))

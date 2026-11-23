@@ -1,48 +1,62 @@
 extends Node2D
-## Renders live combat entities and short-lived effects from GameSession snapshots.
+## Single depth-sorted canvas for tiles, hazards, pickups, combat and the ship.
 ##
-## The view never mutates gameplay state: it copies plain-data snapshots each
-## frame and draws them with the shared isometric projection.
+## Every gameplay-visible entity is placed in one render list, ordered with
+## `IsoProjection.depth_key` and a stable insertion-order tie-break.  The view
+## never mutates the session; it copies plain-data snapshots each frame.
 
 const Iso = preload("res://scripts/core/iso_projection.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 const MAX_TRACERS: int = 48
 const TRACER_LIFETIME: float = 0.35
 
-const ENEMY_COLORS: Dictionary = {
-	"scout": Color(0.95, 0.55, 0.25, 1.0),
-	"gunner": Color(1.0, 0.30, 0.35, 1.0),
-	"escort": Color(0.85, 0.45, 1.0, 1.0),
-	"boss": Color(1.0, 0.85, 0.20, 1.0),
-	"space_bird": Color(0.35, 1.0, 0.85, 1.0),
-}
-const DEFAULT_ENEMY_COLOR := Color(0.80, 0.90, 1.0, 1.0)
-const SHOT_COLOR := Color(1.0, 0.95, 0.55, 1.0)
-const TRACER_COLOR := Color(1.0, 0.35, 0.30, 1.0)
-const BOMB_COLOR := Color(0.40, 0.85, 1.0, 1.0)
-const MINE_COLOR := Color(0.55, 1.0, 0.65, 1.0)
-const POPUP_COLOR := Color(1.0, 0.95, 0.45, 1.0)
-
+var _palette: String = "default"
 var _enemies: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []
+var _enemy_shots: Array[Dictionary] = []
+var _hazards: Array[Dictionary] = []
+var _pickups: Array[Dictionary] = []
 var _bombs: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
 var _popups: Array[Dictionary] = []
+var _player_cell: Vector3 = Vector3.ZERO
+var _grid: LevelGrid = null
+var _render_items: Array[Dictionary] = []
 var tracers: Array[Dictionary] = []
 
 
-func render(session: GameSession) -> void:
-	## Copy the current combat state for drawing.
+func set_palette(name: String) -> void:
+	## Apply the shared colorblind palette to every drawn role.
+	_palette = name
+	queue_redraw()
+
+
+func render(session: GameSession, player: Vector3 = Vector3.ZERO) -> void:
+	## Copy current state and rebuild the deterministic depth-sorted list.
 	if session == null:
 		return
+	_grid = session.grid
+	_player_cell = player
 	_enemies = session.enemies.snapshot()
 	_shots = []
 	for shot in session.active_projectiles():
 		if shot.active:
 			_shots.append({"position": shot.position, "ttl": shot.ttl})
+	_enemy_shots = []
+	for shot in session.active_enemy_projectiles():
+		if shot.active:
+			_enemy_shots.append({"position": shot.position, "ttl": shot.ttl})
+	_hazards = []
+	for hazard in session.hazards.snapshot():
+		var record: Dictionary = hazard.duplicate(true)
+		record["active"] = session.hazards.active_at(record.get("cell", Vector3i.ZERO))
+		_hazards.append(record)
+	_pickups = session.pickups.snapshot()
 	_bombs = session.bombs.snapshot()
 	_mines = session.mines.snapshot()
 	_popups = session.score_popups.snapshot()
+	_build_render_list()
 	queue_redraw()
 
 
@@ -73,60 +87,216 @@ func update_effects(delta: float) -> void:
 	queue_redraw()
 
 
+func render_item_count() -> int:
+	## Size of the last depth-sorted list; useful for smoke checks and debugging.
+	return _render_items.size()
+
+
+func _build_render_list() -> void:
+	## Collect tiles and entities into one sortable list.
+	_render_items = []
+	if _grid != null:
+		var dims: Vector3i = _grid.dimensions()
+		for z in range(dims.z):
+			for x in range(dims.x):
+				_add_item("tile", Vector3(float(x), 0.0, float(z)), {
+					"x": x, "z": z, "width": dims.x,
+				})
+		for cell in _grid.wall_cells():
+			var wall: Vector3i = cell
+			_add_item("wall", Vector3(float(wall.x), float(wall.y), float(wall.z)), {
+				"cell": wall,
+			})
+	for hazard in _hazards:
+		_add_item("hazard", Vector3(hazard.get("cell", Vector3i.ZERO)), hazard)
+	for pickup in _pickups:
+		_add_item("pickup", Vector3(pickup.get("cell", Vector3i.ZERO)), pickup)
+	for enemy in _enemies:
+		_add_item("enemy", Vector3(enemy.get("cell", Vector3i.ZERO)), enemy)
+	for shot in _shots:
+		_add_item("shot", shot.get("position", Vector3.ZERO), shot)
+	for shot in _enemy_shots:
+		_add_item("enemy_shot", shot.get("position", Vector3.ZERO), shot)
+	for bomb in _bombs:
+		_add_item("bomb", bomb.get("position", Vector3.ZERO), bomb)
+	for mine in _mines:
+		_add_item("mine", mine.get("position", Vector3.ZERO), mine)
+	for popup in _popups:
+		_add_item("popup", Vector3(popup.get("cell", Vector3i.ZERO)), popup)
+	_add_item("player", _player_cell, {"facing": 1})
+	_render_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var depth_a: float = Iso.depth_key(a["world"])
+		var depth_b: float = Iso.depth_key(b["world"])
+		if is_equal_approx(depth_a, depth_b):
+			return int(a["sequence"]) < int(b["sequence"])
+		return depth_a < depth_b
+	)
+
+
+func _add_item(kind: String, world: Vector3, data: Dictionary) -> void:
+	_render_items.append({
+		"kind": kind,
+		"world": world,
+		"data": data,
+		"sequence": _render_items.size(),
+	})
+
+
 func _draw() -> void:
 	for tracer in tracers:
 		_draw_tracer(tracer)
-	for enemy in _enemies:
-		_draw_enemy(enemy)
-	for shot in _shots:
-		_draw_shot(shot)
-	for bomb in _bombs:
-		_draw_bomb(bomb)
-	for mine in _mines:
-		_draw_mine(mine)
-	for popup in _popups:
-		_draw_popup(popup)
+	for item in _render_items:
+		var kind: String = str(item["kind"])
+		var data: Dictionary = item["data"]
+		match kind:
+			"tile":
+				_draw_tile(data)
+			"wall":
+				_draw_wall(data)
+			"hazard":
+				_draw_hazard(data)
+			"pickup":
+				_draw_pickup(data)
+			"enemy":
+				_draw_enemy(data)
+			"shot":
+				_draw_shot(data)
+			"enemy_shot":
+				_draw_enemy_shot(data)
+			"bomb":
+				_draw_bomb(data)
+			"mine":
+				_draw_mine(data)
+			"popup":
+				_draw_popup(data)
+			"player":
+				_draw_player()
+
+
+func _color(role: String) -> Color:
+	return Palette.color(_palette, role)
+
+
+func _draw_tile(data: Dictionary) -> void:
+	var x: int = int(data["x"])
+	var z: int = int(data["z"])
+	var center: Vector2 = Iso.project(Vector3(float(x), 0.0, float(z)))
+	var base: Color = _color("floor")
+	var shade: Color = Color(base.r * 1.25, base.g * 1.25, base.b * 1.2, base.a)
+	_draw_diamond(center, base if (x + z) % 2 == 0 else shade)
+	if x == 1 or x == int(data["width"]) - 2:
+		draw_line(center, center + Vector2(0.0, Iso.TILE_HALF_HEIGHT * 0.5),
+			_color("wall_edge"), 1.5)
+
+
+func _draw_wall(data: Dictionary) -> void:
+	var cell: Vector3i = data["cell"]
+	var base: Vector2 = Iso.project(Vector3(float(cell.x), 0.0, float(cell.z)))
+	var height: float = float(cell.y + 1)
+	var top: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * height)
+	var hw: float = Iso.TILE_HALF_WIDTH
+	var hh: float = Iso.TILE_HALF_HEIGHT
+	var face: Color = _color("wall")
+	var side: Color = Color(face.r * 0.55, face.g * 0.55, face.b * 0.65, face.a)
+	var left := PackedVector2Array([
+		base + Vector2(-hw, 0.0), base + Vector2(0.0, hh),
+		top + Vector2(0.0, hh), top + Vector2(-hw, 0.0),
+	])
+	var right := PackedVector2Array([
+		base + Vector2(0.0, hh), base + Vector2(hw, 0.0),
+		top + Vector2(hw, 0.0), top + Vector2(0.0, hh),
+	])
+	draw_colored_polygon(left, face)
+	draw_colored_polygon(right, side)
+	draw_polyline(left, _color("wall_edge"), 1.0, true)
+	_draw_diamond(top, _color("wall_edge"))
+	for row in range(mini(int(height), 4)):
+		var t: float = (float(row) + 0.6) / float(maxi(int(height), 1))
+		var p: Vector2 = top.lerp(base, t)
+		draw_line(p + Vector2(-hw * 0.45, 0.0), p + Vector2(-hw * 0.12, 0.0),
+			_color("window"), 2.0)
+		draw_line(p + Vector2(hw * 0.12, 0.0), p + Vector2(hw * 0.45, 0.0),
+			_color("window"), 2.0)
+
+
+func _draw_hazard(data: Dictionary) -> void:
+	var center: Vector2 = Iso.project(Vector3(data.get("cell", Vector3i.ZERO)))
+	var kind: String = str(data.get("kind", "mine"))
+	var active: bool = bool(data.get("active", true))
+	var color: Color = _color("hazard_" + kind)
+	if not active:
+		color = Color(color.r, color.g, color.b, 0.30)
+	if kind == "gate":
+		_draw_shape(center, "bar", color, 1.25)
+	else:
+		_draw_shape(center, "ring", color, 1.0)
+		if active:
+			for i in range(8):
+				var angle: float = TAU * float(i) / 8.0
+				var from: Vector2 = center + Vector2(cos(angle), sin(angle)) * 7.0
+				draw_line(from, from + Vector2(cos(angle), sin(angle)) * 5.0, color, 1.5)
+
+
+func _draw_pickup(data: Dictionary) -> void:
+	var kind: String = str(data.get("kind", "score"))
+	var center: Vector2 = Iso.project(Vector3(data.get("cell", Vector3i.ZERO)))
+	var ttl: float = maxf(float(data.get("ttl", 1.0)), 0.0)
+	var alpha: float = clampf(minf(ttl, 2.0) * 0.5, 0.25, 1.0)
+	var color: Color = _color("pickup_" + kind)
+	color.a = alpha
+	_draw_shape(center, Palette.shape(kind), color, 0.85)
+	draw_string(ThemeDB.fallback_font, center + Vector2(-6.0, -18.0),
+		Palette.altitude_mark(int(Vector3i(data.get("cell", Vector3i.ZERO)).y)).substr(0, 1),
+		HORIZONTAL_ALIGNMENT_CENTER, -1, 8, color)
 
 
 func _draw_enemy(enemy: Dictionary) -> void:
-	var cell: Vector3i = enemy["cell"]
-	var center: Vector2 = Iso.project(Vector3(cell))
-	var color: Color = ENEMY_COLORS.get(str(enemy["kind"]), DEFAULT_ENEMY_COLOR)
-	var points := PackedVector2Array([
-		center + Vector2(0.0, -14.0),
-		center + Vector2(13.0, 0.0),
-		center + Vector2(0.0, 10.0),
-		center + Vector2(-13.0, 0.0),
-	])
-	draw_colored_polygon(points, color)
-	draw_line(center + Vector2(-9.0, 0.0), center + Vector2(9.0, 0.0),
-		Color(0.05, 0.05, 0.10, 0.9), 2.0)
-	var hp: int = int(enemy["hp"])
+	var center: Vector2 = Iso.project(Vector3(enemy.get("cell", Vector3i.ZERO)))
+	var kind: String = str(enemy.get("kind", "scout"))
+	var color: Color = _color("enemy_" + kind)
+	var footprint: int = maxi(int(enemy.get("footprint", 1)), 1)
+	_draw_shape(center, Palette.shape(kind), color, 1.0 + 0.25 * float(footprint - 1))
+	if footprint > 1:
+		draw_arc(center, 18.0, 0.0, TAU, 16, color, 1.5)
+	var hp: int = int(enemy.get("hp", 1))
 	if hp > 1:
 		for pip in range(mini(hp, 8)):
 			var offset: float = float(pip - (mini(hp, 8) - 1) * 0.5) * 5.0
 			draw_rect(Rect2(center + Vector2(offset - 1.5, -22.0), Vector2(3.0, 3.0)),
-				Color(1.0, 0.25, 0.30, 1.0))
+				_color("warning"))
+	draw_string(ThemeDB.fallback_font, center + Vector2(12.0, 10.0),
+		Palette.altitude_mark(int(Vector3i(enemy.get("cell", Vector3i.ZERO)).y)).substr(0, 1),
+		HORIZONTAL_ALIGNMENT_CENTER, -1, 8, color)
 
 
 func _draw_shot(shot: Dictionary) -> void:
 	var position: Vector3 = shot["position"]
 	var center: Vector2 = Iso.project(position)
 	var tail: Vector2 = Iso.project(position - Vector3(0, 0, 0.8))
-	draw_line(tail, center, SHOT_COLOR, 3.0)
-	draw_circle(center, 2.5, SHOT_COLOR)
+	draw_line(tail, center, _color("shot"), 3.0)
+	draw_circle(center, 2.5, _color("shot"))
+
+
+func _draw_enemy_shot(shot: Dictionary) -> void:
+	var position: Vector3 = shot["position"]
+	var center: Vector2 = Iso.project(position)
+	var tail: Vector2 = Iso.project(position + Vector3(0, 0, 0.6))
+	draw_line(tail, center, _color("enemy_shot"), 2.5)
+	_draw_shape(center, "square", _color("enemy_shot"), 0.45)
 
 
 func _draw_bomb(bomb: Dictionary) -> void:
 	var center: Vector2 = Iso.project(bomb["position"])
-	draw_circle(center, 5.0, BOMB_COLOR)
-	draw_arc(center, 8.0, 0.0, TAU, 16, BOMB_COLOR, 1.0)
+	_draw_shape(center, "ring", _color("bomb"), 0.8)
+	draw_arc(center, 8.0, 0.0, TAU, 16, _color("bomb"), 1.0)
 
 
 func _draw_mine(mine: Dictionary) -> void:
 	var center: Vector2 = Iso.project(mine["position"])
-	var color: Color = MINE_COLOR if mine["armed"] else MINE_COLOR.darkened(0.4)
-	draw_arc(center, 7.0, 0.0, TAU, 16, color, 2.0)
+	var color: Color = _color("mine")
+	if not bool(mine.get("armed", true)):
+		color = Color(color.r, color.g, color.b, 0.4)
+	_draw_shape(center, "ring", color, 0.7)
 	draw_circle(center, 2.0, color)
 
 
@@ -135,26 +305,108 @@ func _draw_popup(popup: Dictionary) -> void:
 	var age: float = float(popup["age"])
 	var ttl: float = maxf(float(popup["ttl"]), 0.001)
 	var alpha: float = clampf(1.0 - age / ttl, 0.0, 1.0)
-	var rise: float = age * 28.0
-	draw_string(ThemeDB.fallback_font, center + Vector2(-18.0, -28.0 - rise),
-		"+%d" % int(popup["amount"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 12,
-		Color(POPUP_COLOR.r, POPUP_COLOR.g, POPUP_COLOR.b, alpha))
+	var color: Color = _color("popup")
+	color.a = alpha
+	draw_string(ThemeDB.fallback_font, center + Vector2(-18.0, -28.0 - age * 28.0),
+		"+%d" % int(popup["amount"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 12, color)
+
+
+func _draw_player() -> void:
+	_draw_shape(Iso.project(_player_cell), "ship", _color("player"), 1.15)
 
 
 func _draw_tracer(tracer: Dictionary) -> void:
-	var from_cell: Vector3i = tracer["from"]
-	var target: Vector3 = tracer["to"]
-	var start: Vector2 = Iso.project(Vector3(from_cell))
-	var finish: Vector2 = Iso.project(target)
-	var alpha: float = clampf(
-		1.0 - float(tracer["age"]) / TRACER_LIFETIME, 0.0, 1.0)
-	var color: Color = Color(TRACER_COLOR.r, TRACER_COLOR.g, TRACER_COLOR.b, alpha)
+	var start: Vector2 = Iso.project(Vector3(tracer["from"]))
+	var finish: Vector2 = Iso.project(tracer["to"])
+	var alpha: float = clampf(1.0 - float(tracer["age"]) / TRACER_LIFETIME, 0.0, 1.0)
+	var color: Color = _color("tracer")
+	color.a = alpha
 	var pattern: String = str(tracer["pattern"])
 	var shot_count: int = mini(int(tracer["shots"]), 5)
 	var spacing: float = 6.0 if pattern == "spread" or pattern == "sweep" else 3.0
 	for i in range(shot_count):
 		var offset: float = (float(i) - float(shot_count - 1) * 0.5) * spacing
-		var from: Vector2 = start + Vector2(0.0, offset)
-		var to: Vector2 = finish + Vector2(offset, offset * 0.35)
-		draw_line(from, to, color, 2.0)
-		draw_circle(to, 2.0, color)
+		draw_line(start + Vector2(0.0, offset), finish + Vector2(offset, offset * 0.35),
+			color, 2.0)
+		draw_circle(finish + Vector2(offset, offset * 0.35), 2.0, color)
+
+
+func _draw_diamond(center: Vector2, color: Color) -> void:
+	var points := PackedVector2Array([
+		center + Vector2(0.0, -Iso.TILE_HALF_HEIGHT),
+		center + Vector2(Iso.TILE_HALF_WIDTH, 0.0),
+		center + Vector2(0.0, Iso.TILE_HALF_HEIGHT),
+		center + Vector2(-Iso.TILE_HALF_WIDTH, 0.0),
+	])
+	draw_colored_polygon(points, color)
+
+
+func _polygon(center: Vector2, points: Array[Vector2], color: Color) -> void:
+	var packed := PackedVector2Array()
+	for point in points:
+		packed.append(center + point)
+	draw_colored_polygon(packed, color)
+
+
+func _draw_shape(center: Vector2, shape: String, color: Color, scale: float) -> void:
+	## Draw a non-color silhouette so every entity identity is shape-coded too.
+	var s: float = maxf(scale, 0.1)
+	match shape:
+		"square":
+			_polygon(center, [
+				Vector2(-9, -9) * s, Vector2(9, -9) * s,
+				Vector2(9, 9) * s, Vector2(-9, 9) * s,
+			], color)
+		"triangle":
+			_polygon(center, [
+				Vector2(0, -14) * s, Vector2(12, 9) * s, Vector2(-12, 9) * s,
+			], color)
+		"hexagon":
+			var points: Array[Vector2] = []
+			for i in range(6):
+				var angle: float = TAU * float(i) / 6.0 - PI * 0.5
+				points.append(Vector2(cos(angle), sin(angle)) * 14.0 * s)
+			_polygon(center, points, color)
+		"cross":
+			draw_line(center + Vector2(-10 * s, 0), center + Vector2(10 * s, 0), color, 3.0)
+			draw_line(center + Vector2(0, -10 * s), center + Vector2(0, 10 * s), color, 3.0)
+		"bar":
+			draw_rect(Rect2(center - Vector2(14 * s, 4 * s), Vector2(28 * s, 8 * s)), color)
+		"ring":
+			draw_arc(center, 7.0 * s, 0.0, TAU, 16, color, 2.5)
+		"droplet":
+			_polygon(center, [
+				Vector2(0, -13) * s, Vector2(9, 6) * s, Vector2(0, 11) * s,
+				Vector2(-9, 6) * s,
+			], color)
+		"shield":
+			_polygon(center, [
+				Vector2(0, -13) * s, Vector2(11, -5) * s, Vector2(8, 10) * s,
+				Vector2(0, 14) * s, Vector2(-8, 10) * s, Vector2(-11, -5) * s,
+			], color)
+		"arrow":
+			_polygon(center, [
+				Vector2(0, -14) * s, Vector2(10, 4) * s, Vector2(3, 4) * s,
+				Vector2(3, 13) * s, Vector2(-3, 13) * s, Vector2(-3, 4) * s,
+				Vector2(-10, 4) * s,
+			], color)
+		"star":
+			var stars: Array[Vector2] = []
+			for i in range(10):
+				var angle: float = PI * float(i) / 5.0 - PI * 0.5
+				var radius: float = 14.0 if i % 2 == 0 else 6.0
+				stars.append(Vector2(cos(angle), sin(angle)) * radius * s)
+			_polygon(center, stars, color)
+		"ship":
+			_polygon(center, [
+				Vector2(0, -20) * s, Vector2(7, -2) * s, Vector2(18, 12) * s,
+				Vector2(5, 9) * s, Vector2(0, 16) * s, Vector2(-5, 9) * s,
+				Vector2(-18, 12) * s, Vector2(-7, -2) * s,
+			], color)
+			draw_circle(center + Vector2(0, -5 * s), 3.0 * s,
+				_color("enemy_space_bird"))
+		_:
+			_polygon(center, [
+				Vector2(0, -13) * s, Vector2(13, 0) * s,
+				Vector2(0, 10) * s, Vector2(-13, 0) * s,
+			], color)

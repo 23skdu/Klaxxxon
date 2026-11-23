@@ -72,6 +72,26 @@ func test_advance_movement() -> void:
 	stationary.advance_movement(2.0)
 	assert_eq(stationary.cell.z, 4)
 
+	var zigzag: Enemy = EnemyScript.new(
+		"escort", Vector3i(4, 1, 6), 1, "spread", 3, 4.0, "zigzag")
+	zigzag.advance_movement(0.25)
+	assert_eq(zigzag.cell, Vector3i(5, 1, 5))
+	zigzag.advance_movement(0.25)
+	assert_eq(zigzag.cell, Vector3i(3, 1, 4))
+	var sweep: Enemy = EnemyScript.new(
+		"boss", Vector3i(5, 1, 4), 10, "sweep", 3, 4.0, "sweep", 2)
+	sweep.advance_movement(0.25)
+	assert_eq(sweep.cell.x, 7)
+	assert_eq(sweep.footprint, 2)
+	sweep.advance_movement(0.25)
+	assert_eq(sweep.cell.x, 3)
+	var bird: Enemy = EnemyScript.new(
+		"space_bird", Vector3i(2, 2, 4), 1, "dive", 1, 4.0, "swoop")
+	bird.advance_movement(0.25)
+	assert_eq(bird.cell.y, 1)
+	bird.advance_movement(0.5)
+	assert_eq(bird.cell.y, 2)
+
 
 func test_apply_damage() -> void:
 	var enemy: Enemy = EnemyScript.new("gunner", Vector3i(2, 1, 4), 3)
@@ -109,7 +129,7 @@ func test_to_dict() -> void:
 	var enemy: Enemy = EnemyScript.new("escort", Vector3i(3, 4, 5), 2)
 	enemy.reset_fire_timer(1.25)
 	var data: Dictionary = enemy.to_dict()
-	assert_eq(data.size(), 7)
+	assert_eq(data.size(), 9)
 	assert_eq(data["kind"], "escort")
 	assert_eq(data["cell"], Vector3i(3, 4, 5))
 	assert_eq(data["hp"], 2)
@@ -117,5 +137,7 @@ func test_to_dict() -> void:
 	assert_true(data["alive"])
 	assert_eq(data["pattern"], "single")
 	assert_eq(data["shots"], 1)
+	assert_eq(data["movement"], "straight")
+	assert_eq(data["footprint"], 1)
 	data["hp"] = 99
 	assert_eq(enemy.hp, 2)

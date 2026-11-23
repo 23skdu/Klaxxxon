@@ -1175,8 +1175,11 @@ class GameplayWiringTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn("session.update_wave(FIXED_TICK)", source)
+        self.assertIn("session.step_tick(action, fire_held)", source)
         self.assertNotIn("session.waves.update(FIXED_TICK)", source)
+        self.assertNotIn("session.update_wave(FIXED_TICK)", source)
+        self.assertNotIn("_auto_forward_ticks", source)
+        self.assertNotIn("_fire_cooldown", source)
 
     def test_main_game_uses_authored_levels_and_renders_combat(self) -> None:
         source = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
@@ -1206,6 +1209,50 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertEqual(
             {path.stem for path in sfx_dir.glob("*.wav")}, expected
         )
+
+    def test_verification_tooling_is_wired(self) -> None:
+        profiler = (REPO_ROOT / "scripts" / "profile_fixed_tick.gd").read_text(
+            encoding="utf-8"
+        )
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+
+        self.assertIn("250 ms", makefile)
+        self.assertIn("scripts/profile_fixed_tick.gd", makefile)
+        self.assertIn("STALL_TICKS", profiler)
+        self.assertIn("hash_state()", profiler)
+
+    def test_memory_leak_gate_is_wired(self) -> None:
+        checker = (REPO_ROOT / "scripts" / "check_leaks.gd").read_text(
+            encoding="utf-8"
+        )
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+
+        self.assertIn("check-leaks:", makefile)
+        self.assertIn("check-leaks", next(
+            line for line in makefile.splitlines() if line.startswith("check: ")))
+        self.assertIn("leaked at exit", makefile)
+        self.assertIn("scripts/check_leaks.gd", makefile)
+        self.assertIn("OBJECT_ORPHAN_NODE_COUNT", checker)
+        self.assertIn("OBJECT_COUNT", checker)
+        self.assertIn("KLAXXXON_LEAK_SELFTEST", checker)
+
+    def test_phase5_runtime_helpers_are_referenced(self) -> None:
+        main_game = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
+            encoding="utf-8"
+        )
+        menu = (REPO_ROOT / "scripts" / "presentation" / "main_menu.gd").read_text(
+            encoding="utf-8"
+        )
+        settings = (REPO_ROOT / "scripts" / "presentation" / "settings_screen.gd").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("InputBindings.apply_remappings(settings)", main_game)
+        self.assertIn("InputBindings.apply_remappings(settings)", menu)
+        self.assertIn("InputBindings.apply_preset(settings", settings)
+        self.assertIn("AudioUnlock.unlock(music_player)", main_game)
+        self.assertIn("event.is_action_pressed(\"ui_accept\")", main_game)
+        self.assertIn("_play_level_music", main_game)
 
     def test_settings_store_uses_crash_safe_temp_and_backup(self) -> None:
         source = (REPO_ROOT / "scripts" / "core" / "settings_store.gd").read_text(

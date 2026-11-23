@@ -38,12 +38,17 @@ func test_spawn() -> void:
 	})
 	assert_eq(custom.pattern, "fan")
 	assert_eq(custom.shots, 7)
+	assert_eq(custom.movement, "zigzag")
+	var boss: Enemy = director.spawn({"type": "boss"})
+	assert_eq(boss.movement, "sweep")
+	assert_eq(boss.footprint, 2)
+	assert_eq(boss.hp, 10)
 
 	var negative: Enemy = director.spawn({"hp": -2, "fire_interval": -1.0})
 	assert_eq(negative.hp, -2)
 	assert_false(negative.alive)
 	assert_almost_eq(negative.fire_timer, 0.0, 0.0001)
-	assert_eq(director.alive_count(), 3)
+	assert_eq(director.alive_count(), 4)
 
 
 func test_spawn_advances_from_depth() -> void:
@@ -136,12 +141,22 @@ func test_damage_at() -> void:
 	var miss: Dictionary = director.damage_at(Vector3i(9, 9, 9), 1)
 	assert_false(miss["hit"])
 	assert_false(miss["killed"])
+	assert_eq(miss["kind"], "")
 	var hit: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
 	assert_true(hit["hit"])
 	assert_false(hit["killed"])
+	assert_eq(hit["kind"], "scout")
 	var kill: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
 	assert_true(kill["hit"])
 	assert_true(kill["killed"])
+	var boss: Enemy = director.spawn({"type": "boss", "lane": 8, "altitude": 2})
+	var adjacent: Dictionary = director.damage_at(
+		Vector3i(boss.cell.x + 1, boss.cell.y, boss.cell.z), 1)
+	assert_true(adjacent["hit"])
+	assert_false(adjacent["killed"])
+	assert_eq(adjacent["kind"], "boss")
+	assert_true(director.kill_at(Vector3i(boss.cell.x, boss.cell.y + 1, boss.cell.z)))
+	assert_false(boss.alive)
 
 
 func test_alive_count() -> void:

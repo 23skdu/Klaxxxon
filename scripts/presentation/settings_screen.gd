@@ -9,6 +9,8 @@ const MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const StoreLib = preload("res://scripts/core/settings_store.gd")
 const AccLib = preload("res://scripts/core/accessibility_settings.gd")
 const LogoTexture = preload("res://assets/ui/klaxxxon_logo.png")
+const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 var store: SettingsStore
 var settings: AccessibilitySettings
@@ -19,6 +21,7 @@ var _status: Label
 var _captions_button: Button
 var _motion_button: Button
 var _palette_button: Button
+var _preset_button: Button
 var _reset_button: Button
 var _back_button: Button
 var _master_slider: HSlider
@@ -94,6 +97,7 @@ func _add_panel() -> void:
 	_captions_button = _add_action_button(_toggle_captions)
 	_motion_button = _add_action_button(_toggle_motion)
 	_palette_button = _add_action_button(_cycle_palette)
+	_preset_button = _add_action_button(_cycle_preset)
 	_master_slider = _add_slider("MASTER", 0.0, 1.0, 0.05, _on_master_volume)
 	_music_slider = _add_slider("MUSIC", 0.0, 1.0, 0.05, _on_music_volume)
 	_sfx_slider = _add_slider("SFX", 0.0, 1.0, 0.05, _on_sfx_volume)
@@ -103,7 +107,7 @@ func _add_panel() -> void:
 	_back_button = _add_action_button(_back)
 
 	var hint: Label = Label.new()
-	hint.text = "Click a row or use C/R/P, +/-, [/], M/N, U/I.  Esc saves and returns."
+	hint.text = "Click a row or use C/R/P/H, +/-, [/], M/N, U/I.  Esc saves and returns."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 11)
@@ -155,6 +159,7 @@ func _refresh() -> void:
 	_captions_button.text = "CAPTIONS: %s" % ("ON" if settings.captions else "OFF")
 	_motion_button.text = "REDUCED MOTION: %s" % ("ON" if settings.reduced_motion else "OFF")
 	_palette_button.text = "PALETTE: %s" % settings.colorblind_palette
+	_preset_button.text = "CONTROLS: %s" % _current_preset_name()
 	_reset_button.text = "RESET TO DEFAULTS"
 	_back_button.text = "BACK / SAVE"
 	_set_slider(_master_slider, settings.master_volume)
@@ -177,15 +182,8 @@ func _persist() -> void:
 
 
 func _apply_visual_settings() -> void:
-	var tint: Color = Color(1.0, 1.0, 1.0, 1.0)
-	match settings.colorblind_palette:
-		"deuteranopia":
-			tint = Color(1.0, 0.86, 0.72, 1.0)
-		"protanopia":
-			tint = Color(0.80, 0.92, 1.0, 1.0)
-		"tritanopia":
-			tint = Color(1.0, 0.78, 0.92, 1.0)
-	_background.modulate = tint
+	_background.modulate = Palette.tint(settings.colorblind_palette)
+	InputBindings.apply_remappings(settings)
 	if get_tree() != null:
 		get_tree().root.content_scale_factor = settings.ui_scale
 
@@ -204,6 +202,29 @@ func _cycle_palette() -> void:
 	var index: int = AccLib.PALETTES.find(settings.colorblind_palette)
 	index = (index + 1) % AccLib.PALETTES.size()
 	settings.set_palette(AccLib.PALETTES[index])
+	_persist()
+
+
+func _current_preset_name() -> String:
+	## Return the preset whose bindings currently match the saved remappings.
+	for name in InputBindings.preset_names():
+		var preset: Dictionary = InputBindings.PRESETS[name]
+		if settings.remappings.size() != preset.size():
+			continue
+		var matches: bool = true
+		for action in preset.keys():
+			if str(settings.remappings.get(action, "")) != str(preset[action]):
+				matches = false
+				break
+		if matches:
+			return name
+	return "custom"
+
+
+func _cycle_preset() -> void:
+	var names: Array[String] = InputBindings.preset_names()
+	var index: int = names.find(_current_preset_name())
+	InputBindings.apply_preset(settings, names[(index + 1) % names.size()])
 	_persist()
 
 
@@ -256,6 +277,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_motion()
 		KEY_P:
 			_cycle_palette()
+		KEY_H:
+			_cycle_preset()
 		KEY_EQUAL, KEY_KP_ADD:
 			settings.set_volume("master", settings.master_volume + 0.1)
 			_persist()

@@ -6,9 +6,6 @@ extends Node2D
 
 const FIXED_TICK: float = 1.0 / 60.0
 const MAX_FRAME_DELTA: float = 0.25
-## One automatic `+z` cell every 45 ticks (~1.3 cells/second at 60 Hz).
-const AUTO_FORWARD_TICKS: int = 45
-const FIRE_COOLDOWN_TICKS: int = 8
 
 const Session = preload("res://scripts/core/game_session.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
@@ -21,6 +18,9 @@ const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
 const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
 const SpacePortLib = preload("res://scripts/core/space_port.gd")
+const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
+const AudioUnlock = preload("res://scripts/presentation/audio_unlock.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 const SFX_PATHS: Dictionary = {
 	"sfx_bump": "res://assets/audio/sfx/sfx_bump.wav",
@@ -69,10 +69,9 @@ var _accumulator: float = 0.0
 var _sfx_cache: Dictionary = {}
 var _previous_cell: Vector3i = Vector3i.ZERO
 var _tick_count: int = 0
-var _auto_forward_ticks: int = AUTO_FORWARD_TICKS
-var _fire_cooldown: int = 0
 var _pending_action: int = Movement.Action.NONE
 var _last_credit_award: int = 0
+var _soundtrack: SoundtrackDirector = null
 
 
 func _ready() -> void:
@@ -87,27 +86,25 @@ func _ready() -> void:
 
 	var level: LevelGrid = session.grid
 	_previous_cell = session.movement.position
-	_auto_forward_ticks = _auto_forward_interval()
-	_fire_cooldown = 0
 	ship_view.set_visual_cell(Vector3(session.movement.position))
 	ship_view.set_facing(session.movement.facing)
 	trench_view.setup(level)
-	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
-	game_camera.follow(Vector3(session.movement.position), 1.0)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
+
+	# Load persisted accessibility preferences and apply them before the first frame.
 	settings.load_dict(settings_store.load_settings())
 	get_tree().root.content_scale_factor = settings.ui_scale
-	_auto_forward_ticks = _auto_forward_interval()
+	InputBindings.apply_remappings(settings)
+	session.configure_movement_assist(settings.assist_speed, session.speed_boost)
 	sound_cues.set_captions_enabled(settings.captions)
-	# Per-level score.
-	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
-	var score_info: Dictionary = soundtrack.score_for("level_01")
-	if score_info.has("track"):
-		var stream: AudioStream = load(str(score_info["track"])) as AudioStream
-		if stream != null:
-			music_player.stream = stream
-			music_player.volume_db = linear_to_db(settings.music_volume * settings.master_volume)
-			music_player.play()
+	_apply_palette()
+	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, settings.camera_lookahead)
+	game_camera.follow(Vector3(session.movement.position), 1.0, settings.reduced_motion)
+	trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
+
+	# Per-level score (the same manifest the menu uses, switched on handoff).
+	_soundtrack = SoundtrackLib.new()
+	_play_level_music("level_01")
 	sfx_player.volume_db = linear_to_db(settings.sfx_volume * settings.master_volume)
 	sound_cues.set_volume("master", settings.master_volume)
 	sound_cues.set_volume("sfx", settings.sfx_volume)
@@ -115,7 +112,20 @@ func _ready() -> void:
 	_refresh_hud()
 
 
+func _exit_tree() -> void:
+	## Stop and detach streams before the players are freed at scene handoff.
+	## Otherwise AudioStreamPlayback instances linger in ObjectDB as leaks.
+	if music_player != null:
+		music_player.stop()
+		music_player.stream = null
+	if sfx_player != null:
+		sfx_player.stop()
+		sfx_player.stream = null
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# Browsers suspend WebAudio until the first gesture; unlock on any input.
+	AudioUnlock.unlock(music_player)
 	# Escape is also bound to `pause`, so cancel must win before the pause branch.
 	if event.is_action_pressed("ui_cancel"):
 		if session != null and session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
@@ -128,7 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		session.state.transition(event_type)
 		screen_overlay.show_for(session.state.state)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("restart"):
+	elif event.is_action_pressed("restart") or event.is_action_pressed("ui_accept"):
 		if session.state.state == GameStateMachine.State.GAME_OVER \
 				or session.state.state == GameStateMachine.State.VICTORY:
 			get_tree().reload_current_scene()
@@ -156,23 +166,20 @@ func _process(delta: float) -> void:
 			session.score.score, session.score.high_score, _last_credit_award)
 		return
 	# Sample input once per frame so a stalled frame cannot move several cells.
+	# Movement assist, auto-forward and firing cooldown all live in GameSession.
 	_pending_action = _current_movement_action()
+	var fire_held: bool = Input.is_action_pressed("fire")
 	_accumulator += minf(delta, MAX_FRAME_DELTA)
 	while _accumulator >= FIXED_TICK:
 		_accumulator -= FIXED_TICK
-		_step_once(_pending_action)
+		_step_once(_pending_action, fire_held)
 		_pending_action = Movement.Action.NONE
-		if Input.is_action_pressed("fire") and _fire_cooldown <= 0:
-			session.fire()
-			_fire_cooldown = FIRE_COOLDOWN_TICKS
-		elif _fire_cooldown > 0:
-			_fire_cooldown -= 1
 	var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
 	var visual: Vector3 = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
 	ship_view.set_visual_cell(visual)
 	ship_view.set_facing(session.movement.facing)
-	var follow_alpha: float = 1.0 if settings.reduced_motion else 0.25
-	game_camera.follow(visual, follow_alpha)
+	game_camera.follow(visual, delta, settings.reduced_motion)
+	trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
 	debug_overlay.update_info(_tick_count, session.movement.position, alpha)
 	_refresh_hud()
 
@@ -224,10 +231,44 @@ func _handoff_level() -> void:
 		return
 	var level: LevelGrid = session.grid
 	trench_view.setup(level)
-	_auto_forward_ticks = _auto_forward_interval()
-	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
+	session.configure_movement_assist(settings.assist_speed, session.speed_boost)
+	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, settings.camera_lookahead)
+	var ids: Array[String] = session.level_director.level_ids()
+	var level_id: String = ids[session.level_director.level_index] \
+		if session.level_director.level_index < ids.size() else "level_01"
+	_play_level_music(level_id)
 	session.spawn_wave(_wave_config_for(level), session.level_director.level_index)
 	screen_overlay.show_for(session.state.state)
+
+
+func _play_level_music(level_id: String) -> void:
+	## Switch the music stream to the score authored for this level.
+	if _soundtrack == null:
+		return
+	var score_info: Dictionary = _soundtrack.score_for(level_id)
+	if not score_info.has("track"):
+		return
+	var stream: AudioStream = load(str(score_info["track"])) as AudioStream
+	if stream == null:
+		return
+	music_player.stream = stream
+	music_player.volume_db = _music_volume_db()
+	if not music_player.playing:
+		music_player.play()
+
+
+func _music_volume_db() -> float:
+	var linear: float = settings.music_volume * settings.master_volume
+	return -80.0 if linear <= 0.001 else linear_to_db(clampf(linear, 0.0, 1.0))
+
+
+func _apply_palette() -> void:
+	## Route the saved palette through the shared lookup for every world view.
+	var palette: String = settings.colorblind_palette
+	trench_view.set_palette(palette)
+	battlefield_view.set_palette(palette)
+	if ship_view.has_method("set_palette"):
+		ship_view.set_palette(palette)
 
 
 func _refresh_hud() -> void:
@@ -269,25 +310,12 @@ func _wave_config_for(level: LevelGrid) -> Dictionary:
 	return config
 
 
-func _step_once(action: int) -> void:
-	## Advance the simulation one tick; automatic travel keeps the ship on the map.
+func _step_once(action: int, fire_held: bool) -> void:
+	## Advance one deterministic core tick.  Auto-forward, firing cooldown and
+	## wave/enemy stepping are all owned by GameSession.
 	_previous_cell = session.movement.position
-	_auto_forward_ticks -= 1
-	var movement_action: int = action
-	if _auto_forward_ticks <= 0:
-		_auto_forward_ticks = _auto_forward_interval()
-		# Brake cancels one automatic step; strafing and altitude changes still advance.
-		movement_action = Movement.Action.NONE if action == Movement.Action.BACKWARD \
-			else Movement.Action.FORWARD
-	session.tick(FIXED_TICK, movement_action)
-	session.update_wave(FIXED_TICK)
+	session.step_tick(action, fire_held)
 	_tick_count += 1
-
-
-func _auto_forward_interval() -> int:
-	## Assist speed slows travel; thruster perks and SpacePort upgrades speed it up.
-	var base: float = float(AUTO_FORWARD_TICKS) / maxf(settings.assist_speed, 0.5)
-	return clampi(int(round(base)) - session.speed_boost * 6, 12, 90)
 
 
 func _current_movement_action() -> int:

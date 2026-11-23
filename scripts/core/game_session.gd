@@ -17,6 +17,17 @@ const UPGRADE_MAX_FUEL: int = 3
 const UPGRADE_MAX_SHIELD: int = 2
 const UPGRADE_MAX_WEAPON: int = 2
 const UPGRADE_MAX_THRUSTER: int = 2
+const AUTO_FORWARD_TICKS: int = 45
+const MIN_AUTO_FORWARD_TICKS: int = 12
+const MAX_AUTO_FORWARD_TICKS: int = 90
+const FIRE_COOLDOWN_TICKS: int = 8
+const RAPID_FIRE_COOLDOWN_TICKS: int = 3
+const RAPID_FIRE_SECONDS: float = 8.0
+const NO_DAMAGE_BONUS: int = 500
+const ENEMY_SHOT_SPEED: float = 10.0
+const ENEMY_SHOT_TTL: float = 4.0
+const MAX_ENEMY_PROJECTILES: int = 24
+const PICKUP_TTL: float = 18.0
 
 const Intent = preload("res://scripts/core/input_intent.gd")
 const ReplayHash = preload("res://scripts/core/replay_hash.gd")
@@ -31,6 +42,10 @@ const EnemyArchetypesLib = preload("res://scripts/core/enemy_archetypes.gd")
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 const SaveDataStoreLib = preload("res://scripts/core/save_data_store.gd")
 const ScorePopupDirectorLib = preload("res://scripts/core/score_popup_director.gd")
+const LevelParserLib = preload("res://scripts/core/level_parser.gd")
+const HazardDirectorLib = preload("res://scripts/core/hazard_director.gd")
+const PickupDirectorLib = preload("res://scripts/core/pickup_director.gd")
+const DifficultyTunerLib = preload("res://scripts/core/difficulty_tuner.gd")
 
 var grid: LevelGrid
 var movement: GridMovement
@@ -41,10 +56,14 @@ var waves: WaveDirector
 var enemies: EnemyDirector
 var events: GameplayEvents
 var projectiles: Array[Projectile] = []
+var enemy_projectiles: Array[Projectile] = []
 var bombs: BombDirector = BombDirectorLib.new()
 var mines: MineDirector = MineDirectorLib.new()
 var space: SpaceZone = SpaceZoneLib.new()
 var perks: PerkDirector = PerkDirectorLib.new()
+var hazards: HazardDirector = HazardDirectorLib.new()
+var pickups: PickupDirector = PickupDirectorLib.new()
+var difficulty: DifficultyTuner = DifficultyTunerLib.new()
 var level_director: LevelDirector = null
 var high_score_store: SaveDataStore = SaveDataStoreLib.new("user://high_score.cfg", {"high_score": 0}, 1)
 var speed_boost: int = 0
@@ -56,6 +75,13 @@ var wave_spawns: int = 0
 var tick_counter: int = 0
 var total_waves: int = 1
 var wave_clear_bonus: int = 250
+var auto_forward_interval: int = AUTO_FORWARD_TICKS
+var assist_speed_setting: float = 1.0
+var fire_cooldown: int = 0
+var rapid_fire_ticks: float = 0.0
+var no_damage_bonus: int = NO_DAMAGE_BONUS
+var level_damage_taken: bool = false
+var level_parse: Dictionary = {}
 
 
 func _init(level: LevelGrid = null, source_rng: SeededRng = null) -> void:
@@ -73,6 +99,9 @@ func _init(level: LevelGrid = null, source_rng: SeededRng = null) -> void:
 	mines = MineDirectorLib.new()
 	space = SpaceZoneLib.new()
 	perks = PerkDirectorLib.new()
+	hazards = HazardDirectorLib.new()
+	pickups = PickupDirectorLib.new()
+	difficulty = DifficultyTunerLib.new()
 	score_popups = ScorePopupDirectorLib.new()
 
 
@@ -90,6 +119,8 @@ func tick(delta: float, action: int) -> Dictionary:
 		"moved": false,
 		"blocked": false,
 		"out_of_fuel": false,
+		"hazard_hit": false,
+		"pickup": "",
 	}
 	if not state.is_playing() or delta <= 0.0:
 		return report
@@ -103,13 +134,8 @@ func tick(delta: float, action: int) -> Dictionary:
 		if grid.is_blocked(after):
 			movement.position = before
 			report["blocked"] = true
-			var damage_landed: bool = resources.apply_damage(1)
-			if damage_landed:
-				score.break_combo()
 			events.emit("blocked", {"cell": after})
-			events.emit("ship_hit", {"cause": "wall", "damaged": damage_landed})
-			if damage_landed and resources.is_destroyed() and state.is_playing():
-				end_run(false)
+			_damage_ship("wall", {})
 		elif after.z != before.z and not resources.consume_fuel(1):
 			movement.position = before
 			report["out_of_fuel"] = true
@@ -126,12 +152,8 @@ func tick(delta: float, action: int) -> Dictionary:
 		shot.advance(delta)
 		if shot.active:
 			var shot_cell: Vector3i = Vector3i(shot.position)
-			var target_kind: String = ""
-			for enemy in enemies.enemies:
-				if enemy.alive and enemy.cell == shot_cell:
-					target_kind = enemy.kind
-					break
 			var dmg: Dictionary = enemies.damage_at(shot_cell, shot.damage)
+			var target_kind: String = str(dmg.get("kind", ""))
 			if dmg["hit"]:
 				shot.deactivate()
 				events.emit("hit", {"cell": shot_cell, "killed": dmg["killed"]})
@@ -156,6 +178,26 @@ func tick(delta: float, action: int) -> Dictionary:
 			expired.append(i)
 	for i in range(expired.size() - 1, -1, -1):
 		projectiles.remove_at(expired[i])
+
+	# Hazards, pickups and incoming enemy fire share the same fixed tick.
+	var hazard_events: Array[Dictionary] = hazards.update(delta)
+	for hazard_event in hazard_events:
+		events.emit("hazard", hazard_event)
+	if hazards.active_at(movement.position):
+		report["hazard_hit"] = true
+		_damage_ship("hazard", {"cell": movement.position})
+	var pickup_events: Array[Dictionary] = pickups.update(delta)
+	for pickup_event in pickup_events:
+		events.emit("pickup_expired", pickup_event)
+	var collected: Dictionary = pickups.collect(movement.position)
+	if bool(collected.get("collected", false)):
+		var kind: String = str(collected.get("kind", ""))
+		report["pickup"] = kind
+		_apply_pickup(kind, collected)
+		events.emit("pickup", collected)
+	_update_enemy_projectiles(delta, report)
+	if rapid_fire_ticks > 0.0:
+		rapid_fire_ticks = maxf(0.0, rapid_fire_ticks - delta)
 
 	# Bombs and mines.
 	var enemy_cells: Array[Vector3i] = []
@@ -226,6 +268,40 @@ func tick(delta: float, action: int) -> Dictionary:
 	return report
 
 
+func configure_movement_assist(assist_speed: float, speed_boost: int = 0) -> void:
+	## Translate accessibility assist and thruster perks into a tick interval.
+	assist_speed_setting = assist_speed if is_finite(assist_speed) else 1.0
+	self.speed_boost = maxi(speed_boost, 0)
+	_recompute_auto_forward()
+
+
+func _recompute_auto_forward() -> void:
+	## Keep the cached interval consistent with assist speed and thruster perks.
+	var safe_speed: float = clampf(assist_speed_setting, 0.5, 2.0)
+	if not is_finite(safe_speed):
+		safe_speed = 1.0
+	var base: float = float(AUTO_FORWARD_TICKS) / safe_speed
+	auto_forward_interval = clampi(
+		int(round(base)) - maxi(speed_boost, 0) * 6,
+		MIN_AUTO_FORWARD_TICKS, MAX_AUTO_FORWARD_TICKS)
+
+
+func step_tick(action: int, fire_held: bool = false) -> Dictionary:
+	## Advance one deterministic simulation tick with movement assist and cooldown.
+	var movement_action: int = movement.advance_with_auto(action, auto_forward_interval)
+	var report: Dictionary = tick(DEFAULT_DELTA, movement_action)
+	var fired: bool = false
+	if fire_held:
+		fired = _fire_if_ready() != null
+	if fire_cooldown > 0 and not fired:
+		fire_cooldown -= 1
+	report["fired"] = fired
+	report["movement_action"] = movement_action
+	var fire_events: Array[Dictionary] = update_wave(DEFAULT_DELTA)
+	report["enemy_fire_events"] = fire_events.size()
+	return report
+
+
 func step_intent(intent: int, delta: float = DEFAULT_DELTA) -> Dictionary:
 	## Convert an InputIntent into one movement/fire tick and return its report.
 	var report: Dictionary = tick(delta, Intent.to_movement_action(intent))
@@ -288,6 +364,8 @@ func at_goal() -> bool:
 	## True when the player stands on the loaded level's goal cell.
 	if level_director == null or level_director.current.is_empty():
 		return false
+	if bool(level_parse.get("valid", false)) and level_parse.has("goal"):
+		return movement.position == level_parse["goal"]
 	return level_director.is_goal(movement.position)
 
 
@@ -307,6 +385,9 @@ func advance_level() -> bool:
 		return false
 	if not level_director.advance():
 		return false
+	if not level_damage_taken:
+		score.award_bonus(no_damage_bonus)
+		events.emit("no_damage_bonus", {"bonus": no_damage_bonus})
 	_apply_current_level("level_advance")
 	return true
 
@@ -316,16 +397,76 @@ func _apply_current_level(event_type: String) -> void:
 	var ld: LevelDirector = level_director
 	if ld == null or ld.current.is_empty():
 		return
-	grid = LevelGrid.from_ascii(ld.current["layers"])
-	var spawn: Variant = ld.current.get("spawn", [1, 1, 0])
-	movement.reset(Vector3i(int(spawn[0]), int(spawn[1]), int(spawn[2])))
+	level_parse = LevelParserLib.parse(ld.current["layers"])
+	grid = _grid_from_parse(level_parse)
+	var spawn: Vector3i = level_parse["spawn"]
+	var fallback: Variant = ld.current.get("spawn", [1, 1, 0])
+	if fallback is Array and fallback.size() == 3 and not bool(level_parse["valid"]):
+		spawn = Vector3i(int(fallback[0]), int(fallback[1]), int(fallback[2]))
+	movement.reset(spawn)
+	movement.auto_progress = 0
 	enemies.clear()
 	projectiles.clear()
+	enemy_projectiles.clear()
 	bombs.clear()
 	mines.clear()
 	score_popups.clear()
 	space.reset()
+	fire_cooldown = 0
+	rapid_fire_ticks = 0.0
+	level_damage_taken = false
+	_load_level_hazards(level_parse)
+	_load_level_pickups(level_parse)
 	events.emit(event_type, {"index": ld.level_index})
+
+
+func _grid_from_parse(parsed: Dictionary) -> LevelGrid:
+	## Build a blocked-cell grid from LevelParser cells, not raw ASCII rows.
+	var result: LevelGrid = LevelGrid.new()
+	var dims: Vector3i = parsed.get("dimensions", Vector3i.ZERO)
+	result.width = dims.x
+	result.height = dims.y
+	result.depth = dims.z
+	for entry in parsed.get("cells", []):
+		if not entry is Dictionary:
+			continue
+		var kind: String = str(entry.get("kind", ""))
+		if kind == "solid" or kind == "low_wall" or kind == "high_wall":
+			result.set_blocked(entry.get("cell", Vector3i.ZERO), true)
+	return result
+
+
+func _load_level_hazards(parsed: Dictionary) -> void:
+	## Turn authored M/X glyphs into a timed HazardDirector timeline.
+	var descriptors: Array[Dictionary] = []
+	for entry in parsed.get("hazards", []):
+		if not entry is Dictionary:
+			continue
+		var cell: Vector3i = entry.get("cell", Vector3i.ZERO)
+		var period: float = 2.0 + float((cell.x + cell.y * 3 + cell.z * 5) % 3) * 0.5
+		var phase: float = fmod(float(cell.x + cell.z) * 0.25, period)
+		descriptors.append({
+			"kind": str(entry.get("kind", "mine")),
+			"cell": cell,
+			"period": period,
+			"phase": phase,
+		})
+	hazards.load_hazards(descriptors)
+
+
+func _load_level_pickups(parsed: Dictionary) -> void:
+	## Seed a deterministic pickup trail through cells the parser left open.
+	pickups.clear()
+	var dims: Vector3i = parsed.get("dimensions", Vector3i.ZERO)
+	var spawn: Vector3i = parsed.get("spawn", Vector3i.ZERO)
+	var blocked: Array = grid.wall_cells()
+	var kinds: Array[String] = ["fuel", "shield", "rapid_fire", "score"]
+	for i in range(kinds.size()):
+		var cell: Vector3i = Vector3i(
+			clampi(spawn.x + i * 2 - 1, 0, maxi(dims.x - 1, 0)),
+			clampi(spawn.y, 0, maxi(dims.y - 1, 0)),
+			clampi(spawn.z + 2 + i, 0, maxi(dims.z - 1, 0)))
+		pickups.spawn(kinds[i], cell, blocked, PICKUP_TTL + float(i) * 2.0)
 
 
 func active_projectiles() -> Array:
@@ -333,22 +474,34 @@ func active_projectiles() -> Array:
 	return projectiles.duplicate()
 
 
+func active_enemy_projectiles() -> Array:
+	## Snapshot of live incoming shots for rendering and verification.
+	return enemy_projectiles.duplicate()
+
+
 func spawn_wave(config: Dictionary, index: int = 0) -> void:
-	## Start a new seeded wave and emit its start event.
-	waves.start_wave(config, index)
+	## Start a new seeded wave with DifficultyTuner scaling and emit its event.
+	var scaled: Dictionary = difficulty.scale_for(index)
+	var tuned: Dictionary = config.duplicate(true)
+	tuned["interval"] = float(config.get("interval", scaled["spawn_cadence"])) \
+		* scaled["spawn_cadence"] / 1.5
+	tuned["speed"] = float(config.get("speed", scaled["enemy_speed"])) \
+		* scaled["enemy_speed"] / 4.0
+	tuned["hp"] = int(config.get("hp", scaled["enemy_hp"]))
+	tuned["fire_interval"] = float(
+		config.get("fire_interval", scaled["fire_interval"]))
+	waves.set_spawn_mask(_blocked_spawn_cells())
+	waves.start_wave(tuned, index)
 	total_waves = maxi(int(config.get("total_waves", 1)), 1)
 	wave_clear_bonus = maxi(int(config.get("clear_bonus", 250)), 0)
-	events.emit("wave_start", {"wave": index})
+	events.emit("wave_start", {"wave": index, "difficulty": scaled})
 
 
 func kill_enemy(cell: Vector3i) -> bool:
 	## Destroy a live enemy at `cell`, awarding its score through ScoreKeeper.
-	# Find the enemy to determine archetype score and perks before removal.
-	var killed_kind: String = ""
-	for enemy in enemies.enemies:
-		if enemy.alive and enemy.cell == cell:
-			killed_kind = enemy.kind
-			break
+	# Probe with zero damage so multi-cell footprints report the right archetype.
+	var probe: Dictionary = enemies.damage_at(cell, 0)
+	var killed_kind: String = str(probe.get("kind", ""))
 	if not enemies.kill_at(cell):
 		return false
 	var arch: EnemyArchetypes = EnemyArchetypesLib.new()
@@ -365,17 +518,21 @@ func kill_enemy(cell: Vector3i) -> bool:
 func update_wave(delta: float) -> Array[Dictionary]:
 	## Advance spawn scheduling and live enemies; return enemy fire events.
 	var descriptors: Array = waves.update(delta)
+	wave_spawns += descriptors.size()
 	for descriptor in descriptors:
+		if not _spawn_is_valid(descriptor):
+			events.emit("spawn_rejected", {"descriptor": descriptor})
+			continue
 		var enemy: Enemy = enemies.spawn(descriptor)
 		events.emit("spawn", {
 			"type": enemy.kind,
 			"cell": enemy.cell,
 			"wave": int(descriptor.get("wave", 0)),
 		})
-	wave_spawns += descriptors.size()
 	var fire_events: Array[Dictionary] = enemies.update(delta, movement.position.z)
 	for event in fire_events:
 		events.emit("enemy_fire", event)
+	_spawn_enemy_shots(fire_events)
 	if state.is_playing() and waves.is_wave_complete() and enemies.alive_count() == 0:
 		score.award_bonus(wave_clear_bonus)
 		events.emit("wave_clear", {"wave": waves.wave_index, "bonus": wave_clear_bonus})
@@ -406,6 +563,14 @@ func snapshot() -> Dictionary:
 		"combo_timer": score.combo_timer,
 		"state": state.state,
 		"projectiles": projectiles.size(),
+		"enemy_projectiles": enemy_projectiles.size(),
+		"auto_forward_interval": auto_forward_interval,
+		"assist_speed": assist_speed_setting,
+		"fire_cooldown": fire_cooldown,
+		"rapid_fire_ticks": rapid_fire_ticks,
+		"level_damage_taken": level_damage_taken,
+		"hazards": hazards.snapshot(),
+		"pickups": pickups.snapshot(),
 		"wave": waves.wave_index,
 		"total_waves": total_waves,
 		"level": level_director.snapshot() if level_director != null else {},
@@ -423,6 +588,121 @@ func snapshot() -> Dictionary:
 func hash_state() -> int:
 	## Stable hash of `snapshot()` for seeded replay comparisons.
 	return ReplayHash.hash_state(snapshot())
+
+
+func _blocked_spawn_cells() -> Array:
+	## Union of blocked geometry and authored hazard cells for wave scheduling.
+	var blocked: Array = grid.wall_cells()
+	for hazard in hazards.hazards:
+		blocked.append(hazard.get("cell", Vector3i(-1, -1, -1)))
+	return blocked
+
+
+func _spawn_is_valid(descriptor: Dictionary) -> bool:
+	## Reject spawns outside the parsed level or inside blocked/hazard cells.
+	var cell: Vector3i = Vector3i(
+		int(descriptor.get("lane", 0)),
+		int(descriptor.get("altitude", 0)),
+		maxi(int(descriptor.get("depth", 0)), 0))
+	var dims: Vector3i = grid.dimensions()
+	if cell.x < 0 or cell.x >= dims.x or cell.y < 0 or cell.y >= dims.y \
+			or cell.z < 0 or cell.z >= dims.z:
+		return false
+	if grid.is_blocked(cell):
+		return false
+	for hazard in hazards.hazards:
+		if hazard.get("cell", Vector3i(-1, -1, -1)) == cell:
+			return false
+	return true
+
+
+func _fire_if_ready() -> Projectile:
+	## Fire only when the per-tick cooldown has expired.
+	if fire_cooldown > 0:
+		return null
+	var shot: Projectile = fire()
+	if shot != null:
+		fire_cooldown = RAPID_FIRE_COOLDOWN_TICKS if rapid_fire_ticks > 0.0 \
+			else FIRE_COOLDOWN_TICKS
+	return shot
+
+
+func _damage_ship(cause: String, payload: Dictionary) -> bool:
+	## Apply one point of damage through the shared invulnerability rules.
+	var damaged: bool = resources.apply_damage(1)
+	if damaged:
+		score.break_combo()
+		level_damage_taken = true
+	payload["damaged"] = damaged
+	payload["cause"] = cause
+	events.emit("ship_hit", payload)
+	if damaged and resources.is_destroyed() and state.is_playing():
+		end_run(false)
+	return damaged
+
+
+func _apply_pickup(kind: String, collected: Dictionary) -> void:
+	## Convert a collected token into a deterministic resource effect.
+	match kind:
+		"fuel":
+			resources.refuel(25)
+		"shield":
+			resources.shield = mini(resources.shield + 1, resources.max_shield)
+		"rapid_fire":
+			rapid_fire_ticks = RAPID_FIRE_SECONDS
+		"score":
+			score.award_bonus(250)
+		_:
+			return
+	collected["effect"] = kind
+
+
+func _spawn_enemy_shots(fire_events: Array[Dictionary]) -> void:
+	## Turn director fire reports into aimed single, burst and spread shots.
+	for event in fire_events:
+		var origin: Vector3 = Vector3(event.get("cell", Vector3i.ZERO))
+		var target: Vector3 = Vector3(movement.position)
+		var base: Vector3 = target - origin
+		if base.length_squared() <= 0.0001:
+			base = Vector3(0.0, 0.0, -1.0)
+		base = base.normalized()
+		var pattern: String = str(event.get("pattern", "single"))
+		var offsets: Array[Vector3] = [Vector3.ZERO]
+		match pattern:
+			"burst":
+				offsets = [Vector3(-0.12, 0.0, 0.0), Vector3(0.12, 0.0, 0.0)]
+			"spread", "sweep":
+				offsets = [
+					Vector3(-0.35, 0.06, 0.0), Vector3.ZERO, Vector3(0.35, -0.06, 0.0),
+				]
+			"dive":
+				offsets = [Vector3(0.0, -0.25, 0.0)]
+		for offset in offsets:
+			if enemy_projectiles.size() >= MAX_ENEMY_PROJECTILES:
+				return
+			var direction: Vector3 = (base + offset).normalized()
+			var shot: Projectile = Projectile.new(
+				origin, direction, ENEMY_SHOT_SPEED, 1, ENEMY_SHOT_TTL)
+			enemy_projectiles.append(shot)
+
+
+func _update_enemy_projectiles(delta: float, report: Dictionary) -> void:
+	## Advance incoming shots and apply at most one hit per damage window.
+	var player_box: AABB = AABB(
+		Vector3(movement.position) - Vector3(0.35, 0.35, 0.35), Vector3.ONE * 0.7)
+	var expired: Array[int] = []
+	for i in range(enemy_projectiles.size()):
+		var shot: Projectile = enemy_projectiles[i]
+		var from: Vector3 = shot.position
+		shot.advance(delta)
+		if shot.active and Collision.swept_hit(from, shot.position, [player_box])["hit"]:
+			shot.deactivate()
+			if _damage_ship("enemy_shot", {"cell": movement.position}):
+				report["enemy_shot_hit"] = true
+		if not shot.active:
+			expired.append(i)
+	for i in range(expired.size() - 1, -1, -1):
+		enemy_projectiles.remove_at(expired[i])
 
 
 func _wall_boxes() -> Array[AABB]:
@@ -462,6 +742,7 @@ func apply_perk(perk: String) -> void:
 			score.award_bonus(200)
 		"speed_boost":
 			speed_boost += 1
+			_recompute_auto_forward()
 	events.emit("perk", {"perk": perk})
 
 

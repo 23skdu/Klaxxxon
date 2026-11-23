@@ -13,6 +13,13 @@ const CUE_MAP: Dictionary = {
 	"wave_clear": "sfx_wave_clear", "blocked": "sfx_bump",
 	"out_of_fuel": "sfx_warning", "ship_hit": "sfx_damage",
 	"spawn": "sfx_spawn", "run_end": "sfx_run_end", "moved": "",
+	"hit": "sfx_impact", "hazard": "sfx_warning", "pickup": "sfx_wave_clear",
+	"pickup_expired": "sfx_warning", "bomb_drop": "sfx_explosion",
+	"mine_drop": "sfx_spawn", "space_zone_start": "sfx_wave_start",
+	"space_zone_complete": "sfx_wave_clear", "space_bird_spawn": "sfx_spawn",
+	"level_load": "sfx_wave_start", "level_advance": "sfx_wave_start",
+	"no_damage_bonus": "sfx_wave_clear", "spawn_rejected": "sfx_warning",
+	"perk": "sfx_wave_clear",
 }
 
 const CAPTION_MAP: Dictionary = {
@@ -21,6 +28,13 @@ const CAPTION_MAP: Dictionary = {
 	"wave_clear": "Wave cleared", "blocked": "Path blocked",
 	"out_of_fuel": "Fuel depleted", "ship_hit": "Shield hit",
 	"spawn": "Enemy spawned", "run_end": "Run finished", "moved": "",
+	"hit": "Target hit", "hazard": "Hazard active", "pickup": "Pickup collected",
+	"pickup_expired": "Pickup expired", "bomb_drop": "Bomb dropped",
+	"mine_drop": "Aerial mine deployed", "space_zone_start": "Entering space zone",
+	"space_zone_complete": "Space zone cleared", "space_bird_spawn": "Space bird incoming",
+	"level_load": "Level loaded", "level_advance": "Level advanced",
+	"no_damage_bonus": "No-damage bonus", "spawn_rejected": "Spawn blocked",
+	"perk": "Perk gained",
 }
 
 const CHANNELS: Array[String] = ["master", "music", "sfx"]

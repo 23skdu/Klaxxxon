@@ -66,7 +66,7 @@ func test_speed_for() -> void:
 
 func test_score_for() -> void:
 	var arch: EnemyArchetypes = ArchLib.new()
-	assert_eq(arch.score_for("boss"), 1000)
+	assert_eq(arch.score_for("boss"), 2000)
 	assert_eq(arch.score_for("unknown"), 100)
 
 

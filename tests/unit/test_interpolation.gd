@@ -15,6 +15,16 @@ func test_clamp_alpha() -> void:
 	assert_almost_eq(Interp.clamp_alpha(-INF), 0.0, 0.0001)
 
 
+func test_exponential_alpha() -> void:
+	assert_almost_eq(Interp.exponential_alpha(1.0 / 60.0, 12.0), 0.181269, 0.0001)
+	assert_almost_eq(Interp.exponential_alpha(0.25, 12.0), 0.950213, 0.0001)
+	assert_eq(Interp.exponential_alpha(0.0, 12.0), 1.0)
+	assert_eq(Interp.exponential_alpha(0.016, 0.0), 1.0)
+	assert_eq(Interp.exponential_alpha(NAN, 12.0), 0.0)
+	assert_eq(Interp.exponential_alpha(0.016, NAN), 0.0)
+	assert_eq(Interp.exponential_alpha(-1.0, 12.0), 1.0)
+
+
 func test_cell_lerp() -> void:
 	var from_cell: Vector3i = Vector3i(1, -2, 3)
 	var to_cell: Vector3i = Vector3i(5, 2, -1)

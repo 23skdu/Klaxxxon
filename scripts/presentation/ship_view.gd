@@ -6,6 +6,7 @@ extends Node2D
 ## drawn in local space and rotated to face the projected `+z` travel vector.
 
 const Iso = preload("res://scripts/core/iso_projection.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 const HULL_COLOR := Color(0.72, 0.88, 1.0, 1.0)
 const HULL_SHADOW := Color(0.14, 0.32, 0.58, 1.0)
@@ -18,6 +19,7 @@ const ENGINE_GLOW := Color(1.0, 0.55, 0.15, 0.28)
 var visual_cell: Vector3 = Vector3.ZERO
 var facing: int = 1
 var ship_color: Color = HULL_COLOR
+var canopy_tint: Color = Color.WHITE
 
 
 func set_visual_cell(cell: Vector3) -> void:
@@ -27,6 +29,13 @@ func set_visual_cell(cell: Vector3) -> void:
 
 func set_facing(value: int) -> void:
 	facing = 1 if value >= 0 else -1
+	queue_redraw()
+
+
+func set_palette(name: String) -> void:
+	## Tint the fighter with the selected colorblind palette.
+	ship_color = Palette.color(name, "player")
+	canopy_tint = Palette.tint(name)
 	queue_redraw()
 
 
@@ -115,5 +124,5 @@ func _draw_hull() -> void:
 	draw_polyline(inner, Color(0.90, 0.98, 1.0, 1.0), 1.5, true)
 	draw_line(Vector2(0.0, -30.0), Vector2(0.0, 20.0),
 		Color(1.0, 1.0, 1.0, 0.55), 2.0)
-	draw_circle(Vector2(0.0, -13.0), 8.0, CANOPY_COLOR)
+	draw_circle(Vector2(0.0, -13.0), 8.0, CANOPY_COLOR * canopy_tint)
 	draw_circle(Vector2(-2.0, -16.0), 3.0, Color(0.92, 1.0, 1.0, 0.95))
