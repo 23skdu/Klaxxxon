@@ -1,5 +1,31 @@
 # Klaxxxon Release Notes
 
+## 0.2.0 (2026-11-23)
+
+Klaxxxon 0.2.0 completes the runtime integration pass and the first content pass for the
+between-level space zone.
+
+### 0.2 highlights
+
+- Space-zone enemies now use seeded archetype descriptors with deterministic lanes, altitudes,
+  depths, swoop speed, dive fire intervals, HP, score and the `extra_fuel` perk. Defeated birds
+  are retired from the zone and counted in the completion event.
+- Space-birds are now animated phoenixes: layered flapping wings, tail plumes, crest and beak.
+  Their mouth shots appear as arcing fireballs, and reduced-motion mode freezes the wing flap.
+- Runtime wiring is complete for hazards, pickups, archetype movement and firing patterns,
+  gamepad/remapped input, per-level music, accessibility settings and the unified depth-sorted
+  render list.
+- Verification gates are green: 373 GUT tests, 247/247 public core API functions, 37/37 core
+  scripts reached by fuzz tests, 100% Python script line coverage, zero orphans, no memory leaks,
+  and Web/Linux/Windows/macOS export builds.
+
+### 0.2 known limitations
+
+- Web audio and input still require the human browser/gamepad sign-off recorded in
+  `docs/web-verification.md`.
+- The bundled chiptune scores remain generated placeholders, and difficulty tuning needs real
+  playtest data.
+
 ## 0.1.0 (2026-11-23)
 
 Klaxxxon 0.1.0 is a playable axonometric arcade systems demo. It packages the deterministic

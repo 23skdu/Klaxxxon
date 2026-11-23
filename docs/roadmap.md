@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
-**Version:** 0.1
-**Status:** Living plan, updated 2026-11-23 after design-vs-code gap analysis
+**Version:** 0.2
+**Status:** Living plan, updated 2026-11-23 after the space-bird/phoenix pass
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -31,7 +31,7 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Done |
 | 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
 | 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
-| 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Done |
+| 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Done |
 | 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Done |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
 | 6V | Verification Hardening | Replay input scripts, profiling, leak gate, manual Web check | M | Integration regression, perf and leak gates | In progress (manual Web check pending) |
@@ -188,21 +188,18 @@ makes movement choices matter.
 
 ### Phase 3 epics and tasks
 
-- [~] Implement scout, gunner, escort, and boss placeholders from config (kinds are data;
-  `EnemyArchetypes` now provides tuned hp, fire interval, speed, score and movement per kind;
-  live EnemyDirector wiring remains)
-- [x] Connect `WaveDirector` scheduling to live spawns; spawn depth now reaches `EnemyDirector`
-  and enemies behind the ship are culled (`LevelGrid` spawn validation remains a 5R task)
-- [~] Add enemy firing patterns with deterministic timers (one configurable timer per enemy;
-  archetype-specific patterns remain)
-- [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
+- [x] Implement scout, gunner, escort, and boss placeholders from config; `EnemyArchetypes`
+  provides tuned hp, fire interval, speed, score, movement and footprint for every kind
+- [x] Connect `WaveDirector` scheduling to live spawns; spawn depth reaches `EnemyDirector`,
+  spawns are validated against `LevelGrid`, and enemies behind the ship are culled
+- [x] Add enemy firing patterns with deterministic timers; aimed, burst, spread, sweep and
+  dive patterns all reach live projectiles
+- [x] Implement combo scoring, wave bonuses and high score with disk persistence
 - [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
-- [~] Add enemy health, death effects, and score popups in presentation only (`ScorePopupDirector`
-  core module implemented; presentation wiring remains)
-- [~] Add bomb drops and aerial mines for the fighter (core modules and GameSession wiring with
-  perk rewards done; presentation visuals remain)
-- [ ] Add space-bird enemies in between-level space zones (Zaxxon-style) with point and perk
-  rewards
+- [x] Add enemy health, death effects and score popups to the battlefield view
+- [x] Add bomb drops and aerial mines with visuals, blast damage and perk rewards
+- [x] Add seeded phoenix space-birds in between-level zones with depth, swoop movement, dive
+  fire, points and the `extra_fuel` perk
 - [x] Add seeded replay test harness for wave determinism
 
 ### Phase 3 deliverables
@@ -238,14 +235,12 @@ makes movement choices matter.
 
 - [x] Finalize ASCII legend parsing for all glyphs and altitude layers (`LevelParser`)
 - [x] Author a first full level and one alternate route (`LevelDirector`)
-- [~] Add static walls, low and high walls, mines, and timed gates (`HazardDirector` core exists;
-  `GameSession` still bypasses `LevelParser` glyph semantics and never calls the director)
-- [~] Add pickups with spawn validation and TTL handling (`PickupDirector` core exists; no live
-  collection, effects or visuals yet)
-- [~] Add level end conditions and wave-to-level handoff (director handoff tested; GameSession
-  has `at_goal`/`advance_level` and auto space-zone trigger)
-- [~] Add parser error reporting and editor-facing validation feedback (structured errors are
-  returned by `LevelParser.parse`; no editor UI yet)
+- [x] Add static walls, low and high walls, mines and timed gates driven by `LevelParser` glyphs
+  and `HazardDirector`
+- [x] Add pickups with spawn validation, TTL handling, live collection, effects and visuals
+- [x] Add level end conditions and wave-to-level handoff through the automatic space-zone trigger
+- [-] Add editor-facing validation UI; `LevelParser.parse` returns structured errors, but an
+  in-editor panel is out of scope for this release
 
 ### Phase 4 deliverables
 
@@ -272,7 +267,7 @@ makes movement choices matter.
 
 - `M`.
 
-## Phase 5 - Presentation & UX (CURRENT)
+## Phase 5 - Presentation & UX (complete)
 
 **Goal.** Turn the systems demo into an arcade game with a complete, accessible front end.
 
@@ -283,14 +278,12 @@ makes movement choices matter.
 - [x] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
 - [x] Add radar showing enemy lane and altitude (`radar_view.gd` is compact and renders
   `HudModel.radar_blips` in the HUD)
-- [~] Add original music and effects with separate volume controls (four scores and SFX exist;
-  only `level_01` is selected at runtime and Web gesture unlock remains manual)
-- [~] Establish final palette, sprite silhouettes, shadows, and parallax layers (the menu-style
-  fighter, wider city with five building families and streaming scroll direction are in place;
-  shadows/parallax remain)
-- [~] Implement accessibility options (settings model covers remapping, colorblind palettes,
-  reduced motion, assist speed, captions and UI scaling; reduced motion, captions, volumes,
-  assist speed and game UI scale are applied by the presentation adapter)
+- [x] Add original music and effects with separate volume controls; per-level scores switch on
+  handoff and the Web gesture unlock is wired (browser sign-off remains manual)
+- [x] Establish palette, sprite silhouettes and parallax layers; character shadows are deferred
+  as a visual polish item
+- [x] Implement accessibility options: remapping, one-handed presets, colorblind palettes,
+  reduced motion, assist speed, captions and UI scale are persisted and applied in-game
 - [x] Add settings persistence and apply at MENU (`SettingsStore` persists; the menu and the game
   adapter both load and apply saved values)
 - [x] Carry the ship with the map via automatic `+z` travel, while one sampled movement intent per
@@ -384,13 +377,12 @@ a live run.
 
 - [-] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
   now instantiated by `spawn_wave()`; further tuning needs real playtest data)
-- [ ] Profile headless and rendered performance; confirm fixed-tick stability
+- [x] Profile headless and rendered performance; confirm fixed-tick stability
 - [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
   universal macOS required enabling ETC2/ASTC texture import)
-- [~] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
-  (Web export and checksum-pinned service worker verified; Pages deployment and manual browser
-  audio/input check pending)
-- [~] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
+- [~] Ship Web export through `make build-web` and the Pages workflow (export and checksum-pinned
+  service worker verified; manual browser audio/input check pending)
+- [x] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
   run end; settings persist via `SettingsStore`)
 - [x] Finalize README, controls documentation, and release notes (see `docs/release-notes.md`)
 - [x] Run a cold-clone CI rehearsal and a release candidate checklist (`make check` passes from a
@@ -508,6 +500,7 @@ a live run.
 | 2026-11-23 | Launch directly into MENU and remove the BOOT splash scene | First rendered frame must be the title screen |
 | 2026-11-23 | Project `+z` up-right so camera travel streams the map down-left | Matches the requested Zaxxon scroll direction |
 | 2026-11-23 | Cap waves at five slower spawns and cull enemies behind the ship | Avoids an unreadable pileup and keeps shots hittable |
+| 2026-11-23 | Render space-birds as animated phoenixes with fireball shots | Preserves the Zaxxon-style encounter while giving it a distinct, readable silhouette |
 
 ## Risk Register
 
@@ -525,12 +518,7 @@ a live run.
 
 ## Next Actions
 
-1. (P0) Move automatic advance into a core subcell accumulator with per-tick input cooldown.
-2. (P0) Validate wave spawns against `LevelGrid` and prove a forward shot can kill a spawned enemy.
-3. (P0) Wire `HazardDirector` and `PickupDirector` into `GameSession` and render their state.
-4. (P1) Implement archetype movement/patterns, real enemy projectiles and the boss footprint.
-5. (P1) Load levels through `LevelParser` so `M`/`X` glyphs survive into gameplay.
-6. (P1) Add gamepad events, apply persisted remappings, and support Enter/A on result screens.
-7. (P1) Introduce the unified depth-sorted render list and delta-time camera smoothing.
-8. (P2) Switch per-level music, complete cues/captions, and verify Web audio/input manually.
-9. (P2) Add `GameSession` seed + input-script replay regression and a runtime reachability gate.
+1. (P0) Complete the human Web audio, keyboard and gamepad checklist in `docs/web-verification.md`,
+   then tick the final Phase 6V roadmap box.
+2. (P1) Tune difficulty curves and fuel economy once real playtest data exists.
+3. (P2) Add optional in-editor level validation UI and character shadows if polish time allows.

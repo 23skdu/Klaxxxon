@@ -13,6 +13,7 @@ func test_init_defaults() -> void:
 	assert_almost_eq(enemy.fire_timer, 0.0, 0.0001)
 	assert_eq(enemy.pattern, "single")
 	assert_eq(enemy.shots, 1)
+	assert_eq(enemy.spawn_id, 0)
 
 	var custom: Enemy = EnemyScript.new("gunner", Vector3i(2, 3, 4), 5, "burst", 3)
 	assert_eq(custom.kind, "gunner")
@@ -25,6 +26,10 @@ func test_init_defaults() -> void:
 	var clamped: Enemy = EnemyScript.new("scout", Vector3i.ZERO, 1, "", 0)
 	assert_eq(clamped.pattern, "single")
 	assert_eq(clamped.shots, 1)
+
+	var tracked: Enemy = EnemyScript.new(
+		"space_bird", Vector3i(1, 2, 6), 1, "dive", 1, 5.0, "swoop", 1, 7)
+	assert_eq(tracked.spawn_id, 7)
 
 	var dead_on_spawn: Enemy = EnemyScript.new("drone", Vector3i(1, 1, 0), 0)
 	assert_false(dead_on_spawn.alive)
@@ -129,7 +134,7 @@ func test_to_dict() -> void:
 	var enemy: Enemy = EnemyScript.new("escort", Vector3i(3, 4, 5), 2)
 	enemy.reset_fire_timer(1.25)
 	var data: Dictionary = enemy.to_dict()
-	assert_eq(data.size(), 9)
+	assert_eq(data.size(), 10)
 	assert_eq(data["kind"], "escort")
 	assert_eq(data["cell"], Vector3i(3, 4, 5))
 	assert_eq(data["hp"], 2)
@@ -139,5 +144,6 @@ func test_to_dict() -> void:
 	assert_eq(data["shots"], 1)
 	assert_eq(data["movement"], "straight")
 	assert_eq(data["footprint"], 1)
+	assert_eq(data["spawn_id"], 0)
 	data["hp"] = 99
 	assert_eq(enemy.hp, 2)

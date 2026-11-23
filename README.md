@@ -21,7 +21,7 @@ arcade game; see [docs/roadmap.md](docs/roadmap.md) for what remains.
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
 logo, which also appears at the top of this README. Press **Enter** to launch the demo.
 The menu footer shows the version and short commit SHA embedded in release builds. See
-[docs/release-notes.md](docs/release-notes.md) for the 0.1.0 release notes and controls.
+[docs/release-notes.md](docs/release-notes.md) for the 0.2.0 release notes and controls.
 
 ## Requirements
 

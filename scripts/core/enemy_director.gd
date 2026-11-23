@@ -32,9 +32,10 @@ func spawn(descriptor: Dictionary) -> Enemy:
 		requested_hp,
 		str(descriptor.get("pattern", pattern.get("pattern", "single"))),
 		int(descriptor.get("shots", pattern.get("shots", 1))),
-		maxf(float(descriptor.get("speed", 0.0)), 0.0),
+		maxf(float(descriptor.get("speed", pattern.get("speed", 0.0))), 0.0),
 		str(descriptor.get("movement", pattern.get("movement", "straight"))),
-		int(descriptor.get("footprint", pattern.get("footprint", 1))))
+		int(descriptor.get("footprint", pattern.get("footprint", 1))),
+		int(descriptor.get("spawn_id", descriptor.get("id", 0))))
 	var interval: float = maxf(requested_interval, 0.0)
 	enemy.reset_fire_timer(interval)
 	enemies.append(enemy)
@@ -62,6 +63,8 @@ func update(delta: float, cull_depth: int = -1) -> Array[Dictionary]:
 				"enemy": enemy,
 				"cell": enemy.cell,
 				"type": enemy.kind,
+				"kind": enemy.kind,
+				"spawn_id": enemy.spawn_id,
 				"pattern": enemy.pattern,
 				"shots": enemy.shots,
 			})
@@ -84,12 +87,13 @@ func kill_at(cell: Vector3i) -> bool:
 
 func damage_at(cell: Vector3i, amount: int) -> Dictionary:
 	## Damage the first live enemy at `cell`; return hit/killed flags.
-	var result: Dictionary = {"hit": false, "killed": false, "kind": ""}
+	var result: Dictionary = {"hit": false, "killed": false, "kind": "", "spawn_id": 0}
 	for enemy in enemies:
 		if not enemy.alive or not _occupies(enemy, cell):
 			continue
 		result["hit"] = true
 		result["kind"] = enemy.kind
+		result["spawn_id"] = enemy.spawn_id
 		if amount > 0:
 			if enemy.apply_damage(amount):
 				result["killed"] = true

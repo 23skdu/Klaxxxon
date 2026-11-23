@@ -1146,9 +1146,12 @@ class ReleaseConfigurationTests(unittest.TestCase):
     def test_release_notes_document_version_and_controls(self) -> None:
         notes = (REPO_ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
 
+        self.assertIn("## 0.2.0", notes)
         self.assertIn("## 0.1.0", notes)
         self.assertIn("### Controls", notes)
         self.assertIn("`Space`", notes)
+        project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('config/version="0.2.0"', project)
 
     def test_readme_links_release_notes_and_pages_workflow(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -1253,6 +1256,25 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("AudioUnlock.unlock(music_player)", main_game)
         self.assertIn("event.is_action_pressed(\"ui_accept\")", main_game)
         self.assertIn("_play_level_music", main_game)
+
+    def test_phoenix_bird_presentation_is_wired(self) -> None:
+        palette = (REPO_ROOT / "scripts" / "presentation" / "visual_palette.gd").read_text(
+            encoding="utf-8"
+        )
+        battlefield = (REPO_ROOT / "scripts" / "presentation" / "battlefield_view.gd").read_text(
+            encoding="utf-8"
+        )
+        main_game = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('"space_bird": "phoenix"', palette)
+        self.assertIn('"fireball_core"', palette)
+        self.assertIn("func _draw_phoenix", battlefield)
+        self.assertIn("func add_fireball", battlefield)
+        self.assertIn("func set_reduced_motion", battlefield)
+        self.assertIn("battlefield_view.add_fireball(", main_game)
+        self.assertIn("battlefield_view.set_reduced_motion(", main_game)
 
     def test_settings_store_uses_crash_safe_temp_and_backup(self) -> None:
         source = (REPO_ROOT / "scripts" / "core" / "settings_store.gd").read_text(

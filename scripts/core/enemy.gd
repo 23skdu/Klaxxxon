@@ -16,6 +16,8 @@ var shots: int = 1
 var speed: float = 0.0
 var movement: String = "straight"
 var footprint: int = 1
+## Identifier of the SpaceZone spawn, used to retire defeated space birds.
+var spawn_id: int = 0
 
 var _fired_since_reset: bool = false
 var _travel: float = 0.0
@@ -31,7 +33,8 @@ func _init(
 		start_shots: int = 1,
 		start_speed: float = 0.0,
 		start_movement: String = "straight",
-		start_footprint: int = 1) -> void:
+		start_footprint: int = 1,
+		start_spawn_id: int = 0) -> void:
 	kind = kind_name
 	cell = start_cell
 	_origin = start_cell
@@ -42,6 +45,7 @@ func _init(
 	speed = maxf(start_speed, 0.0)
 	movement = start_movement if not start_movement.is_empty() else "straight"
 	footprint = maxi(start_footprint, 1)
+	spawn_id = maxi(start_spawn_id, 0)
 	_travel = 0.0
 	_step_index = 0
 
@@ -113,4 +117,5 @@ func to_dict() -> Dictionary:
 		"shots": shots,
 		"movement": movement,
 		"footprint": footprint,
+		"spawn_id": spawn_id,
 	}

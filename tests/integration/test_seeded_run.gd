@@ -70,6 +70,50 @@ func test_seeded_run_honors_level_parser_geometry() -> void:
 				"spawn %s must not be inside a wall" % cell)
 
 
+func test_space_birds_award_points_and_perks() -> void:
+	var session: GameSession = _session()
+	session.enemies.clear()
+	session.start_space_zone(100.0, 10.0, 0.2)
+	var score_before: int = session.score.score
+	for step in range(30):
+		session.step_tick(Movement.Action.NONE, false)
+	assert_true(session.space.active)
+	assert_true(session.enemies.alive_count() > 0)
+	var bird: Enemy = null
+	for enemy in session.enemies.enemies:
+		if enemy.kind == "space_bird":
+			bird = enemy
+			break
+	assert_not_null(bird)
+	if bird == null:
+		return
+	assert_true(bird.spawn_id > 0)
+	assert_eq(bird.movement, "swoop")
+	assert_eq(bird.pattern, "dive")
+	assert_true(session.space.bird_count() > 0)
+	var defeated: int = 0
+	while session.space.bird_count() > 0:
+		var target: Enemy = null
+		for enemy in session.enemies.enemies:
+			if enemy.alive and enemy.kind == "space_bird":
+				target = enemy
+				break
+		if target == null:
+			break
+		assert_true(session.kill_enemy(target.cell))
+		defeated += 1
+	assert_true(defeated > 0)
+	assert_eq(session.space.bird_count(), 0)
+	assert_eq(int(session.space.snapshot()["birds_defeated"]), defeated)
+	assert_eq(session.perks.count_of("extra_fuel"), defeated)
+	assert_true(session.score.score > score_before)
+	var types: Array[String] = []
+	for event in session.drain_events():
+		types.append(str(event.get("type", "")))
+	assert_true(types.has("kill"))
+	assert_true(types.has("perk"))
+
+
 func test_upgrades_and_assist_reach_the_live_tick() -> void:
 	var values: Dictionary = {"fuel_cell": 2, "shield_plating": 1, "laser_capacitor": 1}
 	var session: GameSession = Session.new(null, Rng.new(7))
@@ -93,3 +137,5 @@ func test_presentation_helpers_support_result_flow() -> void:
 	for role in ["player", "enemy_scout", "hazard_gate", "pickup_fuel"]:
 		assert_ne(Palette.color("tritanopia", role), Palette.color("default", role))
 	assert_eq(Palette.shape("boss"), "hexagon")
+	assert_eq(Palette.shape("space_bird"), "phoenix")
+	assert_ne(Palette.color("default", "fireball_core"), Palette.color("default", "fireball_glow"))

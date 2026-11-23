@@ -158,14 +158,8 @@ func tick(delta: float, action: int) -> Dictionary:
 				shot.deactivate()
 				events.emit("hit", {"cell": shot_cell, "killed": dmg["killed"]})
 				if dmg["killed"]:
-					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
-					var points: int = arch.score_for(target_kind) if arch.has_archetype(target_kind) else 100
-					score.register_kill(points)
-					score_popups.spawn(points, shot_cell)
-					if target_kind == "space_bird":
-						var perk: String = str(arch.get_archetype(target_kind).get("perk", "extra_fuel"))
-						apply_perk(perk)
-					events.emit("kill", {"cell": shot_cell, "score": score.score})
+					_register_enemy_kill(
+						target_kind, shot_cell, int(dmg.get("spawn_id", 0)))
 		if shot.active and not wall_boxes.is_empty():
 			var hit: Dictionary = Collision.swept_hit(from, shot.position, wall_boxes)
 			if hit["hit"]:
@@ -214,16 +208,8 @@ func tick(delta: float, action: int) -> Dictionary:
 			if not enemy.alive:
 				continue
 			if Vector3(enemy.cell).distance_to(bpos) <= brad:
-				var ekind: String = enemy.kind
 				if enemy.apply_damage(bdmg):
-					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
-					var pts: int = arch.score_for(ekind) if arch.has_archetype(ekind) else 100
-					score.register_kill(pts)
-					score_popups.spawn(pts, enemy.cell)
-					if ekind == "space_bird":
-						var perk: String = str(arch.get_archetype(ekind).get("perk", "extra_fuel"))
-						apply_perk(perk)
-					events.emit("kill", {"cell": enemy.cell, "score": score.score})
+					_register_enemy_kill(enemy.kind, enemy.cell, enemy.spawn_id)
 	var mine_events: Array[Dictionary] = mines.update(delta, enemy_cells)
 	for mine_event in mine_events:
 		events.emit(str(mine_event.get("type", "mine_detonation")), mine_event)
@@ -234,16 +220,8 @@ func tick(delta: float, action: int) -> Dictionary:
 			if not enemy.alive:
 				continue
 			if Vector3(enemy.cell).distance_to(mpos) <= mrad:
-				var ekind2: String = enemy.kind
 				if enemy.apply_damage(mdmg):
-					var arch2: EnemyArchetypes = EnemyArchetypesLib.new()
-					var pts2: int = arch2.score_for(ekind2) if arch2.has_archetype(ekind2) else 100
-					score.register_kill(pts2)
-					score_popups.spawn(pts2, enemy.cell)
-					if ekind2 == "space_bird":
-						var perk2: String = str(arch2.get_archetype(ekind2).get("perk", "extra_fuel"))
-						apply_perk(perk2)
-					events.emit("kill", {"cell": enemy.cell, "score": score.score})
+					_register_enemy_kill(enemy.kind, enemy.cell, enemy.spawn_id)
 	# Space zone.
 	if space.active or not space.completed:
 		var space_events: Array[Dictionary] = space.update(delta)
@@ -252,7 +230,12 @@ func tick(delta: float, action: int) -> Dictionary:
 			if str(space_event.get("type", "")) == "space_bird_spawn":
 				var bird: Dictionary = space_event["bird"]
 				var enemy: Enemy = enemies.spawn(bird)
-				events.emit("spawn", {"type": enemy.kind, "cell": enemy.cell, "wave": 0})
+				events.emit("spawn", {
+					"type": enemy.kind,
+					"cell": enemy.cell,
+					"wave": 0,
+					"spawn_id": enemy.spawn_id,
+				})
 
 	# Auto-trigger space zone on reaching the level goal.
 	if not space.active and not space.completed and at_goal():
@@ -355,8 +338,8 @@ func drop_mine() -> AerialMine:
 
 
 func start_space_zone(length: float = 100.0, speed: float = 10.0, interval: float = 2.0) -> void:
-	## Begin the between-levels space area.
-	space.start(length, speed, interval)
+	## Begin the between-levels space area with the run's seeded RNG stream.
+	space.start(length, speed, interval, waves.rng)
 	events.emit("space_zone_start", {"length": length})
 
 
@@ -504,15 +487,27 @@ func kill_enemy(cell: Vector3i) -> bool:
 	var killed_kind: String = str(probe.get("kind", ""))
 	if not enemies.kill_at(cell):
 		return false
+	_register_enemy_kill(killed_kind, cell, int(probe.get("spawn_id", 0)))
+	return true
+
+
+func _register_enemy_kill(kind: String, cell: Vector3i, spawn_id: int = 0) -> void:
+	## Score one kill, surface its popup/perk and retire a space-zone bird.
 	var arch: EnemyArchetypes = EnemyArchetypesLib.new()
-	var points: int = arch.score_for(killed_kind) if arch.has_archetype(killed_kind) else 100
+	var points: int = arch.score_for(kind) if arch.has_archetype(kind) else 100
 	score.register_kill(points)
 	score_popups.spawn(points, cell)
-	if killed_kind == "space_bird":
-		var perk: String = str(arch.get_archetype(killed_kind).get("perk", "extra_fuel"))
+	if kind == SpaceZoneLib.BIRD_TYPE:
+		var perk: String = str(arch.get_archetype(kind).get("perk", "extra_fuel"))
 		apply_perk(perk)
-	events.emit("kill", {"cell": cell, "score": score.score})
-	return true
+	if spawn_id > 0:
+		space.remove_bird(spawn_id)
+	events.emit("kill", {
+		"cell": cell,
+		"score": score.score,
+		"kind": kind,
+		"spawn_id": spawn_id,
+	})
 
 
 func update_wave(delta: float) -> Array[Dictionary]:
@@ -533,7 +528,8 @@ func update_wave(delta: float) -> Array[Dictionary]:
 	for event in fire_events:
 		events.emit("enemy_fire", event)
 	_spawn_enemy_shots(fire_events)
-	if state.is_playing() and waves.is_wave_complete() and enemies.alive_count() == 0:
+	if state.is_playing() and waves.is_wave_complete() and enemies.alive_count() == 0 \
+			and not space.active and not space.completed:
 		score.award_bonus(wave_clear_bonus)
 		events.emit("wave_clear", {"wave": waves.wave_index, "bonus": wave_clear_bonus})
 		if waves.wave_index + 1 >= total_waves:

@@ -101,6 +101,7 @@ func _ready() -> void:
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, settings.camera_lookahead)
 	game_camera.follow(Vector3(session.movement.position), 1.0, settings.reduced_motion)
 	trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
+	battlefield_view.set_reduced_motion(settings.reduced_motion)
 
 	# Per-level score (the same manifest the menu uses, switched on handoff).
 	_soundtrack = SoundtrackLib.new()
@@ -198,11 +199,15 @@ func _drain_events() -> void:
 		elif event_type == "enemy_fire":
 			var payload: Dictionary = event.get("payload", {})
 			var from_cell: Vector3i = payload.get("cell", Vector3i.ZERO)
-			battlefield_view.add_tracer(
-				from_cell,
-				Vector3(session.movement.position),
-				str(payload.get("pattern", "single")),
-				int(payload.get("shots", 1)))
+			var target: Vector3 = Vector3(session.movement.position)
+			var kind: String = str(payload.get("kind", payload.get("type", "")))
+			if kind == "space_bird" or str(payload.get("pattern", "")) == "dive":
+				battlefield_view.add_fireball(from_cell, target, int(payload.get("shots", 1)))
+			else:
+				battlefield_view.add_tracer(
+					from_cell, target,
+					str(payload.get("pattern", "single")),
+					int(payload.get("shots", 1)))
 	var resolved: Array[Dictionary] = sound_cues.resolve(events)
 	for cue in resolved:
 		_play_sfx(str(cue.get("cue", "")), float(cue.get("volume", 0.0)))

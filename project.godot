@@ -5,7 +5,7 @@
 
 config/name="Klaxxxon"
 config/description="Isometric axonometric space shooter inspired by Zaxxon."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.02, 0.03, 0.08, 1)

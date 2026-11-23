@@ -10,8 +10,14 @@ const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 const MAX_TRACERS: int = 48
 const TRACER_LIFETIME: float = 0.35
+const MAX_FIREBALLS: int = 32
+const FIREBALL_LIFETIME: float = 0.55
+const PHOENIX_FLAP_SPEED: float = 12.0
 
 var _palette: String = "default"
+var _reduced_motion: bool = false
+var _flap_time: float = 0.0
+var fireballs: Array[Dictionary] = []
 var _enemies: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []
 var _enemy_shots: Array[Dictionary] = []
@@ -29,6 +35,14 @@ var tracers: Array[Dictionary] = []
 func set_palette(name: String) -> void:
 	## Apply the shared colorblind palette to every drawn role.
 	_palette = name
+	queue_redraw()
+
+
+func set_reduced_motion(enabled: bool) -> void:
+	## Freeze phoenix wing flapping when the accessibility setting is on.
+	_reduced_motion = enabled
+	if enabled:
+		_flap_time = 0.0
 	queue_redraw()
 
 
@@ -74,16 +88,40 @@ func add_tracer(from_cell: Vector3i, target: Vector3, pattern: String, shots: in
 	queue_redraw()
 
 
+func add_fireball(from_cell: Vector3i, target: Vector3, shots: int = 1) -> void:
+	## Visualise a phoenix's mouth-shot as one or more arcing fireballs.
+	var count: int = clampi(shots, 1, 3)
+	for i in range(count):
+		var offset: float = float(i - (count - 1) * 0.5) * 0.6
+		fireballs.append({
+			"from": Vector3(from_cell),
+			"to": target + Vector3(offset, offset * 0.3, 0.0),
+			"age": 0.0,
+			"phase": float(i) * 0.7,
+		})
+	if fireballs.size() > MAX_FIREBALLS:
+		fireballs.pop_front()
+	queue_redraw()
+
+
 func update_effects(delta: float) -> void:
-	## Age tracers so they fade without touching gameplay state.
-	if tracers.is_empty() or delta <= 0.0:
+	## Age transient effects and flap phoenix wings without touching game state.
+	if delta <= 0.0:
 		return
-	var keep: Array[Dictionary] = []
+	if not _reduced_motion:
+		_flap_time += delta * PHOENIX_FLAP_SPEED
+	var keep_tracers: Array[Dictionary] = []
 	for tracer in tracers:
 		tracer["age"] = float(tracer["age"]) + delta
 		if float(tracer["age"]) < TRACER_LIFETIME:
-			keep.append(tracer)
-	tracers = keep
+			keep_tracers.append(tracer)
+	tracers = keep_tracers
+	var keep_fireballs: Array[Dictionary] = []
+	for fireball in fireballs:
+		fireball["age"] = float(fireball["age"]) + delta
+		if float(fireball["age"]) < FIREBALL_LIFETIME:
+			keep_fireballs.append(fireball)
+	fireballs = keep_fireballs
 	queue_redraw()
 
 
@@ -145,6 +183,8 @@ func _add_item(kind: String, world: Vector3, data: Dictionary) -> void:
 func _draw() -> void:
 	for tracer in tracers:
 		_draw_tracer(tracer)
+	for fireball in fireballs:
+		_draw_fireball(fireball)
 	for item in _render_items:
 		var kind: String = str(item["kind"])
 		var data: Dictionary = item["data"]
@@ -331,6 +371,76 @@ func _draw_tracer(tracer: Dictionary) -> void:
 		draw_circle(finish + Vector2(offset, offset * 0.35), 2.0, color)
 
 
+func _draw_phoenix(center: Vector2, color: Color, scale: float) -> void:
+	## Layered wings, tail plumes, crest and beak make the bird read as a phoenix.
+	var s: float = maxf(scale, 0.1)
+	var flap: float = 0.0 if _reduced_motion else sin(_flap_time)
+	var tip_y: float = -1.0 - 8.0 * flap
+	var wing: Color = _color("phoenix_wing")
+	var core: Color = _color("fireball_core")
+	var glow: Color = _color("fireball_glow")
+	draw_arc(center, 17.0 * s, 0.0, TAU, 20, Color(color.r, color.g, color.b, 0.28), 1.0)
+
+	# Three tail plumes fan out below the body.
+	_polygon(center, [
+		Vector2(-3, 7) * s, Vector2(-11, 21) * s, Vector2(-1, 13) * s,
+	], color)
+	_polygon(center, [
+		Vector2(-2, 8) * s, Vector2(0, 23) * s, Vector2(2, 8) * s,
+	], wing)
+	_polygon(center, [
+		Vector2(3, 7) * s, Vector2(11, 21) * s, Vector2(1, 13) * s,
+	], color)
+
+	# Wings sweep upward/downward with the flap phase.
+	_polygon(center, [
+		Vector2(-2, -4) * s,
+		Vector2(-10, -5 - 4.0 * flap) * s,
+		Vector2(-20, tip_y) * s,
+		Vector2(-12, 4 - 3.0 * flap) * s,
+		Vector2(-3, 5) * s,
+	], wing)
+	_polygon(center, [
+		Vector2(2, -4) * s,
+		Vector2(10, -5 - 4.0 * flap) * s,
+		Vector2(20, tip_y) * s,
+		Vector2(12, 4 - 3.0 * flap) * s,
+		Vector2(3, 5) * s,
+	], wing)
+
+	_polygon(center, [
+		Vector2(0, -14) * s, Vector2(6, -2) * s, Vector2(4, 9) * s,
+		Vector2(0, 14) * s, Vector2(-4, 9) * s, Vector2(-6, -2) * s,
+	], color)
+	draw_circle(center + Vector2(0, -13) * s, 3.2 * s, color)
+	_polygon(center, [
+		Vector2(0, -20) * s, Vector2(3, -15) * s, Vector2(-3, -15) * s,
+	], core)
+	for crest in range(-1, 2):
+		var root: Vector2 = center + Vector2(float(crest) * 2.0 * s, -15.0 * s)
+		draw_line(root, root + Vector2(float(crest) * 3.0 * s, -7.0 * s),
+			glow, 1.5)
+
+
+func _draw_fireball(fireball: Dictionary) -> void:
+	## Draw a glowing ember arcing from a phoenix's beak to its target.
+	var t: float = clampf(float(fireball["age"]) / FIREBALL_LIFETIME, 0.0, 1.0)
+	var from: Vector2 = Iso.project(Vector3(fireball["from"]))
+	var to: Vector2 = Iso.project(Vector3(fireball["to"]))
+	var position: Vector2 = from.lerp(to, t)
+	position.y -= sin(t * PI) * 10.0
+	position.x += sin(t * 12.0 + float(fireball.get("phase", 0.0))) * 2.0
+	var tail: Vector2 = position.lerp(from, 0.28)
+	tail.y += 4.0
+	var glow: Color = _color("fireball_glow")
+	var core: Color = _color("fireball_core")
+	glow.a *= 1.0 - t
+	core.a *= 1.0 - t
+	draw_line(tail, position, glow, 5.0)
+	draw_circle(position, 6.0 - 2.0 * t, glow)
+	draw_circle(position, 3.4 - 1.2 * t, core)
+
+
 func _draw_diamond(center: Vector2, color: Color) -> void:
 	var points := PackedVector2Array([
 		center + Vector2(0.0, -Iso.TILE_HALF_HEIGHT),
@@ -405,6 +515,8 @@ func _draw_shape(center: Vector2, shape: String, color: Color, scale: float) -> 
 			], color)
 			draw_circle(center + Vector2(0, -5 * s), 3.0 * s,
 				_color("enemy_space_bird"))
+		"phoenix":
+			_draw_phoenix(center, color, s)
 		_:
 			_polygon(center, [
 				Vector2(0, -13) * s, Vector2(13, 0) * s,

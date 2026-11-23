@@ -43,12 +43,19 @@ func test_spawn() -> void:
 	assert_eq(boss.movement, "sweep")
 	assert_eq(boss.footprint, 2)
 	assert_eq(boss.hp, 10)
+	var bird: Enemy = director.spawn({
+		"type": "space_bird", "spawn_id": 9, "lane": 4, "altitude": 1, "depth": 8,
+	})
+	assert_eq(bird.spawn_id, 9)
+	assert_eq(bird.movement, "swoop")
+	assert_eq(bird.pattern, "dive")
+	assert_almost_eq(bird.speed, 5.0, 0.0001)
 
 	var negative: Enemy = director.spawn({"hp": -2, "fire_interval": -1.0})
 	assert_eq(negative.hp, -2)
 	assert_false(negative.alive)
 	assert_almost_eq(negative.fire_timer, 0.0, 0.0001)
-	assert_eq(director.alive_count(), 4)
+	assert_eq(director.alive_count(), 5)
 
 
 func test_spawn_advances_from_depth() -> void:
@@ -137,15 +144,19 @@ func test_kill_at() -> void:
 
 func test_damage_at() -> void:
 	var director: EnemyDirector = Director.new()
-	director.spawn({"type": "scout", "lane": 1, "altitude": 2, "hp": 2})
+	director.spawn({
+		"type": "scout", "lane": 1, "altitude": 2, "hp": 2, "spawn_id": 12,
+	})
 	var miss: Dictionary = director.damage_at(Vector3i(9, 9, 9), 1)
 	assert_false(miss["hit"])
 	assert_false(miss["killed"])
 	assert_eq(miss["kind"], "")
+	assert_eq(miss["spawn_id"], 0)
 	var hit: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
 	assert_true(hit["hit"])
 	assert_false(hit["killed"])
 	assert_eq(hit["kind"], "scout")
+	assert_eq(hit["spawn_id"], 12)
 	var kill: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
 	assert_true(kill["hit"])
 	assert_true(kill["killed"])
