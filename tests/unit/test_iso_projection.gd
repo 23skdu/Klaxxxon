@@ -7,9 +7,9 @@ const Iso = preload("res://scripts/core/iso_projection.gd")
 func test_project() -> void:
 	assert_eq(Iso.project(Vector3.ZERO), Vector2.ZERO)
 	assert_eq(Iso.project(Vector3(1, 0, 0)), Vector2(32.0, 16.0))
-	assert_eq(Iso.project(Vector3(0, 0, 1)), Vector2(-32.0, 16.0))
+	assert_eq(Iso.project(Vector3(0, 0, 1)), Vector2(32.0, -16.0))
 	assert_eq(Iso.project(Vector3(0, 2, 0)), Vector2(0.0, -48.0))
-	assert_eq(Iso.project(Vector3(1, 1, 1), 10.0, 5.0, 2.0), Vector2(0.0, 8.0))
+	assert_eq(Iso.project(Vector3(1, 1, 1), 10.0, 5.0, 2.0), Vector2(20.0, -2.0))
 
 
 func test_unproject_ground() -> void:

@@ -6,8 +6,12 @@ extends Node2D
 
 const FIXED_TICK: float = 1.0 / 60.0
 const MAX_FRAME_DELTA: float = 0.25
+## One automatic `+z` cell every 45 ticks (~1.3 cells/second at 60 Hz).
+const AUTO_FORWARD_TICKS: int = 45
+const FIRE_COOLDOWN_TICKS: int = 8
 
 const Session = preload("res://scripts/core/game_session.gd")
+const Movement = preload("res://scripts/core/grid_movement.gd")
 const Intent = preload("res://scripts/core/input_intent.gd")
 const Interpolation = preload("res://scripts/core/interpolation.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
@@ -33,10 +37,10 @@ const SFX_PATHS: Dictionary = {
 }
 
 const WAVE_CONFIG := {
-	"count": 18,
-	"interval": 0.45,
-	"types": ["scout", "gunner", "escort"],
-	"lanes": [1, 2, 3, 4, 5, 6, 7, 8],
+	"count": 5,
+	"interval": 1.4,
+	"types": ["scout", "scout", "gunner", "escort"],
+	"lanes": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
 	"altitudes": [0, 1, 2],
 	"depth": 5,
 	"speed": 3.0,
@@ -65,7 +69,9 @@ var _accumulator: float = 0.0
 var _sfx_cache: Dictionary = {}
 var _previous_cell: Vector3i = Vector3i.ZERO
 var _tick_count: int = 0
-var _spawn_count: int = 0
+var _auto_forward_ticks: int = AUTO_FORWARD_TICKS
+var _fire_cooldown: int = 0
+var _pending_action: int = Movement.Action.NONE
 var _last_credit_award: int = 0
 
 
@@ -81,6 +87,8 @@ func _ready() -> void:
 
 	var level: LevelGrid = session.grid
 	_previous_cell = session.movement.position
+	_auto_forward_ticks = _auto_forward_interval()
+	_fire_cooldown = 0
 	ship_view.set_visual_cell(Vector3(session.movement.position))
 	ship_view.set_facing(session.movement.facing)
 	trench_view.setup(level)
@@ -88,6 +96,8 @@ func _ready() -> void:
 	game_camera.follow(Vector3(session.movement.position), 1.0)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
 	settings.load_dict(settings_store.load_settings())
+	get_tree().root.content_scale_factor = settings.ui_scale
+	_auto_forward_ticks = _auto_forward_interval()
 	sound_cues.set_captions_enabled(settings.captions)
 	# Per-level score.
 	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
@@ -125,9 +135,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("debug_toggle"):
 		debug_overlay.toggle()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("fire"):
-		session.fire()
+		trench_view.set_grid_visible(debug_overlay.show_debug)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("bomb"):
 		session.drop_bomb()
@@ -147,10 +155,18 @@ func _process(delta: float) -> void:
 		screen_overlay.set_score(
 			session.score.score, session.score.high_score, _last_credit_award)
 		return
+	# Sample input once per frame so a stalled frame cannot move several cells.
+	_pending_action = _current_movement_action()
 	_accumulator += minf(delta, MAX_FRAME_DELTA)
 	while _accumulator >= FIXED_TICK:
 		_accumulator -= FIXED_TICK
-		_step_once(_current_movement_action())
+		_step_once(_pending_action)
+		_pending_action = Movement.Action.NONE
+		if Input.is_action_pressed("fire") and _fire_cooldown <= 0:
+			session.fire()
+			_fire_cooldown = FIRE_COOLDOWN_TICKS
+		elif _fire_cooldown > 0:
+			_fire_cooldown -= 1
 	var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
 	var visual: Vector3 = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
 	ship_view.set_visual_cell(visual)
@@ -208,6 +224,7 @@ func _handoff_level() -> void:
 		return
 	var level: LevelGrid = session.grid
 	trench_view.setup(level)
+	_auto_forward_ticks = _auto_forward_interval()
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
 	session.spawn_wave(_wave_config_for(level), session.level_director.level_index)
 	screen_overlay.show_for(session.state.state)
@@ -253,17 +270,30 @@ func _wave_config_for(level: LevelGrid) -> Dictionary:
 
 
 func _step_once(action: int) -> void:
+	## Advance the simulation one tick; automatic travel keeps the ship on the map.
 	_previous_cell = session.movement.position
-	session.tick(FIXED_TICK, action)
+	_auto_forward_ticks -= 1
+	var movement_action: int = action
+	if _auto_forward_ticks <= 0:
+		_auto_forward_ticks = _auto_forward_interval()
+		# Brake cancels one automatic step; strafing and altitude changes still advance.
+		movement_action = Movement.Action.NONE if action == Movement.Action.BACKWARD \
+			else Movement.Action.FORWARD
+	session.tick(FIXED_TICK, movement_action)
 	session.update_wave(FIXED_TICK)
-	_spawn_count = session.enemies.alive_count()
 	_tick_count += 1
 
 
+func _auto_forward_interval() -> int:
+	## Assist speed slows travel; thruster perks and SpacePort upgrades speed it up.
+	var base: float = float(AUTO_FORWARD_TICKS) / maxf(settings.assist_speed, 0.5)
+	return clampi(int(round(base)) - session.speed_boost * 6, 12, 90)
+
+
 func _current_movement_action() -> int:
-	var intent: int = Intent.Intent.NONE
+	## Read one movement action per frame; fire/bomb/mine are handled separately.
 	for action_name in Intent.action_names():
-		if Input.is_action_pressed(action_name):
-			intent = Intent.from_action(action_name)
-			break
-	return Intent.to_movement_action(intent)
+		var intent: int = Intent.from_action(action_name)
+		if Intent.is_movement(intent) and Input.is_action_pressed(action_name):
+			return Intent.to_movement_action(intent)
+	return Movement.Action.NONE

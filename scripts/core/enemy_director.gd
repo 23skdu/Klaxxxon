@@ -37,8 +37,10 @@ func spawn(descriptor: Dictionary) -> Enemy:
 	return enemy
 
 
-func update(delta: float) -> Array[Dictionary]:
+func update(delta: float, cull_depth: int = -1) -> Array[Dictionary]:
 	## Advance every live enemy, re-arm firers and discard dead records.
+	## Enemies behind `cull_depth` are retired so they cannot accumulate
+	## off-screen; a negative depth disables culling for offline tests.
 	var events: Array[Dictionary] = []
 	var keep_enemies: Array[Enemy] = []
 	var keep_intervals: Array[float] = []
@@ -47,6 +49,9 @@ func update(delta: float) -> Array[Dictionary]:
 		if not enemy.alive:
 			continue
 		enemy.advance_movement(delta)
+		if cull_depth >= 0 and enemy.cell.z < cull_depth:
+			enemy.alive = false
+			continue
 		if enemy.advance(delta):
 			events.append({
 				"enemy": enemy,

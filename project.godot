@@ -6,7 +6,7 @@
 config/name="Klaxxxon"
 config/description="Isometric axonometric space shooter inspired by Zaxxon."
 config/version="0.1.0"
-run/main_scene="res://scenes/boot.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.02, 0.03, 0.08, 1)
 
@@ -34,14 +34,6 @@ move_left={
 move_right={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194321), Object(InputEventKey,"physical_keycode":68)]
-}
-climb={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":4194320), Object(InputEventKey,"physical_keycode":87)]
-}
-dive={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":4194322), Object(InputEventKey,"physical_keycode":83)]
 }
 ascend={
 "deadzone": 0.5,

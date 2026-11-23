@@ -98,10 +98,10 @@ text = ""
 
 [node name="RadarView" type="Control" parent="HudLayer/HudView"]
 layout_mode = 1
-offset_left = 480.0
-offset_top = 360.0
-offset_right = 620.0
-offset_bottom = 470.0
+offset_left = 512.0
+offset_top = 382.0
+offset_right = 584.0
+offset_bottom = 454.0
 script = ExtResource("8_radar")
 
 [node name="ShieldBar" type="ProgressBar" parent="HudLayer/HudView"]

@@ -7,9 +7,10 @@ GDScript logic core with the menu, HUD, settings screen, audio cues and desktop/
 
 ### Highlights
 
-- Two authored ASCII trench layouts with alternate routes, hazards, pickups and seeded waves.
-- Arcade front end: BOOT splash, SVG-backed main menu, settings screen, HUD, radar and
-  PAUSED/GAME_OVER/VICTORY overlays.
+- Two wider authored ASCII trench layouts with alternate routes, hazards, pickups and seeded
+  waves; the view scrolls from the upper right toward the lower left.
+- Arcade front end: a raster-backed main menu launch scene, settings screen, SpacePort upgrades,
+  HUD, compact radar and PAUSED/GAME_OVER/VICTORY overlays.
 - Four generated chiptune scores plus typed event captions; the settings model covers volumes,
   color palettes, reduced motion, captions, assist speed and UI scaling.
 - Deterministic fixed-tick simulation with replay hashing, seeded regression tests and a
@@ -48,8 +49,9 @@ and orphan checks. The main menu displays the version and short commit SHA from 
 
 ### Known limitations
 
-- Phase 5 visual polish, enemy/bomb/mine views, archetype-specific firing patterns, space-bird
-  encounters and SFX playback are still in progress; see `docs/roadmap.md` for current status.
+- Phase 5 runtime integration is still in progress: hazard/pickup visuals, archetype-specific
+  enemy behavior, space-bird encounters and rebindable/gamepad input remain tracked in
+  `docs/roadmap.md`.
 - Some accessibility settings are modeled but not yet applied visually or to input handling.
 - The bundled scores are small generated chiptune placeholders rather than final compositions.
 - Web audio and input should be verified manually in the target browser; the build is gated

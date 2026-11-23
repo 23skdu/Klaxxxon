@@ -12,6 +12,7 @@ func _config() -> Dictionary:
 		"types": ["scout"],
 		"lanes": [4],
 		"altitudes": [2],
+		"depth": 6,
 		"speed": 5.0,
 	}
 
@@ -37,6 +38,7 @@ func test_update() -> void:
 	assert_eq(first[0]["type"], "scout")
 	assert_eq(first[0]["lane"], 4)
 	assert_eq(first[0]["altitude"], 2)
+	assert_eq(first[0]["depth"], 6)
 	assert_almost_eq(first[0]["speed"], 5.0, 0.0001)
 	assert_eq(first[0]["wave"], 0)
 	var rest: Array = waves.update(2.0)

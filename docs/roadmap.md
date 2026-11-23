@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
 **Version:** 0.1
-**Status:** Living plan, updated 2026-11-23
+**Status:** Living plan, updated 2026-11-23 after design-vs-code gap analysis
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -32,7 +32,9 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
 | 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
 | 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | In progress |
+| 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Planned |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
+| 6V | Verification Hardening | Replay input scripts, profiling, manual Web check | M | Integration regression and perf gate | Planned |
 
 ## Phase 0 - Foundation (complete)
 
@@ -189,7 +191,8 @@ makes movement choices matter.
 - [~] Implement scout, gunner, escort, and boss placeholders from config (kinds are data;
   `EnemyArchetypes` now provides tuned hp, fire interval, speed, score and movement per kind;
   live EnemyDirector wiring remains)
-- [x] Connect `WaveDirector` scheduling and validation to live spawns
+- [x] Connect `WaveDirector` scheduling to live spawns; spawn depth now reaches `EnemyDirector`
+  and enemies behind the ship are culled (`LevelGrid` spawn validation remains a 5R task)
 - [~] Add enemy firing patterns with deterministic timers (one configurable timer per enemy;
   archetype-specific patterns remain)
 - [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
@@ -235,8 +238,10 @@ makes movement choices matter.
 
 - [x] Finalize ASCII legend parsing for all glyphs and altitude layers (`LevelParser`)
 - [x] Author a first full level and one alternate route (`LevelDirector`)
-- [x] Add static walls, low and high walls, mines, and timed gates (`HazardDirector`)
-- [x] Add pickups with spawn validation and TTL handling (`PickupDirector`)
+- [~] Add static walls, low and high walls, mines, and timed gates (`HazardDirector` core exists;
+  `GameSession` still bypasses `LevelParser` glyph semantics and never calls the director)
+- [~] Add pickups with spawn validation and TTL handling (`PickupDirector` core exists; no live
+  collection, effects or visuals yet)
 - [~] Add level end conditions and wave-to-level handoff (director handoff tested; GameSession
   has `at_goal`/`advance_level` and auto space-zone trigger)
 - [~] Add parser error reporting and editor-facing validation feedback (structured errors are
@@ -273,21 +278,24 @@ makes movement choices matter.
 
 ### Phase 5 epics and tasks
 
-- [~] Build BOOT, MENU, PAUSED, GAME_OVER, and VICTORY screens (BOOT splash and MENU (SVG-backed)
-  scenes exist; PAUSED/GAME_OVER/VICTORY use full-screen overlays)
+- [x] Launch directly into MENU; the BOOT splash scene was removed after the first-frame blank
+  splash was reported. PAUSED/GAME_OVER/VICTORY remain full-screen overlays.
 - [x] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
-- [x] Add radar showing enemy lane and altitude (`HudModel.radar_blips` is implemented and
-  tested; `radar_view.gd` renders the blips in the HUD)
-- [~] Add original music and effects with separate volume controls (four per-level scores exist;
-  `SoundCueDirector` resolves cues; per-level music now plays through an AudioStreamPlayer with
-  volume from settings)
-- [ ] Establish final palette, sprite silhouettes, shadows, and parallax layers
+- [x] Add radar showing enemy lane and altitude (`radar_view.gd` is compact and renders
+  `HudModel.radar_blips` in the HUD)
+- [~] Add original music and effects with separate volume controls (four scores and SFX exist;
+  only `level_01` is selected at runtime and Web gesture unlock remains manual)
+- [~] Establish final palette, sprite silhouettes, shadows, and parallax layers (the menu-style
+  fighter, wider city with five building families and streaming scroll direction are in place;
+  shadows/parallax remain)
 - [~] Implement accessibility options (settings model covers remapping, colorblind palettes,
-  reduced motion, assist speed, captions and UI scaling; a basic settings screen now toggles
-  them). Reduced motion, captions and volumes are applied by the presentation adapter.
-- [~] Add settings persistence and apply before MENU (`SettingsStore` persists; the settings
-  screen edits accessibility values and the game adapter loads them, but boot/menu do not
-  reapply saved settings yet)
+  reduced motion, assist speed, captions and UI scaling; reduced motion, captions, volumes,
+  assist speed and game UI scale are applied by the presentation adapter)
+- [x] Add settings persistence and apply at MENU (`SettingsStore` persists; the menu and the game
+  adapter both load and apply saved values)
+- [x] Carry the ship with the map via automatic `+z` travel, while one sampled movement intent per
+  frame preserves strafing and altitude changes; throttle wave concurrency to five spawns per
+  wave with a 1.4 s interval and hold-to-fire cooldown
 
 ### Phase 5 deliverables
 
@@ -315,14 +323,64 @@ makes movement choices matter.
 
 - `L`.
 
+## Phase 5R - Runtime Gameplay Integration (NEW)
+
+**Goal.** Close the gap between modules that are unit/fuzz tested and modules that actually affect
+a live run.
+
+### Phase 5R epics and tasks (priority order)
+
+- [ ] Move the automatic forward accumulator and per-tick movement cooldown into
+  `GameSession`/`GridMovement`; the adapter currently samples one intent per frame and injects a
+  `+z` step every 45 ticks
+- [ ] Validate wave lanes, altitudes and depth against `LevelGrid`; route descriptors through
+  `LevelParser` so no enemy spawns inside blocked geometry
+- [ ] Consume archetype `movement` data, implement real aimed/burst/spread enemy projectiles and
+  damage, correct boss score to 2000, and add its multi-cell footprint
+- [ ] Wire `HazardDirector` and `PickupDirector` into `GameSession`'s documented tick order; render
+  mines, gates and pickups; add the no-damage bonus and rapid-fire token
+- [ ] Load authored levels through `LevelParser` instead of `LevelGrid.from_ascii()` so `M`/`X`
+  glyph semantics survive into gameplay
+- [ ] Add gamepad input events, apply persisted remappings, add one-handed presets and accept
+  Enter/A on result overlays
+- [ ] Build one depth-sorted render list using `IsoProjection.depth_key` for tiles, hazards,
+  enemies, projectiles and the player
+- [ ] Make camera smoothing delta-time based, add altitude framing and configurable lookahead, and
+  add parallax stars/dust with a reduced-motion path
+- [ ] Switch per-level music on handoff, complete the SFX cue map and add the Web audio unlock
+- [ ] Centralize colorblind palettes and shape coding across all views, and extend captions to
+  bomb, mine, perk and space-zone events
+
+### Phase 5R deliverables
+
+- Integration tests under `tests/integration/` that exercise a full seeded run
+- No core gameplay module that is only reachable from tests
+- Complete hazard, pickup, enemy-fire and accessibility behavior in the live scene
+
+### Phase 5R acceptance criteria
+
+- A spawned enemy can be destroyed by a normal forward shot, and its depth is respected by radar
+  and rendering.
+- Hazard contact, timed gates and pickups have observable state changes and matching visuals.
+- Gamepad events map through `InputIntent`; saved remappings apply at MENU and in-game.
+- Every frame's world entities are drawn through one deterministic depth-sorted list.
+
+### Phase 5R test gates
+
+- `make check`, `make test-integration`, rendered smoke captures, manual keyboard/gamepad pass.
+
+### Phase 5R estimate
+
+- `L`.
+
 ## Phase 6 - Release Hardening
 
 **Goal.** Ship reliable builds for desktop and, if time permits, Web.
 
 ### Phase 6 epics and tasks
 
-- [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` scales hp,
-  fire interval, speed, fuel drain and spawn cadence by wave)
+- [ ] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` is unit/fuzz
+  tested but not yet instantiated by `spawn_wave()` or `_wave_config_for()`)
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
 - [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
   universal macOS required enabling ETC2/ASTC texture import)
@@ -360,6 +418,35 @@ makes movement choices matter.
 ### Phase 6 estimate
 
 - `L` (Web excluded from the base estimate).
+
+## Phase 6V - Verification Hardening (NEW)
+
+**Goal.** Prove determinism and performance through whole-run replays, not just module traces.
+
+### Phase 6V epics and tasks
+
+- [ ] Wire `DifficultyTuner.scale_for()` into runtime wave configuration
+- [ ] Add a regression test that replays a seed plus input script through `GameSession` and
+  compares `GameSession.hash_state()` snapshots
+- [ ] Profile headless and rendered fixed-tick stability under dense waves and the wider city
+- [ ] Add a runtime reachability check that fails when a non-verification core module is never
+  called from a scene or `GameSession`; the current dead-code gate only checks text references
+- [ ] Complete manual Web audio, keyboard and gamepad verification in the target browser
+
+### Phase 6V acceptance criteria
+
+- Identical seed + input scripts produce identical final hashes after a full run.
+- No regression when the fixed-tick loop absorbs a 250 ms frame stall.
+- The runtime reachability gate reports only explicitly verification-only modules.
+- Web build passes the manual input/audio checklist on the deployed Pages artifact.
+
+### Phase 6V test gates
+
+- `make check`, `make test-regression`, profiler report, manual Web checklist.
+
+### Phase 6V estimate
+
+- `M`.
 
 ## Cross-Cutting Concerns
 
@@ -407,6 +494,9 @@ makes movement choices matter.
 | 2026-11-22 | 100% fuzz-reach for every core script | Seeded properties catch invariant regressions unit tests miss |
 | 2026-11-22 | Pre-commit runs unit, fuzz, regression and coverage gates | Block broken commits locally, not in CI |
 | 2026-11-23 | Enable ETC2/ASTC texture import for universal macOS exports | Required by the macOS export preset |
+| 2026-11-23 | Launch directly into MENU and remove the BOOT splash scene | First rendered frame must be the title screen |
+| 2026-11-23 | Project `+z` up-right so camera travel streams the map down-left | Matches the requested Zaxxon scroll direction |
+| 2026-11-23 | Cap waves at five slower spawns and cull enemies behind the ship | Avoids an unreadable pileup and keeps shots hittable |
 
 ## Risk Register
 
@@ -420,14 +510,16 @@ makes movement choices matter.
 | R6 | Web audio or threading issues | Low | Medium | Keep Web isolated and optional | TBD |
 | R7 | Stale template strings in tooling | Low | High | Audit Makefile before release | TBD |
 | R8 | Scope creep into full boss or campaign | High | Medium | Enforce non-goals in design document | TBD |
+| R9 | Core module exists but is never called by `GameSession` or a scene | High | High | Phase 5R integration tasks plus a runtime reachability gate in 6V | TBD |
 
 ## Next Actions
 
-1. Differentiate scout, gunner, escort and boss behaviors and firing patterns from config.
-2. Persist high score and settings safely, then add wave and score popups in presentation.
-3. Extend `LevelGrid` to the full ASCII legend with hazard and pickup metadata (Phase 4).
-4. Add authored level layouts and validate spawn cells against blocked geometry.
-5. Build BOOT/MENU/PAUSED/GAME_OVER/VICTORY screens, HUD, radar and accessibility settings.
-6. Render projectiles and impact feedback without mutating core state.
-7. Audit the Makefile for stale project labels and export names before release work (done).
-8. Run a cold-clone `make check` and a release-candidate checklist before exported builds.
+1. (P0) Move automatic advance into a core subcell accumulator with per-tick input cooldown.
+2. (P0) Validate wave spawns against `LevelGrid` and prove a forward shot can kill a spawned enemy.
+3. (P0) Wire `HazardDirector` and `PickupDirector` into `GameSession` and render their state.
+4. (P1) Implement archetype movement/patterns, real enemy projectiles and the boss footprint.
+5. (P1) Load levels through `LevelParser` so `M`/`X` glyphs survive into gameplay.
+6. (P1) Add gamepad events, apply persisted remappings, and support Enter/A on result screens.
+7. (P1) Introduce the unified depth-sorted render list and delta-time camera smoothing.
+8. (P2) Switch per-level music, complete cues/captions, and verify Web audio/input manually.
+9. (P2) Add `GameSession` seed + input-script replay regression and a runtime reachability gate.

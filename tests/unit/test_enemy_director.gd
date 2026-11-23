@@ -94,6 +94,25 @@ func test_update() -> void:
 	assert_eq(director.enemies[0], second)
 
 
+func test_update_culls_enemies_behind_player() -> void:
+	var director: EnemyDirector = Director.new()
+	var ahead: Enemy = director.spawn({
+		"type": "scout", "lane": 2, "altitude": 1,
+		"depth": 5, "speed": 0.0, "fire_interval": 10.0,
+	})
+	var behind: Enemy = director.spawn({
+		"type": "scout", "lane": 3, "altitude": 1,
+		"depth": 1, "speed": 0.0, "fire_interval": 10.0,
+	})
+	assert_eq(director.update(0.1, 2).size(), 0)
+	assert_true(ahead.alive)
+	assert_false(behind.alive)
+	assert_eq(director.alive_count(), 1)
+	director.update(0.0)
+	assert_eq(director.enemies.size(), 1)
+	assert_eq(director.enemies[0], ahead)
+
+
 func test_kill_at() -> void:
 	var director: EnemyDirector = Director.new()
 	var first: Enemy = director.spawn({"type": "a", "lane": 1, "altitude": 2})

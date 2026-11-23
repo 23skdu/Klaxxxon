@@ -108,6 +108,8 @@ func tick(delta: float, action: int) -> Dictionary:
 				score.break_combo()
 			events.emit("blocked", {"cell": after})
 			events.emit("ship_hit", {"cause": "wall", "damaged": damage_landed})
+			if damage_landed and resources.is_destroyed() and state.is_playing():
+				end_run(false)
 		elif after.z != before.z and not resources.consume_fuel(1):
 			movement.position = before
 			report["out_of_fuel"] = true
@@ -371,7 +373,7 @@ func update_wave(delta: float) -> Array[Dictionary]:
 			"wave": int(descriptor.get("wave", 0)),
 		})
 	wave_spawns += descriptors.size()
-	var fire_events: Array[Dictionary] = enemies.update(delta)
+	var fire_events: Array[Dictionary] = enemies.update(delta, movement.position.z)
 	for event in fire_events:
 		events.emit("enemy_fire", event)
 	if state.is_playing() and waves.is_wave_complete() and enemies.alive_count() == 0:

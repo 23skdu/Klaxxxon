@@ -4,9 +4,11 @@ extends RefCounted
 ##
 ## World coordinates are integer/general grid values:
 ##   x = lateral (left/right), y = altitude, z = forward depth.
-## The projection maps that 3D grid onto a 2D screen using a classic 2:1
-## isometric basis.  Painter's ordering uses `depth_key` so callers can sort
-## entities from far to near before drawing.
+## The projection maps that 3D grid onto a 2D screen using a 2:1 axonometric
+## basis oriented for Zaxxon-style travel: `+x` runs down-right, `+z` runs
+## up-right.  As the camera follows `+z`, the trench and its scenery stream
+## from the upper right toward the lower left.  Painter's ordering uses
+## `depth_key` so callers can sort entities from far to near before drawing.
 
 const TILE_HALF_WIDTH: float = 32.0
 const TILE_HALF_HEIGHT: float = 16.0
@@ -22,8 +24,8 @@ static func project(
 		vertical: float = TILE_VERTICAL) -> Vector2:
 	## Project a world position into screen-space pixels.
 	return Vector2(
-		(world.x - world.z) * half_width,
-		(world.x + world.z) * half_height - world.y * vertical
+		(world.x + world.z) * half_width,
+		(world.x - world.z) * half_height - world.y * vertical
 	)
 
 
@@ -37,7 +39,7 @@ static func unproject_ground(
 		return Vector3.ZERO
 	var a: float = screen.x / half_width
 	var b: float = screen.y / half_height
-	return Vector3((a + b) * 0.5, 0.0, (b - a) * 0.5)
+	return Vector3((a + b) * 0.5, 0.0, (a - b) * 0.5)
 
 
 static func depth_key(world: Vector3) -> float:

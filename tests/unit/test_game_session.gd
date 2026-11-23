@@ -65,6 +65,16 @@ func test_tick() -> void:
 	assert_eq(session.resources.invulnerable_ticks, 2)
 
 
+func test_wall_hit_can_end_run() -> void:
+	var session: GameSession = _playing_session()
+	session.resources.shield = 1
+	session.grid.set_blocked(Vector3i(1, 0, 0), true)
+	var report: Dictionary = session.tick(1.0, Movement.Action.RIGHT)
+	assert_true(report["blocked"])
+	assert_eq(session.state.state, GameStateMachine.State.GAME_OVER)
+	assert_false(session.state.is_playing())
+
+
 func test_fire() -> void:
 	var session: GameSession = _playing_session()
 	session.movement.position = Vector3i(2, 1, 3)
@@ -249,8 +259,8 @@ func test_load_level() -> void:
 	assert_true(session.load_level("level_01"))
 	assert_not_null(session.level_director)
 	assert_eq(session.level_director.level_index, 0)
-	assert_eq(session.movement.position, Vector3i(1, 1, 0))
-	assert_eq(session.grid.dimensions(), Vector3i(10, 3, 6))
+	assert_eq(session.movement.position, Vector3i(4, 1, 0))
+	assert_eq(session.grid.dimensions(), Vector3i(16, 3, 6))
 
 
 func test_advance_level() -> void:
@@ -271,7 +281,7 @@ func test_advance_level() -> void:
 	assert_eq(session.bombs.active_count(), 0)
 	assert_eq(session.mines.active_count(), 0)
 	assert_false(session.space.active)
-	assert_eq(session.movement.position, Vector3i(1, 2, 0))
+	assert_eq(session.movement.position, Vector3i(4, 2, 0))
 
 
 func test_combo_breaks_on_damage() -> void:

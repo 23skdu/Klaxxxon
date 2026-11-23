@@ -1,7 +1,7 @@
 # Klaxxxon - Game and Technical Design Document
 
 **Version:** 0.1 (draft)
-**Status:** Approved; Phases 0-4 implemented, Phase 5 UX and Phase 6 hardening in progress
+**Status:** Approved; Phases 0-4 implemented, Phase 5 runtime integration and Phase 6 hardening in progress
 **Date:** 2026-11-23
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
@@ -81,8 +81,8 @@ const TILE_HALF_HEIGHT := 16.0
 const TILE_VERTICAL := 24.0
 
 static func project(cell: Vector3) -> Vector2:
-    var screen_x := (cell.x - cell.z) * TILE_HALF_WIDTH
-    var screen_y := (cell.x + cell.z) * TILE_HALF_HEIGHT - cell.y * TILE_VERTICAL
+    var screen_x := (cell.x + cell.z) * TILE_HALF_WIDTH
+    var screen_y := (cell.x - cell.z) * TILE_HALF_HEIGHT - cell.y * TILE_VERTICAL
     return Vector2(screen_x, screen_y)
 ```
 
@@ -92,8 +92,10 @@ static func project(cell: Vector3) -> Vector2:
 | `TILE_HALF_HEIGHT` | 16 | Half height of a floor tile in pixels |
 | `TILE_VERTICAL` | 24 | Screen pixels per altitude step |
 
-A step in `+x` moves right and down; `+z` moves left and down; altitude moves straight
-up. Example: `(1, 1, 2)` projects to `(-32, 24)`: `x = (1-2)*32`, `y = (1+2)*16 - 24`.
+A step in `+x` moves right and down; `+z` moves right and up; altitude moves straight
+up. The camera follows `+z`, so the trench and its buildings stream from the upper right
+toward the lower left while the fighter rides along with them. Example: `(1, 1, 2)`
+projects to `(96, -40)`: `x = (1+2)*32`, `y = (1-2)*16 - 24`.
 
 ### 6.3 Depth sorting
 
@@ -104,17 +106,18 @@ static func depth_key(cell: Vector3) -> float:
     return (cell.x + cell.z) * 1000.0 + cell.y
 ```
 
-The `x + z` term is camera depth; `y` breaks ties so higher objects paint first at the
+The `x + z` term is stable logical trench depth; `y` breaks ties so higher objects paint first at the
 same ground cell. A fixed multiplier on grid cells keeps sorting deterministic. The
 presentation layer applies the key to tiles, hazards, enemies, projectiles, and player.
 Sorting is stable when keys match.
 
 ## 7. Camera Behavior
 
-- Follow the player's projected position with about six `z` cells of forward lookahead.
+- Follow the player's projected position with about four to six `z` cells of forward lookahead.
 - Smoothing is presentation-only and frame-rate independent; it never mutates logic.
 - Vertical framing tracks altitude with a clamped offset to keep the trench in view.
 - Bounds come from the active `LevelGrid`, clamped to trench edges.
+- Forward camera travel is up-right in screen space, so level art scrolls down-left.
 - Parallax starfield and dust sell depth without affecting gameplay coordinates.
 - Inverse projection serves debug overlays; the ship always aims along `+z`.
 
@@ -252,8 +255,8 @@ Parsing rules:
 
 | State | Screen | Primary actions |
 | --- | --- | --- |
-| BOOT | Splash | Auto-advance to MENU |
-| MENU | Title and options | Start, options, quit |
+| BOOT | Core-only initial state; no splash scene | `begin_run()` moves straight to PLAYING |
+| MENU | Launch scene with title and options | Start, settings, SpacePort, quit |
 | PLAYING | Game HUD | Fire, move, boost, pause |
 | PAUSED | Overlay | Resume, restart, quit to menu |
 | GAME_OVER | Results | Restart, quit to menu |
@@ -293,7 +296,7 @@ Menus support keyboard and gamepad with a clearly outlined selection.
 - Colorblind palettes plus shape coding for hazards and enemy types.
 - Reduced motion: no shake, no flashing, minimal parallax.
 - Captions and visual indicators for every audio cue.
-- UI scale and font size controls; settings apply before BOOT completes.
+- UI scale and font size controls; settings load at MENU and again in the game adapter.
 
 ## 21. Technical Architecture
 
@@ -345,15 +348,20 @@ Klaxxxon/
       score_popup_director.gd # ScorePopupDirector (floating score popups)
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
+      space_port.gd           # SpacePort (persistent credits and upgrade levels)
     presentation/
-      main_menu.gd            # Logo backdrop menu, press-enter handoff to game
+      main_menu.gd            # Raster title menu, settings and SpacePort shortcuts
       main_game.gd            # Thin GameSession adapter, fixed tick loop
+      settings_screen.gd      # Visible, persisted accessibility controls
+      spaceport_screen.gd     # Upgrade shop wired to SpacePort
       hud_view.gd             # Read-only HUD labels, gauges and captions
+      radar_view.gd           # Compact lane/altitude/depth radar
       screen_overlay.gd       # PAUSED / GAME_OVER / VICTORY overlays
-      trench_view.gd          # Floor diamonds and walls from LevelGrid
-      ship_view.gd            # Interpolated ship silhouette
+      trench_view.gd          # Floor diamonds and varied city buildings from LevelGrid
+      battlefield_view.gd     # Enemies, shots, bombs, mines and effect snapshots
+      ship_view.gd            # Interpolated menu-style fighter silhouette
       game_camera.gd          # Follow, lookahead, clamping
-      debug_overlay.gd        # Grid, depth key and tick debug info
+      debug_overlay.gd        # Tick, cell, depth and alpha debug info
     testing/
       gut_orphan_guard.gd     # GUT post-run orphan guard
     generate_scores.py        # Deterministic per-level WAV generator
@@ -364,9 +372,16 @@ Klaxxxon/
     regression/test_determinism.gd
     python/test_scripts.py
   addons/gut/                 # Installed by make deps, gitignored
+  scenes/
+    main_menu.tscn             # Launch scene with raster backdrop
+    main.tscn                  # Gameplay scene and views
+    settings.tscn              # Accessibility and audio settings
+    spaceport.tscn             # Persistent upgrade shop
   assets/
-    ui/klaxxxon_logo.svg       # High-res arcade logo + menu backdrop
+    ui/klaxxxon_logo.svg       # Source artwork for the raster title backdrop
+    ui/klaxxxon_logo.png       # Baked title + fighter used by the menu
     audio/score/               # Per-level WAV score loops
+    audio/sfx/                 # Deterministic WAV effect placeholders
 ```
 
 Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` with

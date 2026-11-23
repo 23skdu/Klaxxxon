@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## A wave config is a Dictionary with keys:
 ##   count (int), interval (float seconds), types/lanes/altitudes (Arrays),
-##   speed (float).  Missing keys fall back to safe defaults.
+##   speed (float), depth/start_z (int).  Missing keys fall back to safe defaults.
 
 const DEFAULT_INTERVAL: float = 1.0
 const DEFAULT_SPEED: float = 4.0
@@ -65,6 +65,7 @@ func _make_spawn() -> Dictionary:
 		"type": rng.pick(types),
 		"lane": rng.pick(lanes),
 		"altitude": rng.pick(altitudes),
+		"depth": int(_config.get("depth", _config.get("start_z", 0))),
 		"speed": float(_config.get("speed", DEFAULT_SPEED)),
 		"wave": wave_index,
 	}
