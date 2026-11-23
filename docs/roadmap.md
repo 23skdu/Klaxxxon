@@ -329,7 +329,8 @@ makes movement choices matter.
 - [~] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
   run end; settings persist via `SettingsStore`)
 - [ ] Finalize README, controls documentation, and release notes
-- [ ] Run a cold-clone CI rehearsal and a release candidate checklist
+- [x] Run a cold-clone CI rehearsal and a release candidate checklist (`make check` passes from a
+  fresh clone after `make deps`)
 
 ### Phase 6 deliverables
 
