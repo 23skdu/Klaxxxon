@@ -195,6 +195,10 @@ makes movement choices matter.
 - [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
 - [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
 - [ ] Add enemy health, death effects, and score popups in presentation only
+- [~] Add bomb drops and aerial mines for the fighter (core `Bomb` and `AerialMine` implemented
+  with tests; director wiring and presentation remain)
+- [ ] Add space-bird enemies in between-level space zones (Zaxxon-style) with point and perk
+  rewards
 - [x] Add seeded replay test harness for wave determinism
 
 ### Phase 3 deliverables
@@ -315,11 +319,13 @@ makes movement choices matter.
 
 ### Phase 6 epics and tasks
 
-- [ ] Tune difficulty curves and fuel economy with playtest data
+- [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` scales hp,
+  fire interval, speed, fuel drain and spawn cadence by wave)
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
 - [ ] Produce Linux, Windows, and macOS exports with `make` targets
 - [ ] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
-- [ ] Add crash-safe settings and high score saving
+- [~] Add crash-safe settings and high score saving (`SaveDataStore` provides versioned, atomic
+  persistence with backup and migration)
 - [ ] Finalize README, controls documentation, and release notes
 - [ ] Run a cold-clone CI rehearsal and a release candidate checklist
 

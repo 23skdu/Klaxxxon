@@ -335,6 +335,10 @@ Klaxxxon/
       hud_model.gd            # HudModel (HUD formatting, ratios, radar blips)
       settings_store.gd       # SettingsStore (persist/load settings, defaults merge)
       enemy_archetypes.gd     # EnemyArchetypes (tuned archetype parameters)
+      difficulty_tuner.gd     # DifficultyTuner (wave/level scaling)
+      save_data_store.gd      # SaveDataStore (versioned, crash-safe persistence)
+      bomb.gd                 # Bomb (dropped bomb with fuse and blast radius)
+      aerial_mine.gd          # AerialMine (armed mine left behind by the fighter)
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
     presentation/

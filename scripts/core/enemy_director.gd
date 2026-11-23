@@ -6,6 +6,8 @@ extends RefCounted
 ## interval alongside the roster so a fired enemy can be re-armed.  Seeded fuzz
 ## coverage: tests/fuzz/test_enemy_director_fuzz.gd.
 
+const ArchetypesLib = preload("res://scripts/core/enemy_archetypes.gd")
+
 var enemies: Array[Enemy] = []
 
 var _intervals: Array[float] = []
@@ -13,11 +15,15 @@ var _intervals: Array[float] = []
 
 func spawn(descriptor: Dictionary) -> Enemy:
 	## Create an enemy from a WaveDirector descriptor and add it to the roster.
+	var kind: String = str(descriptor.get("type", "scout"))
+	var arch: EnemyArchetypes = ArchetypesLib.new()
+	var base_hp: int = int(arch.get_archetype(kind).get("hp", 1))
+	var base_interval: float = float(arch.get_archetype(kind).get("fire_interval", 2.0))
 	var enemy: Enemy = Enemy.new(
-		str(descriptor.get("type", "scout")),
+		kind,
 		Vector3i(int(descriptor.get("lane", 0)), int(descriptor.get("altitude", 0)), 0),
-		int(descriptor.get("hp", 1)))
-	var interval: float = maxf(float(descriptor.get("fire_interval", 2.0)), 0.0)
+		int(descriptor.get("hp", base_hp)))
+	var interval: float = maxf(float(descriptor.get("fire_interval", base_interval)), 0.0)
 	enemy.reset_fire_timer(interval)
 	enemies.append(enemy)
 	_intervals.append(interval)
