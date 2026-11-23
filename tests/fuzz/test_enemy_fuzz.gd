@@ -1,0 +1,56 @@
+extends GutTest
+## Seeded fuzz coverage for Enemy state coherence and fire timing.
+
+const EnemyScript = preload("res://scripts/core/enemy.gd")
+const Rng = preload("res://scripts/core/seeded_rng.gd")
+
+const CASE_COUNT: int = 250
+
+
+func test_enemy_fuzz() -> void:
+	var rng: SeededRng = Rng.new(20261122)
+	var failures: Array[String] = []
+	for case in range(CASE_COUNT):
+		var start_hp: int = rng.next_int(0, 6)
+		var cell: Vector3i = Vector3i(
+			rng.next_int(-6, 6), rng.next_int(-3, 3), rng.next_int(-2, 2))
+		var enemy: Enemy = EnemyScript.new("kind_%d" % rng.next_int(0, 4), cell, start_hp)
+		if enemy.hp != start_hp or enemy.alive != (start_hp > 0):
+			failures.append("case %d: bad initial hp/alive" % case)
+
+		var data: Dictionary = enemy.to_dict()
+		if data.size() != 5 or data["cell"] != cell or data["hp"] != start_hp:
+			failures.append("case %d: bad to_dict" % case)
+
+		var interval: float = float(rng.next_int(0, 250)) / 100.0
+		enemy.reset_fire_timer(interval)
+		if not is_equal_approx(enemy.fire_timer, maxf(interval, 0.0)):
+			failures.append("case %d: bad timer reset" % case)
+
+		var fired: int = 0
+		for step in range(5):
+			var delta: float = float(rng.next_int(0, 150)) / 100.0
+			if enemy.advance(delta):
+				fired += 1
+				enemy.reset_fire_timer(interval)
+			if enemy.fire_timer < 0.0:
+				failures.append("case %d step %d: negative timer" % [case, step])
+		if fired > 5:
+			failures.append("case %d: too many fire events" % case)
+
+		var was_alive: bool = enemy.alive
+		var amount: int = rng.next_int(0, 4)
+		var killed: bool = enemy.apply_damage(amount)
+		if enemy.hp < 0 or enemy.alive != (enemy.hp > 0):
+			failures.append("case %d: incoherent hp/alive after damage" % case)
+		if killed and (not was_alive or enemy.alive):
+			failures.append("case %d: invalid killing blow" % case)
+		if not killed and was_alive and enemy.hp <= 0:
+			failures.append("case %d: missed killing blow" % case)
+
+		if enemy.advance(10.0) and not enemy.alive:
+			failures.append("case %d: dead enemy fired" % case)
+		if enemy.alive and enemy.apply_damage(enemy.hp) != true:
+			failures.append("case %d: lethal damage did not kill" % case)
+
+	assert_eq(failures, [], "Enemy fuzz failures: %s" % str(failures))

@@ -38,12 +38,12 @@ MACOS_DIR     ?= $(BUILD_DIR)/macos
 ANDROID_DIR   ?= $(BUILD_DIR)/android
 IOS_DIR       ?= $(BUILD_DIR)/ios
 
-PYTHON_SCRIPTS := scripts/check_bg.py scripts/remove_bg.py scripts/check_coverage.py scripts/check_deadcode.py tests/python/test_scripts.py
+PYTHON_SCRIPTS := scripts/check_bg.py scripts/remove_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_fuzz_coverage.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-orphans check-layout deadcode install-hooks \
+	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-fuzz-coverage check-orphans check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
 	clean clean-all
 
@@ -83,7 +83,8 @@ help:
 	@echo "  check             Run check-godot, lint, deadcode, check-coverage, check-assets, test-python, and orphan-guarded test suite"
 	@echo "  ci                Alias for check (mirrors CI verification gate)"
 	@echo "  deadcode          Scan scripts and scenes for unreferenced files and unused symbols"
-	@echo "  check-coverage    Verify 100% GDScript API and Python script test coverage"
+	@echo "  check-coverage    Verify 100% GDScript API, fuzz-reach and Python script coverage"
+	@echo "  check-fuzz-coverage  Verify every core script is exercised by a fuzz test"
 	@echo "  check-assets      Verify enemy sprite alpha channels via scripts/check_bg.py"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
 	@echo "  install-hooks     Install git pre-commit hook (.githooks/pre-commit)"
@@ -285,7 +286,11 @@ check-layout:
 	fi; \
 	echo "PASS: all non-test GDScript files are under scripts/."
 
-check-coverage: deps-python
+check-fuzz-coverage:
+	@echo "Checking that every core script is exercised by fuzz tests..."
+	$(PYTHON) scripts/check_fuzz_coverage.py
+
+check-coverage: deps-python check-fuzz-coverage
 	@echo "Checking GDScript core public-API coverage..."
 	$(PYTHON) scripts/check_coverage.py
 	@echo "Checking Python tooling line coverage (100% gate)..."
@@ -305,7 +310,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint lint-docs check-layout deadcode check-coverage check-assets test-python check-orphans
+check: check-godot deps-python lint lint-docs check-layout deadcode check-coverage check-assets test-python test-fuzz test-regression check-orphans
 	@echo "=========================================================="
 	@echo "  Klaxxxon local verification passed!"
 	@echo "=========================================================="

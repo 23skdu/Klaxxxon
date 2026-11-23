@@ -1,6 +1,55 @@
 #!/usr/bin/env bash
-# Pre-commit gate: mirror the full local verification performed by CI.
+# Pre-commit quality gates for Klaxxxon.
+#
+# The hook fails fast when a test suite is missing or empty, when any unit,
+# fuzz or regression test fails, or when any 100% coverage gate regresses.
+# It finishes with the same full verification gate used by CI (make check).
 set -euo pipefail
 
-echo "Running project verification (make check) before commit..."
-make check
+fail() {
+	printf '\n[pre-commit] FAIL: %s\n' "$1" >&2
+	exit 1
+}
+
+require_test_suite() {
+	local dir="$1"
+	local count
+	count="$(find "$dir" -maxdepth 1 -type f -name 'test_*.gd' 2>/dev/null | wc -l | tr -d ' ')"
+	if [ "$count" -eq 0 ]; then
+		fail "no GUT tests found in $dir (expected at least one test_*.gd)"
+	fi
+	printf '[pre-commit] %-22s %s test script(s)\n' "$dir" "$count"
+}
+
+run_gate() {
+	local label="$1"
+	shift
+	printf '\n[pre-commit] === %s ===\n' "$label"
+	if ! "$@"; then
+		fail "$label failed: $*"
+	fi
+}
+
+printf '[pre-commit] Klaxxxon unit-test and coverage quality gates\n'
+
+# 1. Structural gates: every required suite must exist and contain GUT tests.
+require_test_suite tests/unit
+require_test_suite tests/fuzz
+require_test_suite tests/regression
+
+# 2. Unit suite: every core public function must have a passing test.
+run_gate 'unit tests' make test-unit
+
+# 3. Fuzz suite: deterministic property checks over seeded random inputs.
+run_gate 'fuzz tests' make test-fuzz
+
+# 4. Regression suite: seeded replay determinism checks.
+run_gate 'regression tests' make test-regression
+
+# 5. Coverage gates: 100% GDScript public API, fuzz module reach, and Python lines.
+run_gate '100% coverage gates' make check-coverage
+
+# 6. Full verification gate: lint, docs, layout, dead code, assets, Python tests, orphans.
+run_gate 'full verification' make check
+
+printf '\n[pre-commit] PASS: all unit-test and coverage quality gates succeeded.\n'

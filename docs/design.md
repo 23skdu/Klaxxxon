@@ -322,12 +322,26 @@ Klaxxxon/
       level_grid.gd           # LevelGrid
       game_session.gd         # GameSession (core-loop orchestration)
       soundtrack_director.gd  # SoundtrackDirector (per-level score manifest)
+      input_intent.gd         # InputIntent (raw action -> intent)
+      interpolation.gd        # Interpolation (tick alpha, camera focus)
+      gameplay_events.gd      # GameplayEvents (typed presentation events)
+      enemy.gd                # Enemy (pure enemy state)
+      enemy_director.gd       # EnemyDirector (live enemy roster)
+      replay_hash.gd          # ReplayHash (deterministic state hashing)
+    presentation/
+      main_game.gd            # Thin GameSession adapter, fixed tick loop
+      trench_view.gd          # Floor diamonds and walls from LevelGrid
+      ship_view.gd            # Interpolated ship silhouette
+      game_camera.gd          # Follow, lookahead, clamping
+      debug_overlay.gd        # Grid, depth key and tick debug info
     testing/
       gut_orphan_guard.gd     # GUT post-run orphan guard
     generate_scores.py        # Deterministic per-level WAV generator
     *.py                     # DevOps and verification tooling
   tests/
     unit/test_<script_name>.gd
+    fuzz/test_*_fuzz.gd       # Seeded property-based invariants
+    regression/test_determinism.gd
     python/test_scripts.py
   addons/gut/                 # Installed by make deps, gitignored
   assets/                     # Art and audio
@@ -343,19 +357,25 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `IsoProjection` | Projection, inverse projection, depth keys |
 | `GridMovement` | Cell stepping, bounds checks, facing, Manhattan distance |
 | `ShipResources` | Fuel, shield, invulnerability, resource events |
-| `Collision` | AABB overlap, point tests, ordered hit resolution |
+| `Collision` | AABB overlap, point tests, swept segment sampling, ordered hit resolution |
 | `Projectile` | Projectile state, integration, TTL |
 | `SeededRng` | Reproducible draws from a seed |
 | `WaveDirector` | Config parsing, spawn scheduling, wave state |
 | `ScoreKeeper` | Score, combo, multiplier, high score |
 | `GameStateMachine` | States, legal transitions, event dispatch |
 | `LevelGrid` | ASCII parsing, blocked cells, hazard metadata (hazards planned for Phase 4) |
-| `GameSession` | Owns the other core objects, exposes `tick`/`fire`/`end_run` |
+| `GameSession` | Owns the other core objects, exposes `tick`/`fire`/`end_run`/`step_intent` |
 | `SoundtrackDirector` | Per-level score manifest, lookup and duplicate validation |
-| Presentation scenes | Input, rendering, audio, camera, HUD, transitions |
-| Python tooling | Coverage, dead-code, asset and build verification |
+| `InputIntent` | Maps input-map action names to movement/fire/pause intents |
+| `Interpolation` | Clamps tick alpha and interpolates cells and camera focus |
+| `GameplayEvents` | Buffered typed events consumed by presentation and audio |
+| `Enemy` / `EnemyDirector` | Pure enemy state and deterministic live roster |
+| `ReplayHash` | Stable state hashing for seeded replay comparisons |
+| Presentation views | Input adapter, trench/ship rendering, camera, debug overlay |
+| Python tooling | Coverage, fuzz-reach, dead-code, asset and build verification |
 
-Dependencies point inward: core never references scenes, nodes, or rendering.
+Dependencies point inward: core never references scenes, nodes, or rendering. The presentation
+adapter is the only layer that reads `Input`, owns the fixed-tick accumulator and calls views.
 
 ### 21.3 Fixed tick loop
 
@@ -464,15 +484,21 @@ discrete cell.
 - GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps`.
 - Unit tests live in `tests/unit/` as `test_<script_name>.gd`, with one
   `test_<function_name>` method per public function and extra edge-case methods.
-- `make check-coverage` requires 100% of public core APIs.
+- Fuzz tests live in `tests/fuzz/`, are driven by fixed seeds, and assert invariants rather
+  than fixed values. Every core script must be exercised by at least one fuzz test.
+- Regression tests in `tests/regression/` replay a seed and input script and compare final
+  state hashes computed by `ReplayHash`.
+- `make check-coverage` requires 100% of public core APIs and 100% fuzz-reach of core modules.
 - Python DevOps scripts use `unittest` in `tests/python/test_scripts.py` and a 100%
   `coverage.py` gate.
 - `scripts/testing/gut_orphan_guard.gd` runs as the GUT post-run guard and fails on any orphan.
 - `make check` aggregates lint, dead-code, script layout, coverage, assets, Python tests, and
-  orphan-guarded GUT tests; GitHub Actions mirrors it.
-- Key commands: `make test-unit`, `make test`, `make test-python`, `make check-coverage`,
-  `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`, `make build-web`.
-- Planned regression tests replay a seed and input script and compare final state hashes.
+  orphan-guarded GUT tests (unit, fuzz and regression); GitHub Actions mirrors it.
+- `.githooks/pre-commit` runs the unit, fuzz and regression suites plus all 100% coverage
+  gates before a commit is accepted.
+- Key commands: `make test-unit`, `make test-fuzz`, `make test-regression`, `make test`,
+  `make test-python`, `make check-coverage`, `make deadcode`, `make check-assets`, `make lint`,
+  `make lint-docs`, `make build-web`.
 
 ## 24. Non-Goals and Out of Scope
 

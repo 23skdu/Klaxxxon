@@ -1,0 +1,95 @@
+class_name EnemyDirector
+extends RefCounted
+## Owns the live enemy roster and turns elapsed time into fire events.
+##
+## Enemies are plain `Enemy` records; the director keeps each spawn's fire
+## interval alongside the roster so a fired enemy can be re-armed.  Seeded fuzz
+## coverage: tests/fuzz/test_enemy_director_fuzz.gd.
+
+var enemies: Array[Enemy] = []
+
+var _intervals: Array[float] = []
+
+
+func spawn(descriptor: Dictionary) -> Enemy:
+	## Create an enemy from a WaveDirector descriptor and add it to the roster.
+	var enemy: Enemy = Enemy.new(
+		str(descriptor.get("type", "scout")),
+		Vector3i(int(descriptor.get("lane", 0)), int(descriptor.get("altitude", 0)), 0),
+		int(descriptor.get("hp", 1)))
+	var interval: float = maxf(float(descriptor.get("fire_interval", 2.0)), 0.0)
+	enemy.reset_fire_timer(interval)
+	enemies.append(enemy)
+	_intervals.append(interval)
+	return enemy
+
+
+func update(delta: float) -> Array[Dictionary]:
+	## Advance every live enemy, re-arm firers and discard dead records.
+	var events: Array[Dictionary] = []
+	var keep_enemies: Array[Enemy] = []
+	var keep_intervals: Array[float] = []
+	for i in range(enemies.size()):
+		var enemy: Enemy = enemies[i]
+		if not enemy.alive:
+			continue
+		if enemy.advance(delta):
+			events.append({
+				"enemy": enemy,
+				"cell": enemy.cell,
+				"type": enemy.kind,
+			})
+			enemy.reset_fire_timer(_intervals[i])
+		keep_enemies.append(enemy)
+		keep_intervals.append(_intervals[i])
+	enemies = keep_enemies
+	_intervals = keep_intervals
+	return events
+
+
+func kill_at(cell: Vector3i) -> bool:
+	## Mark the first live enemy at `cell` dead; removal happens on update.
+	for enemy in enemies:
+		if enemy.alive and enemy.cell == cell:
+			enemy.alive = false
+			return true
+	return false
+
+
+func alive_count() -> int:
+	var count: int = 0
+	for enemy in enemies:
+		if enemy.alive:
+			count += 1
+	return count
+
+
+func clear() -> void:
+	enemies.clear()
+	_intervals.clear()
+
+
+func snapshot() -> Array[Dictionary]:
+	## Plain-data copy of live enemies, ordered by cell (z, y, x) then kind.
+	var result: Array[Dictionary] = []
+	for enemy in enemies:
+		if enemy.alive:
+			result.append(enemy.to_dict())
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_cell: Vector3i = a["cell"]
+		var b_cell: Vector3i = b["cell"]
+		if a_cell.z != b_cell.z:
+			return a_cell.z < b_cell.z
+		if a_cell.y != b_cell.y:
+			return a_cell.y < b_cell.y
+		if a_cell.x != b_cell.x:
+			return a_cell.x < b_cell.x
+		var a_kind: String = a["kind"]
+		var b_kind: String = b["kind"]
+		if a_kind != b_kind:
+			return a_kind < b_kind
+		if a["hp"] != b["hp"]:
+			return a["hp"] < b["hp"]
+		return float(a["fire_timer"]) < float(b["fire_timer"])
+	)
+	return result

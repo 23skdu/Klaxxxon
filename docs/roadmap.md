@@ -26,15 +26,15 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 
 | Phase | Name | Goal | Estimate | Gate | Status |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Foundation - CURRENT | Tested logic kernel, DevOps | M | `make check`, 100% coverage | In progress |
-| 1 | Projection & Movement | Trench, depth order, movement | M | Visual depth, movement tests | Planned |
-| 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Planned |
-| 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Planned |
+| 0 | Foundation | Tested logic kernel, DevOps | M | `make check`, 100% coverage | Done |
+| 1 | Projection & Movement | Trench, depth order, movement | M | Visual depth, movement tests | Done |
+| 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Done |
+| 3 | Enemies & Waves - CURRENT | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | In progress |
 | 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Planned |
 | 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Planned |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | Planned |
 
-## Phase 0 - Foundation (CURRENT)
+## Phase 0 - Foundation (complete)
 
 **Goal.** Establish repository conventions, a pure-logic simulation kernel, and a
 verification pipeline that makes every later phase cheap to test. This phase produces a
@@ -70,8 +70,9 @@ headless-tested library, not a game.
 
 ### Phase 0 deliverables
 
-- Twelve core classes with `class_name` declarations under `scripts/core/`
+- Eighteen core classes with `class_name` declarations under `scripts/core/`
 - A GUT unit suite covering every public core function
+- A seeded fuzz suite reaching every core module, plus deterministic replay tests
 - Python verification scripts with a 100% `coverage.py` gate
 - This design and roadmap pair
 - CI workflow that fails on any broken gate
@@ -96,7 +97,7 @@ headless-tested library, not a game.
 
 ### Phase 0 estimate
 
-- `M` (in progress by a parallel worker for the core modules and tests).
+- `M` (complete).
 
 ## Phase 1 - Projection & Movement
 
@@ -105,13 +106,13 @@ correct, using Phase 0 logic unchanged.
 
 ### Phase 1 epics and tasks
 
-- [ ] Create the main game scene and a thin presentation adapter around core state
-- [ ] Render floor diamonds and trench walls from grid cells using `IsoProjection`
-- [ ] Implement painter-depth sorting with the `(x + z) * 1000 + y` key
-- [ ] Add camera follow, forward lookahead, altitude framing, and clamping
-- [ ] Add an input intent layer for keyboard and gamepad; no raw inputs in rules
-- [ ] Connect `GridMovement` requests to ship visuals with tick-alpha interpolation
-- [ ] Add a debug overlay for grid cells, depth keys, and tick counters
+- [x] Create the main game scene and a thin presentation adapter around core state
+- [x] Render floor diamonds and trench walls from grid cells using `IsoProjection`
+- [x] Implement painter-depth sorting with the `(x + z) * 1000 + y` key
+- [x] Add camera follow, forward lookahead, altitude framing, and clamping
+- [x] Add an input intent layer for keyboard and gamepad; no raw inputs in rules
+- [x] Connect `GridMovement` requests to ship visuals with tick-alpha interpolation
+- [x] Add a debug overlay for grid cells, depth keys, and tick counters
 
 ### Phase 1 deliverables
 
@@ -145,13 +146,14 @@ makes movement choices matter.
 
 ### Phase 2 epics and tasks
 
-- [ ] Wire `Projectile` spawning and tick integration into the fixed loop
-- [ ] Implement swept projectile collision against grid cells
-- [ ] Implement ship collision with walls and the fixed per-tick resolution order
-- [ ] Add shield loss, invulnerability ticks, and destruction handling
-- [ ] Add fuel drain, boost cost, drift at zero fuel, and basic fuel recovery
-- [ ] Add pooled projectile visuals and impact feedback without logic side effects
-- [ ] Emit typed gameplay events for presentation and audio
+- [x] Wire `Projectile` spawning and tick integration into the fixed loop
+- [x] Implement swept projectile collision against grid cells
+- [x] Implement ship collision with walls and the fixed per-tick resolution order
+- [x] Add shield loss, invulnerability ticks, and destruction handling
+- [x] Add fuel drain, zero-fuel drift prevention, and periodic fuel recovery
+- [-] Add boost cost with a dedicated input (deferred to Phase 4 fuel tuning)
+- [-] Add pooled projectile visuals and impact feedback (deferred to Phase 5 presentation)
+- [x] Emit typed gameplay events for presentation and audio
 
 ### Phase 2 deliverables
 
@@ -178,19 +180,21 @@ makes movement choices matter.
 
 - `M`.
 
-## Phase 3 - Enemies & Waves
+## Phase 3 - Enemies & Waves (CURRENT)
 
 **Goal.** Fill the trench with readable, seeded opposition and a working score loop.
 
 ### Phase 3 epics and tasks
 
-- [ ] Implement scout, gunner, escort, and boss placeholder behaviors from config
-- [ ] Connect `WaveDirector` scheduling and validation to live spawns
-- [ ] Add enemy firing patterns with deterministic timers
-- [ ] Implement combo scoring, wave bonuses, and high score persistence
-- [ ] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
+- [~] Implement scout, gunner, escort, and boss placeholders from config (kinds are data;
+  per-archetype behaviors still need differentiating)
+- [x] Connect `WaveDirector` scheduling and validation to live spawns
+- [~] Add enemy firing patterns with deterministic timers (one configurable timer per enemy;
+  archetype-specific patterns remain)
+- [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
+- [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
 - [ ] Add enemy health, death effects, and score popups in presentation only
-- [ ] Add seeded replay test harness for wave determinism
+- [x] Add seeded replay test harness for wave determinism
 
 ### Phase 3 deliverables
 
@@ -207,7 +211,7 @@ makes movement choices matter.
 
 ### Phase 3 test gates
 
-- `make test`, `make check-coverage`, seeded replay regression suite.
+- `make test`, `make test-fuzz`, `make test-regression`, `make check-coverage`, seeded replay regression suite.
 
 ### Phase 3 dependencies
 
@@ -342,8 +346,11 @@ makes movement choices matter.
 
 - Every public core function gets a `test_<function_name>` method before the phase is
   called done.
-- Coverage gates are non-negotiable: 100% for public core APIs and Python scripts.
+- Coverage gates are non-negotiable: 100% for public core APIs, fuzz-reach and Python scripts.
+- Every core script must be preloaded by at least one deterministic fuzz test in `tests/fuzz/`.
 - GUT runs headlessly with `scripts/testing/gut_orphan_guard.gd` attached.
+- `.githooks/pre-commit` runs the unit, fuzz and regression suites plus all coverage gates
+  before every commit; install it with `make install-hooks`.
 - GitHub Actions mirrors `make check`; local and CI results must agree.
 - Determinism tests use fixed seeds and recorded input scripts.
 
@@ -376,6 +383,8 @@ makes movement choices matter.
 | 2026-11-22 | Use seeded RNG for all variation | Required for replay and regression testing |
 | 2026-11-22 | Define six states and seven events | Covers full run flow without state explosion |
 | 2026-11-22 | Treat Web as a stretch goal | Desktop quality takes priority |
+| 2026-11-22 | 100% fuzz-reach for every core script | Seeded properties catch invariant regressions unit tests miss |
+| 2026-11-22 | Pre-commit runs unit, fuzz, regression and coverage gates | Block broken commits locally, not in CI |
 
 ## Risk Register
 
@@ -392,11 +401,11 @@ makes movement choices matter.
 
 ## Next Actions
 
-1. Finish the ten core classes in `scripts/core/` with their GUT unit tests.
-2. Add the Python verification scripts and `tests/python/test_scripts.py` coverage gate.
-3. Add `scripts/testing/gut_orphan_guard.gd` and confirm `make test-unit` runs with the guard.
-4. Run `make deps`, then `make check`, and fix any gate failures before starting Phase 1.
-5. Add the GitHub Actions workflow that calls `make check`.
-6. Audit the Makefile for stale project labels and export names before release work.
-7. Create the minimum placeholder trench art needed for the Phase 1 visual checkpoint.
-8. Review this roadmap at the end of Phase 0 and re-estimate Phases 1 through 6.
+1. Differentiate scout, gunner, escort and boss behaviors and firing patterns from config.
+2. Persist high score and settings safely, then add wave and score popups in presentation.
+3. Extend `LevelGrid` to the full ASCII legend with hazard and pickup metadata (Phase 4).
+4. Add authored level layouts and validate spawn cells against blocked geometry.
+5. Build BOOT/MENU/PAUSED/GAME_OVER/VICTORY screens, HUD, radar and accessibility settings.
+6. Render projectiles and impact feedback without mutating core state.
+7. Audit the Makefile for stale project labels and export names before release work.
+8. Run a cold-clone `make check` and a release-candidate checklist before exported builds.

@@ -34,3 +34,33 @@ static func collect_touched(box: AABB, items: Array) -> Array:
 		if item is AABB and boxes_overlap(box, item):
 			result.append(item)
 	return result
+
+
+static func swept_hit(from: Vector3, to: Vector3, boxes: Array[AABB], steps: int = 8) -> Dictionary:
+	## First box touched by a sampled segment, so fast projectiles cannot skip
+	## over a small cell between two frames.
+	var samples: int = maxi(steps, 1)
+	for i in range(samples + 1):
+		var t: float = float(i) / float(samples)
+		var point: Vector3 = from.lerp(to, t)
+		for j in range(boxes.size()):
+			if point_in_box(point, boxes[j]):
+				return {"hit": true, "index": j, "point": point, "t": t}
+	return {"hit": false, "index": -1, "point": to, "t": 1.0}
+
+
+static func first_blocked_step(from: Vector3i, to: Vector3i, is_blocked: Callable) -> Vector3i:
+	## Step along x, then y, then z; return the last free cell before a wall.
+	var cell: Vector3i = from
+	if is_blocked.call(cell):
+		return from
+	for axis in range(3):
+		var target: int = to[axis]
+		var delta: int = signi(target - cell[axis])
+		while cell[axis] != target:
+			var next_cell: Vector3i = cell
+			next_cell[axis] = cell[axis] + delta
+			if is_blocked.call(next_cell):
+				return cell
+			cell = next_cell
+	return to

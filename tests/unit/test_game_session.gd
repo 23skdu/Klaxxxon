@@ -5,6 +5,7 @@ const Session = preload("res://scripts/core/game_session.gd")
 const Grid = preload("res://scripts/core/level_grid.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
+const Intent = preload("res://scripts/core/input_intent.gd")
 
 
 func _level() -> LevelGrid:
@@ -97,3 +98,134 @@ func test_end_run() -> void:
 	var menu: GameSession = Session.new(_level(), Rng.new(1))
 	menu.state.transition(GameStateMachine.Event.START)
 	assert_false(menu.end_run(false))
+
+
+func test_step_intent() -> void:
+	var session: GameSession = _playing_session()
+	assert_false(session.step_intent(Intent.Intent.NONE)["moved"])
+	var moved: Dictionary = session.step_intent(Intent.Intent.RIGHT)
+	assert_true(moved["moved"])
+	assert_eq(session.movement.position, Vector3i(1, 0, 0))
+	var fired: Dictionary = session.step_intent(Intent.Intent.FIRE)
+	assert_true(fired["fired"])
+	assert_eq(session.active_projectiles().size(), 1)
+	var idle: GameSession = Session.new(_level(), Rng.new(1))
+	assert_false(idle.step_intent(Intent.Intent.FIRE)["fired"])
+
+
+func test_spawn_wave() -> void:
+	var session: GameSession = _playing_session()
+	session.spawn_wave({"count": 2, "interval": 0.5}, 3)
+	assert_eq(session.waves.wave_index, 3)
+	var drained: Array[Dictionary] = session.drain_events()
+	assert_eq(drained.size(), 1)
+	assert_eq(drained[0]["type"], "wave_start")
+	assert_eq(drained[0]["payload"]["wave"], 3)
+
+
+func test_update_wave() -> void:
+	var session: GameSession = _playing_session()
+	session.spawn_wave({
+		"count": 1, "interval": 0.5, "types": ["scout"],
+		"lanes": [1], "altitudes": [2], "fire_interval": 2.0,
+	}, 0)
+	assert_eq(session.update_wave(0.1).size(), 0)
+	assert_eq(session.enemies.alive_count(), 0)
+	assert_eq(session.update_wave(0.5).size(), 0)
+	assert_eq(session.enemies.alive_count(), 1)
+	assert_eq(session.wave_spawns, 1)
+
+	session.enemies.enemies[0].fire_timer = 0.05
+	var fires: Array[Dictionary] = session.update_wave(0.1)
+	assert_eq(fires.size(), 1)
+	assert_eq(fires[0]["type"], "scout")
+	var drained: Array[Dictionary] = session.drain_events()
+	assert_true(drained.any(func(event: Dictionary) -> bool:
+		return event["type"] == "enemy_fire" and event["payload"] == fires[0]))
+
+
+func test_drain_events() -> void:
+	var session: GameSession = _playing_session()
+	assert_eq(session.drain_events().size(), 0)
+	session.spawn_wave({}, 0)
+	session.fire()
+	var drained: Array[Dictionary] = session.drain_events()
+	assert_eq(drained.size(), 2)
+	assert_eq(drained[0]["type"], "wave_start")
+	assert_eq(drained[1]["type"], "fire")
+	assert_eq(session.drain_events().size(), 0)
+
+
+func test_snapshot() -> void:
+	var session: GameSession = _playing_session()
+	var snap: Dictionary = session.snapshot()
+	assert_eq(snap["cell"], Vector3i.ZERO)
+	assert_eq(snap["state"], GameStateMachine.State.PLAYING)
+	assert_eq(snap["fuel"], 100)
+	session.tick(1.0, Movement.Action.RIGHT)
+	assert_eq(session.snapshot()["cell"], Vector3i(1, 0, 0))
+
+
+func test_hash_state() -> void:
+	var first: GameSession = _playing_session()
+	var second: GameSession = _playing_session()
+	assert_eq(first.hash_state(), second.hash_state())
+	first.tick(1.0, Movement.Action.RIGHT)
+	assert_ne(first.hash_state(), second.hash_state())
+
+
+func test_swept_projectile_collision() -> void:
+	var session: GameSession = _playing_session()
+	session.grid.set_blocked(Vector3i(0, 0, 2), true)
+	session.fire()
+	session.tick(0.5, Movement.Action.NONE)
+	assert_eq(session.active_projectiles().size(), 0)
+	var drained: Array[Dictionary] = session.drain_events()
+	assert_true(drained.any(func(event: Dictionary) -> bool:
+		return event["type"] == "impact"))
+
+
+func test_wall_contact_damages_ship() -> void:
+	var session: GameSession = _playing_session()
+	session.grid.set_blocked(Vector3i(1, 0, 0), true)
+	session.tick(1.0, Movement.Action.RIGHT)
+	assert_eq(session.movement.position, Vector3i.ZERO)
+	assert_true(session.resources.shield < session.resources.max_shield)
+
+
+func test_fuel_recovery() -> void:
+	var session: GameSession = _playing_session()
+	session.resources.fuel = 50
+	for i in range(Session.FUEL_RECOVERY_PERIOD):
+		session.tick(1.0 / 60.0, Movement.Action.NONE)
+	assert_eq(session.resources.fuel, 51)
+
+
+func test_kill_enemy() -> void:
+	var session: GameSession = _playing_session()
+	session.spawn_wave({
+		"count": 1, "interval": 0.5, "types": ["scout"],
+		"lanes": [2], "altitudes": [1],
+	}, 0)
+	assert_false(session.kill_enemy(Vector3i(2, 1, 0)))
+	session.update_wave(0.5)
+	assert_eq(session.enemies.alive_count(), 1)
+	assert_true(session.kill_enemy(Vector3i(2, 1, 0)))
+	assert_eq(session.enemies.alive_count(), 0)
+	assert_eq(session.score.score, 100)
+	var drained: Array[Dictionary] = session.drain_events()
+	assert_true(drained.any(func(event: Dictionary) -> bool:
+		return event["type"] == "kill"))
+
+
+func test_wave_clear_ends_run() -> void:
+	var session: GameSession = _playing_session()
+	session.spawn_wave({
+		"count": 1, "interval": 0.5, "types": ["scout"],
+		"lanes": [2], "altitudes": [1], "total_waves": 1, "clear_bonus": 50,
+	}, 0)
+	session.update_wave(0.5)
+	session.kill_enemy(Vector3i(2, 1, 0))
+	session.update_wave(0.1)
+	assert_eq(session.state.state, GameStateMachine.State.VICTORY)
+	assert_eq(session.score.score, 150)

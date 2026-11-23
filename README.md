@@ -8,9 +8,10 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 
 ## Status
 
-Phase 0 (Foundation) is in progress. The repository currently contains the tested logic kernel,
-four distinct per-level placeholder sound scores, DevOps tooling and the living design/roadmap
-documents. It is not yet a playable game; see [docs/roadmap.md](docs/roadmap.md) for the plan.
+Phase 0 (Foundation) is complete and the Phase 1–3 vertical slice is implemented: an
+axonometric trench demo with interpolated movement, swept-shot collision, seeded waves,
+enemies, typed gameplay events and deterministic replay hashing. It is a systems demo rather
+than a finished arcade game; see [docs/roadmap.md](docs/roadmap.md) for what remains.
 
 ## Requirements
 
@@ -29,6 +30,9 @@ make editor        # open the project in Godot
 make lsp           # start Godot headless as a GDScript LSP on 127.0.0.1:6005
 ```
 
+In the demo: `A`/`D` or arrows change lane, `W`/`S` change altitude, `E`/`Q` thrust and brake,
+`Space`/`J` fire, `P` pauses, and `F3` toggles the debug overlay.
+
 Run `make help` for the full target list. For editor integration, `opencode.jsonc` in this
 directory configures OpenCode to auto-launch Godot's GDScript language server for `.gd` and
 `.gdshader` files via the `opencode-godot-lsp` stdio-to-TCP bridge. `make lsp` is the direct
@@ -37,10 +41,12 @@ headless server for other LSP clients.
 ## Testing and verification
 
 ```bash
-make test            # full GUT suite (unit + other suites) with orphan guard
+make test            # full GUT suite (unit + integration + fuzz + regression) with orphan guard
 make test-unit       # GUT unit tests only
+make test-fuzz       # deterministic property-based fuzz suite
+make test-regression # seeded replay determinism suite
 make test-python     # Python tooling unit tests
-make check-coverage  # 100% GDScript public-API gate + 100% Python line coverage
+make check-coverage  # 100% GDScript API + fuzz-reach + Python line coverage
 make check           # complete local gate (Godot, lint, docs, dead code, tests, coverage)
 make ci              # alias for check, used by GitHub Actions
 ```
@@ -49,11 +55,15 @@ Coverage has two explicit meanings in this project:
 
 - **GDScript core**: every public function in `scripts/core/` must have a correspondingly named GUT test
   (`test_<function>`) in `tests/unit/`; `scripts/check_coverage.py` fails the build otherwise.
+- **Fuzz reach**: every core script must be preloaded and exercised by at least one seeded fuzz test in
+  `tests/fuzz/`; `scripts/check_fuzz_coverage.py` enforces this at 100%.
 - **Python tooling**: `coverage.py` must report 100% line coverage for `scripts/*.py` under
   `tests/python/test_scripts.py`.
 
 The GUT post-run guard in `scripts/testing/gut_orphan_guard.gd` fails any run that leaks orphaned objects.
 `make check-layout` enforces that all non-test GDScript files live under `scripts/`.
+The optional pre-commit hook (`.githooks/pre-commit`, installed with `make install-hooks`) runs the unit,
+fuzz and regression suites plus all 100% coverage gates before every commit.
 
 ## Per-level sound scores
 
@@ -85,11 +95,14 @@ are intentionally small placeholder chiptunes, not final compositions.
 │   └── sprites/       # art assets (empty in Phase 0)
 ├── scripts/
 │   ├── core/          # pure, headless gameplay logic (GDScript)
+│   ├── presentation/  # Node2D views and the thin GameSession adapter
 │   ├── testing/       # GUT post-run orphan guard
 │   ├── generate_scores.py  # deterministic per-level WAV generator
 │   └── *.py           # DevOps and verification utilities
 ├── tests/
 │   ├── unit/          # GUT unit tests for scripts/core/
+│   ├── fuzz/          # seeded property-based invariants
+│   ├── regression/    # seeded replay determinism
 │   └── python/        # unittest suite for scripts/*.py
 ├── opencode.jsonc     # Godot GDScript LSP wiring for OpenCode
 ├── .githooks/         # optional pre-commit gate

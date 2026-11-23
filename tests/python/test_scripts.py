@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import runpy
 import tempfile
 import unittest
@@ -40,6 +41,9 @@ check_bg = _load_script("klaxxxon_check_bg", "check_bg.py")
 remove_bg = _load_script("klaxxxon_remove_bg", "remove_bg.py")
 check_coverage = _load_script("klaxxxon_check_coverage", "check_coverage.py")
 check_deadcode = _load_script("klaxxxon_check_deadcode", "check_deadcode.py")
+check_fuzz_coverage = _load_script(
+    "klaxxxon_check_fuzz_coverage", "check_fuzz_coverage.py"
+)
 generate_scores = _load_script("klaxxxon_generate_scores", "generate_scores.py")
 
 
@@ -485,6 +489,166 @@ xfunc not_a_function(
         self.assertEqual(self.run_entry_point("check_coverage.py", "--root", str(self.root)), 1)
 
 
+class CheckFuzzCoverageTests(ScriptTestCase):
+    def _write_core(self, filename: str, source: str = "") -> None:
+        path = self.root / "scripts" / "core" / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+
+    def _write_fuzz(self, filename: str, source: str) -> None:
+        path = self.root / "tests" / "fuzz" / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+
+    def test_fuzz_references_collects_unique_stems_from_both_path_forms(self) -> None:
+        sources = [
+            'preload("res://scripts/core/player.gd")\nload("res://scripts/core/enemy.gd")',
+            'load("scripts/core/player.gd")\n# scripts/core/helper.gd',
+        ]
+
+        self.assertEqual(
+            check_fuzz_coverage.fuzz_references(sources),
+            {"player", "enemy", "helper"},
+        )
+
+    def test_fuzz_references_returns_empty_for_no_matches(self) -> None:
+        self.assertEqual(check_fuzz_coverage.fuzz_references([]), set())
+        self.assertEqual(
+            check_fuzz_coverage.fuzz_references(["no core script paths here"]), set()
+        )
+
+    def test_check_reports_full_coverage_with_sorted_entries(self) -> None:
+        self._write_core("player.gd")
+        self._write_core("enemy.gd")
+        self._write_fuzz("test_player.gd", 'preload("res://scripts/core/player.gd")')
+        self._write_fuzz("test_enemy.gd", 'load("scripts/core/enemy.gd")')
+
+        report = check_fuzz_coverage.check(self.root)
+
+        self.assertEqual(list(report), ["enemy.gd", "player.gd"])
+        self.assertEqual(
+            report["player.gd"],
+            {
+                "name": "player.gd",
+                "referenced": True,
+                "fuzz_files": ["test_player.gd"],
+                "coverage": 100.0,
+            },
+        )
+        self.assertTrue(report["enemy.gd"]["referenced"])
+        self.assertEqual(report["enemy.gd"]["fuzz_files"], ["test_enemy.gd"])
+
+    def test_check_lists_all_sorted_fuzz_files_referencing_a_core_script(self) -> None:
+        self._write_core("shared.gd")
+        self._write_fuzz("test_z.gd", "scripts/core/shared.gd")
+        self._write_fuzz("test_a.gd", "res://scripts/core/shared.gd")
+
+        entry = check_fuzz_coverage.check(self.root)["shared.gd"]
+
+        self.assertEqual(entry["fuzz_files"], ["test_a.gd", "test_z.gd"])
+        self.assertEqual(entry["coverage"], 100.0)
+
+    def test_check_marks_core_scripts_without_fuzz_references_as_zero(self) -> None:
+        self._write_core("orphan.gd")
+
+        entry = check_fuzz_coverage.check(self.root)["orphan.gd"]
+
+        self.assertEqual(
+            entry,
+            {
+                "name": "orphan.gd",
+                "referenced": False,
+                "fuzz_files": [],
+                "coverage": 0.0,
+            },
+        )
+
+    def test_check_ignores_fuzz_references_to_unknown_core_scripts(self) -> None:
+        self._write_core("known.gd")
+        self._write_fuzz("test_ghost.gd", "res://scripts/core/ghost.gd")
+
+        entry = check_fuzz_coverage.check(self.root)["known.gd"]
+
+        self.assertFalse(entry["referenced"])
+        self.assertEqual(entry["coverage"], 0.0)
+
+    def test_check_skips_directories_that_look_like_scripts(self) -> None:
+        (self.root / "scripts" / "core" / "fake.gd").mkdir(parents=True)
+        (self.root / "tests" / "fuzz" / "fake.gd").mkdir(parents=True)
+        self._write_core("real.gd")
+
+        self.assertEqual(list(check_fuzz_coverage.check(self.root)), ["real.gd"])
+
+    def test_check_tolerates_unreadable_fuzz_sources(self) -> None:
+        self._write_core("reader.gd")
+        self._write_core("silent.gd")
+        self._write_fuzz("unreadable.gd", "res://scripts/core/reader.gd")
+        self._write_fuzz("readable.gd", "res://scripts/core/reader.gd")
+        original = Path.read_text
+
+        def sometimes_unreadable(path: Path, *args: Any, **kwargs: Any) -> str:
+            if path.name == "unreadable.gd":
+                raise OSError("simulated permission error")
+            return original(path, *args, **kwargs)
+
+        with patch.object(
+            Path, "read_text", autospec=True, side_effect=sometimes_unreadable
+        ):
+            report = check_fuzz_coverage.check(self.root)
+
+        self.assertEqual(report["reader.gd"]["fuzz_files"], ["readable.gd"])
+        self.assertEqual(report["silent.gd"]["coverage"], 0.0)
+
+    def test_check_returns_empty_report_when_core_directory_is_missing(self) -> None:
+        self._write_fuzz("test_orphan.gd", "scripts/core/anything.gd")
+
+        self.assertEqual(check_fuzz_coverage.check(self.root), {})
+
+    def test_main_passes_and_prints_table_when_all_core_scripts_are_fuzzed(self) -> None:
+        self._write_core("core.gd")
+        self._write_fuzz("test_core.gd", "res://scripts/core/core.gd")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_fuzz_coverage.main(["--root", str(self.root)])
+
+        self.assertEqual(status, 0)
+        self.assertIn("OVERALL", output.getvalue())
+        self.assertIn("100.0%", output.getvalue())
+        self.assertIn("PASS", output.getvalue())
+
+    def test_main_fails_and_prints_table_when_coverage_is_incomplete(self) -> None:
+        self._write_core("covered.gd")
+        self._write_core("missing.gd")
+        self._write_fuzz("test_covered.gd", "scripts/core/covered.gd")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_fuzz_coverage.main(["--root", str(self.root)])
+
+        self.assertEqual(status, 1)
+        self.assertIn("50.0%", output.getvalue())
+        self.assertIn("FAIL", output.getvalue())
+
+    def test_main_passes_when_there_are_no_core_scripts(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_fuzz_coverage.main(["--root", str(self.root)])
+
+        self.assertEqual(status, 0)
+        self.assertIn("100.0%", output.getvalue())
+        self.assertIn("PASS", output.getvalue())
+
+    def test_command_line_entry_point_returns_fuzz_gate_status(self) -> None:
+        self.assertEqual(
+            self.run_entry_point("check_fuzz_coverage.py", "--root", str(self.root)),
+            0,
+        )
+        self._write_core("core.gd")
+        self.assertEqual(
+            self.run_entry_point("check_fuzz_coverage.py", "--root", str(self.root)),
+            1,
+        )
+
+
 class CheckDeadcodeTests(ScriptTestCase):
     @staticmethod
     def _write(path: Path, content: str = "pass\n") -> None:
@@ -636,6 +800,90 @@ class CheckDeadcodeTests(ScriptTestCase):
             check_deadcode.find_unreferenced([misplaced], "tests/unit is configured"),
             [misplaced],
         )
+
+    def test_find_unreferenced_accepts_fuzz_test_with_matching_core_script(self) -> None:
+        self._write(self.root / "scripts" / "core" / "physics.gd")
+        test_script = self.root / "tests" / "fuzz" / "test_physics.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "no references here"), []
+        )
+
+    def test_find_unreferenced_accepts_other_test_directories_with_core_scripts(
+        self,
+    ) -> None:
+        for directory, stem in (("integration", "scene"), ("regression", "replay")):
+            with self.subTest(directory=directory):
+                self._write(self.root / "scripts" / "core" / f"{stem}.gd")
+                test_script = self.root / "tests" / directory / f"test_{stem}.gd"
+                self._write(test_script)
+
+                self.assertEqual(
+                    check_deadcode.find_unreferenced([test_script], "unrelated text"),
+                    [],
+                )
+
+    def test_find_unreferenced_accepts_any_configured_test_directory(self) -> None:
+        for directory in ("unit", "integration", "fuzz", "regression", "performance"):
+            with self.subTest(directory=directory):
+                test_script = self.root / "tests" / directory / "test_orphan.gd"
+                self._write(test_script)
+
+                self.assertEqual(
+                    check_deadcode.find_unreferenced(
+                        [test_script], f"gdir=res://tests/{directory}"
+                    ),
+                    [],
+                )
+
+    def test_find_unreferenced_rejects_test_nested_below_a_test_directory(self) -> None:
+        self._write(self.root / "scripts" / "core" / "nested.gd")
+        test_script = self.root / "tests" / "unit" / "nested" / "test_nested.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "tests/unit"), [test_script]
+        )
+
+    def test_find_unreferenced_rejects_other_parent_with_matching_core_script(
+        self,
+    ) -> None:
+        self._write(self.root / "scripts" / "core" / "misplaced.gd")
+        test_script = self.root / "other" / "fuzz" / "test_misplaced.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "tests/fuzz"), [test_script]
+        )
+
+    def test_find_unreferenced_accepts_relative_test_path_with_matching_core(
+        self,
+    ) -> None:
+        self._write(self.root / "scripts" / "core" / "relative.gd")
+        previous_directory = Path.cwd()
+        self.addCleanup(os.chdir, previous_directory)
+        os.chdir(self.root)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced(
+                [Path("tests/fuzz/test_relative.gd")], "no references here"
+            ),
+            [],
+        )
+
+    def test_main_passes_when_fuzz_test_has_matching_core_script(self) -> None:
+        self._write(self.root / "scripts" / "core" / "engine.gd")
+        self._write(
+            self.root / "tests" / "fuzz" / "test_engine.gd",
+            "func test_engine():\n\tpass  # engine\n",
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+
+        self.assertEqual(status, 0)
+        self.assertIn("PASS: all 2 GDScript", output.getvalue())
 
     def test_main_passes_when_all_scripts_are_referenced(self) -> None:
         self._write(self.root / "scripts" / "core" / "helper.gd")

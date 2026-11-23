@@ -2,9 +2,12 @@
 
 The scan deliberately ignores vendor/build directories and treats a file as
 referenced when its stem or its path appears anywhere in project metadata,
-scenes, GDScript sources, docs, CI configuration, or helper scripts.  GUT unit
-tests are additionally considered referenced when the project configures the
-``tests/unit`` directory or when a matching ``scripts/core`` script exists.
+scenes, GDScript sources, docs, CI configuration, or helper scripts.  A GUT
+test file directly below any ``tests/`` subdirectory (``tests/unit``,
+``tests/integration``, ``tests/fuzz``, ``tests/regression``, ...) is also
+treated as referenced when that test directory appears in the project
+references or when ``test_<stem>.gd`` has a matching
+``scripts/core/<stem>.gd`` script.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 EXCLUDED_DIRS = frozenset({"addons", ".godot", "build", "venv", ".git"})
+TESTS_DIR = Path("tests")
 
 
 def gd_files(root: Path = Path(".")) -> list[Path]:
@@ -55,17 +59,19 @@ def collect_references(root: Path = Path(".")) -> str:
     return "\n".join(chunks)
 
 
-def _is_unit_test(path: Path) -> bool:
-    """Return ``True`` when *path* is directly inside a ``tests/unit`` folder."""
-    return path.parent.name == "unit" and path.parent.parent.name == "tests"
+def _test_directory(path: Path) -> str | None:
+    """Return the immediate ``tests/`` subdirectory containing *path*, if any."""
+    if path.parent.parent.name == TESTS_DIR.name:
+        return path.parent.name
+    return None
 
 
 def _has_matching_core_script(path: Path) -> bool:
-    """Return ``True`` when ``test_X.gd`` has a sibling core script ``X.gd``."""
+    """Return ``True`` when ``test_X.gd`` has a matching core script ``X.gd``."""
     core_name = path.stem.removeprefix("test_")
     if not core_name or core_name == path.stem:
         return False
-    core_script = path.parents[2] / "scripts" / "core" / f"{core_name}.gd"
+    core_script = path.parent.parent.parent / "scripts" / "core" / f"{core_name}.gd"
     return core_script.is_file()
 
 
@@ -73,9 +79,13 @@ def _is_referenced(path: Path, references: str) -> bool:
     """Return ``True`` when a source file is used by the project."""
     if path.stem in references or str(path) in references:
         return True
-    if not _is_unit_test(path):
+    test_directory = _test_directory(path)
+    if test_directory is None:
         return False
-    return "tests/unit" in references or _has_matching_core_script(path)
+    return (
+        str(TESTS_DIR / test_directory) in references
+        or _has_matching_core_script(path)
+    )
 
 
 def find_unreferenced(files: Iterable[Path], references: str) -> list[Path]:

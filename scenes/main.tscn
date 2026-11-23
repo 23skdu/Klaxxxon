@@ -1,3 +1,23 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/main_game.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/presentation/trench_view.gd" id="2_trench"]
+[ext_resource type="Script" path="res://scripts/presentation/ship_view.gd" id="3_ship"]
+[ext_resource type="Script" path="res://scripts/presentation/game_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/presentation/debug_overlay.gd" id="5_debug"]
 
 [node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="TrenchView" type="Node2D" parent="."]
+script = ExtResource("2_trench")
+
+[node name="ShipView" type="Node2D" parent="."]
+script = ExtResource("3_ship")
+
+[node name="DebugOverlay" type="Node2D" parent="."]
+script = ExtResource("5_debug")
+
+[node name="GameCamera" type="Camera2D" parent="."]
+script = ExtResource("4_camera")
+current = true

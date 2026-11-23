@@ -42,6 +42,14 @@ dive={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194322), Object(InputEventKey,"physical_keycode":83)]
 }
+ascend={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194320), Object(InputEventKey,"physical_keycode":87)]
+}
+descend={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194322), Object(InputEventKey,"physical_keycode":83)]
+}
 thrust={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194325), Object(InputEventKey,"physical_keycode":69)]
@@ -65,4 +73,8 @@ pause={
 restart={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":82)]
+}
+debug_toggle={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194334)]
 }
