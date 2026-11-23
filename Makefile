@@ -12,6 +12,7 @@ GDFORMAT     ?= $(shell command -v gdformat 2>/dev/null || true)
 MARKDOWNLINT ?= $(shell command -v markdownlint 2>/dev/null || true)
 
 GODOT_VERSION ?= 4.7.2
+LSP_PORT      ?= 6005
 GUT_VERSION   ?= 9.7.1
 GUT_URL       ?= https://github.com/bitwes/Gut/archive/refs/tags/v$(GUT_VERSION).zip
 TEMPLATES_URL ?= https://github.com/godotengine/godot/releases/download/$(GODOT_VERSION)-stable/Godot_v$(GODOT_VERSION)-stable_export_templates.tpz
@@ -38,11 +39,11 @@ ANDROID_DIR   ?= $(BUILD_DIR)/android
 IOS_DIR       ?= $(BUILD_DIR)/ios
 
 PYTHON_SCRIPTS := scripts/check_bg.py scripts/remove_bg.py scripts/check_coverage.py scripts/check_deadcode.py tests/python/test_scripts.py
-GUT_ORPHAN_GUARD := res://tests/gut_orphan_guard.gd
+GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
-.PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor \
+.PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-orphans deadcode install-hooks \
+	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-orphans check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
 	clean clean-all
 
@@ -65,6 +66,7 @@ help:
 	@echo "Run & Develop:"
 	@echo "  run               Launch the game with Godot"
 	@echo "  editor            Open the project in the Godot Editor"
+	@echo "  lsp               Launch headless Godot as a GDScript LSP on port $(LSP_PORT)"
 	@echo ""
 	@echo "Testing:"
 	@echo "  test              Run full GUT test suite (unit + integration + fuzz + regression)"
@@ -83,6 +85,7 @@ help:
 	@echo "  deadcode          Scan scripts and scenes for unreferenced files and unused symbols"
 	@echo "  check-coverage    Verify 100% GDScript API and Python script test coverage"
 	@echo "  check-assets      Verify enemy sprite alpha channels via scripts/check_bg.py"
+	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
 	@echo "  install-hooks     Install git pre-commit hook (.githooks/pre-commit)"
 	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint"
 	@echo "  lint-gd           Run gdlint on scripts/ and tests/ (if installed)"
@@ -183,6 +186,11 @@ run: check-godot
 editor: check-godot
 	"$(GODOT)" --editor --path .
 
+lsp: check-godot
+	@echo "Starting GDScript LSP on 127.0.0.1:$(LSP_PORT) (Ctrl-C to stop)..."
+	"$(GODOT)" --editor --headless --display-driver headless --audio-driver Dummy \
+		--lsp-port $(LSP_PORT) --path .
+
 # ==============================================================================
 # Testing
 # ==============================================================================
@@ -261,6 +269,22 @@ fmt-check:
 check-assets:
 	$(PYTHON) scripts/check_bg.py
 
+check-layout:
+	@echo "Checking script layout..."
+	@MISPLACED=$$(find . -type f -name '*.gd' \
+		-not -path './scripts/*' \
+		-not -path './tests/*' \
+		-not -path './addons/*' \
+		-not -path './.godot/*' \
+		-not -path './build/*' \
+		-not -path './venv/*' \
+		-print); \
+	if [ -n "$$MISPLACED" ]; then \
+		echo "FAIL: non-test GDScript files must live under scripts/: $$MISPLACED"; \
+		exit 1; \
+	fi; \
+	echo "PASS: all non-test GDScript files are under scripts/."
+
 check-coverage: deps-python
 	@echo "Checking GDScript core public-API coverage..."
 	$(PYTHON) scripts/check_coverage.py
@@ -281,7 +305,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint lint-docs deadcode check-coverage check-assets test-python check-orphans
+check: check-godot deps-python lint lint-docs check-layout deadcode check-coverage check-assets test-python check-orphans
 	@echo "=========================================================="
 	@echo "  Klaxxxon local verification passed!"
 	@echo "=========================================================="

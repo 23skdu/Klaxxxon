@@ -58,18 +58,19 @@ headless-tested library, not a game.
 - [x] Implement `GameStateMachine` with the documented states and events
 - [x] Implement `LevelGrid` Phase 0 ASCII wall parsing
 - [x] Implement `GameSession` to orchestrate a headless tick
+- [x] Implement `SoundtrackDirector` and four distinct per-level score loops
 - [x] Add GUT 9.7.1 unit tests under `tests/unit/` named `test_<script_name>.gd`,
   one test method per public function named `test_<function_name>`
 - [x] Add Python DevOps tooling under `scripts/*.py` with `unittest` coverage in
   `tests/python/test_scripts.py`
-- [x] Add `tests/gut_orphan_guard.gd` as the GUT post-run guard
+- [x] Add `scripts/testing/gut_orphan_guard.gd` as the GUT post-run guard
 - [x] Wire GitHub Actions CI to mirror `make check`
 - [x] Confirm `make deps` installs GUT into gitignored `addons/gut/`
 - [x] Run a full cold-clone verification of `make check`
 
 ### Phase 0 deliverables
 
-- Eleven core classes with `class_name` declarations under `scripts/core/`
+- Twelve core classes with `class_name` declarations under `scripts/core/`
 - A GUT unit suite covering every public core function
 - Python verification scripts with a 100% `coverage.py` gate
 - This design and roadmap pair
@@ -342,7 +343,7 @@ makes movement choices matter.
 - Every public core function gets a `test_<function_name>` method before the phase is
   called done.
 - Coverage gates are non-negotiable: 100% for public core APIs and Python scripts.
-- GUT runs headlessly with `tests/gut_orphan_guard.gd` attached.
+- GUT runs headlessly with `scripts/testing/gut_orphan_guard.gd` attached.
 - GitHub Actions mirrors `make check`; local and CI results must agree.
 - Determinism tests use fixed seeds and recorded input scripts.
 
@@ -380,7 +381,7 @@ makes movement choices matter.
 
 | ID | Risk | Impact | Likelihood | Mitigation | Owner |
 | --- | --- | --- | --- | --- | --- |
-| R1 | Core module work exceeds Phase 0 | High | Medium | Keep scope to eleven named classes; defer helpers | TBD |
+| R1 | Core module work exceeds Phase 0 | High | Medium | Keep scope to twelve named classes; defer helpers | TBD |
 | R2 | Coverage gate creates churn | Medium | Medium | Write tests alongside functions, not after | TBD |
 | R3 | Depth sorting looks wrong in motion | High | Medium | Debug overlay plus early visual playtest in Phase 1 | TBD |
 | R4 | Fuel tuning makes levels unfair | Medium | Medium | Spreadsheet tuning and seeded replay checks | TBD |
@@ -393,7 +394,7 @@ makes movement choices matter.
 
 1. Finish the ten core classes in `scripts/core/` with their GUT unit tests.
 2. Add the Python verification scripts and `tests/python/test_scripts.py` coverage gate.
-3. Add `tests/gut_orphan_guard.gd` and confirm `make test-unit` runs with the guard.
+3. Add `scripts/testing/gut_orphan_guard.gd` and confirm `make test-unit` runs with the guard.
 4. Run `make deps`, then `make check`, and fix any gate failures before starting Phase 1.
 5. Add the GitHub Actions workflow that calls `make check`.
 6. Audit the Makefile for stale project labels and export names before release work.

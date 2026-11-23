@@ -9,8 +9,8 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 ## Status
 
 Phase 0 (Foundation) is in progress. The repository currently contains the tested logic kernel,
-DevOps tooling and the living design/roadmap documents. It is not yet a playable game; see
-[docs/roadmap.md](docs/roadmap.md) for the implementation plan.
+four distinct per-level placeholder sound scores, DevOps tooling and the living design/roadmap
+documents. It is not yet a playable game; see [docs/roadmap.md](docs/roadmap.md) for the plan.
 
 ## Requirements
 
@@ -26,9 +26,13 @@ make deps-python   # create venv/ and install Pillow + coverage
 make import        # import the Godot project
 make run           # launch the game
 make editor        # open the project in Godot
+make lsp           # start Godot headless as a GDScript LSP on 127.0.0.1:6005
 ```
 
-Run `make help` for the full target list.
+Run `make help` for the full target list. For editor integration, `opencode.jsonc` in this
+directory configures OpenCode to auto-launch Godot's GDScript language server for `.gd` and
+`.gdshader` files via the `opencode-godot-lsp` stdio-to-TCP bridge. `make lsp` is the direct
+headless server for other LSP clients.
 
 ## Testing and verification
 
@@ -48,7 +52,27 @@ Coverage has two explicit meanings in this project:
 - **Python tooling**: `coverage.py` must report 100% line coverage for `scripts/*.py` under
   `tests/python/test_scripts.py`.
 
-The GUT post-run guard in `tests/gut_orphan_guard.gd` fails any run that leaks orphaned objects.
+The GUT post-run guard in `scripts/testing/gut_orphan_guard.gd` fails any run that leaks orphaned objects.
+`make check-layout` enforces that all non-test GDScript files live under `scripts/`.
+
+## Per-level sound scores
+
+Each of the four planned levels has its own distinct music loop, so the soundtrack changes as the
+player advances:
+
+| Level | Score | Tempo | Waveform |
+| --- | --- | --- | --- |
+| 1 | `score_ion_thrust` | 104 BPM | square |
+| 2 | `score_trench_run` | 120 BPM | triangle |
+| 3 | `score_ember_wall` | 136 BPM | saw |
+| 4 | `score_last_stand` | 152 BPM | sine |
+
+The 16-bit mono WAV loops live in `assets/audio/score/` and are generated deterministically by
+`venv/bin/python scripts/generate_scores.py` (standard library only). `SoundtrackDirector` in
+`scripts/core/soundtrack_director.gd` owns the manifest, exposes `score_for(level_id)`, and
+validates that no two levels share a score identity or track. Presentation code loads the
+returned `track` path as an `AudioStream`; no audio nodes live in the headless core. The tracks
+are intentionally small placeholder chiptunes, not final compositions.
 
 ## Project layout
 
@@ -56,12 +80,18 @@ The GUT post-run guard in `tests/gut_orphan_guard.gd` fails any run that leaks o
 .
 ├── docs/              # design.md and roadmap.md
 ├── scenes/            # Godot scenes (main.tscn placeholder for Phase 0)
+├── assets/
+│   ├── audio/score/   # four distinct per-level WAV loops
+│   └── sprites/       # art assets (empty in Phase 0)
 ├── scripts/
 │   ├── core/          # pure, headless gameplay logic (GDScript)
+│   ├── testing/       # GUT post-run orphan guard
+│   ├── generate_scores.py  # deterministic per-level WAV generator
 │   └── *.py           # DevOps and verification utilities
 ├── tests/
 │   ├── unit/          # GUT unit tests for scripts/core/
 │   └── python/        # unittest suite for scripts/*.py
+├── opencode.jsonc     # Godot GDScript LSP wiring for OpenCode
 ├── .githooks/         # optional pre-commit gate
 └── .github/workflows/ # CI
 ```

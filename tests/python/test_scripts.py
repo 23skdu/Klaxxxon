@@ -13,6 +13,7 @@ import io
 import runpy
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -39,6 +40,7 @@ check_bg = _load_script("klaxxxon_check_bg", "check_bg.py")
 remove_bg = _load_script("klaxxxon_remove_bg", "remove_bg.py")
 check_coverage = _load_script("klaxxxon_check_coverage", "check_coverage.py")
 check_deadcode = _load_script("klaxxxon_check_deadcode", "check_deadcode.py")
+generate_scores = _load_script("klaxxxon_generate_scores", "generate_scores.py")
 
 
 def _save_png(path: Path, image: Image.Image) -> Path:
@@ -690,6 +692,184 @@ class CheckDeadcodeTests(ScriptTestCase):
         self.assertEqual(self.run_entry_point("check_deadcode.py", "--root", str(self.root)), 0)
         self._write(self.root / "scripts" / "lonely.gd")
         self.assertEqual(self.run_entry_point("check_deadcode.py", "--root", str(self.root)), 1)
+
+
+class GenerateScoresTests(ScriptTestCase):
+    def test_scores_defines_four_distinct_levels(self) -> None:
+        scores = generate_scores.SCORES
+
+        self.assertEqual(
+            set(scores), {"level_01", "level_02", "level_03", "level_04"}
+        )
+        self.assertEqual(len({score["tempo"] for score in scores.values()}), 4)
+        self.assertEqual(
+            {score["waveform"] for score in scores.values()},
+            set(generate_scores.WAVEFORMS),
+        )
+        self.assertEqual(
+            len({tuple(score["notes"]) for score in scores.values()}), 4
+        )
+        for level, score in scores.items():
+            with self.subTest(level=level):
+                self.assertGreaterEqual(len(score["notes"]), 8)
+                self.assertLessEqual(len(score["notes"]), generate_scores.MAX_NOTES)
+                for note in score["notes"]:
+                    self.assertIsInstance(
+                        generate_scores.note_frequency(note), float
+                    )
+
+    def test_note_frequency_uses_equal_temperament(self) -> None:
+        note_frequency = generate_scores.note_frequency
+
+        self.assertAlmostEqual(note_frequency("A4"), 440.0)
+        self.assertAlmostEqual(note_frequency("a4"), 440.0)
+        self.assertAlmostEqual(note_frequency("A5"), 880.0)
+        self.assertAlmostEqual(note_frequency("C4"), 261.6256, places=3)
+        self.assertAlmostEqual(note_frequency("C#5"), 554.3653, places=3)
+        self.assertAlmostEqual(note_frequency("B3"), 246.9417, places=3)
+        self.assertEqual(note_frequency("REST"), 0.0)
+
+    def test_note_frequency_rejects_malformed_names(self) -> None:
+        for name in ("", "H4", "A", "A4#", "A##4", "4A", "A#"):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, "invalid note name"):
+                    generate_scores.note_frequency(name)
+
+    def test_render_score_rejects_invalid_arguments(self) -> None:
+        cases = (
+            ({"waveform": "noise"}, "unknown waveform"),
+            ({"tempo": 0}, "tempo must be positive"),
+            ({"tempo": -1}, "tempo must be positive"),
+            ({"sample_rate": 0}, "sample_rate must be positive"),
+            ({"sample_rate": -22050}, "sample_rate must be positive"),
+            ({"notes": []}, "notes must not be empty"),
+        )
+        for overrides, message in cases:
+            with self.subTest(overrides=overrides):
+                arguments = {"notes": ["A4"], "tempo": 120, "sample_rate": 100}
+                arguments.update(overrides)
+                with self.assertRaisesRegex(ValueError, message):
+                    generate_scores.render_score(**arguments)
+
+    def test_render_score_is_deterministic_and_sized(self) -> None:
+        notes = ["A4", "REST", "C#5"]
+
+        pcm = generate_scores.render_score(120, notes, sample_rate=100)
+
+        self.assertEqual(pcm, generate_scores.render_score(120, notes, sample_rate=100))
+        self.assertEqual(len(pcm), 3 * 50 * 2)
+        self.assertGreater(len(set(pcm)), 1)
+
+    def test_render_score_supports_each_waveform_and_silences_rests(self) -> None:
+        rendered = {}
+        beat_bytes = 240 * 2
+
+        for waveform in generate_scores.WAVEFORMS:
+            pcm = generate_scores.render_score(
+                150, ["A4", "REST"], sample_rate=600, waveform=waveform
+            )
+            self.assertEqual(len(pcm), 2 * beat_bytes)
+            self.assertTrue(any(pcm[:beat_bytes]))
+            self.assertEqual(pcm[beat_bytes:], bytes(beat_bytes))
+            rendered[waveform] = pcm
+
+        self.assertEqual(len(set(rendered.values())), 4)
+
+    def test_render_score_caps_notes_at_sixteen(self) -> None:
+        self.assertEqual(
+            generate_scores.render_score(120, ["A4"] * 20, sample_rate=100),
+            generate_scores.render_score(120, ["A4"] * 16, sample_rate=100),
+        )
+
+    def test_write_wav_creates_directories_and_valid_mono_file(self) -> None:
+        path = self.root / "nested" / "tone.wav"
+        pcm = b"\x00\x80\xff\x7f"
+
+        generate_scores.write_wav(path, pcm, 12345)
+
+        with wave.open(str(path), "rb") as audio:
+            self.assertEqual(audio.getnchannels(), 1)
+            self.assertEqual(audio.getsampwidth(), 2)
+            self.assertEqual(audio.getframerate(), 12345)
+            self.assertEqual(audio.getnframes(), 2)
+            self.assertEqual(audio.readframes(2), pcm)
+
+    def test_generate_all_writes_four_distinct_scores(self) -> None:
+        output_dir = self.root / "scores"
+
+        paths = generate_scores.generate_all(output_dir)
+
+        self.assertEqual(
+            paths,
+            sorted(
+                output_dir / f"{level}_score.wav" for level in generate_scores.SCORES
+            ),
+        )
+        frames = {}
+        for path in paths:
+            with self.subTest(path=path.name):
+                with wave.open(str(path), "rb") as audio:
+                    self.assertEqual(audio.getnchannels(), 1)
+                    self.assertEqual(audio.getsampwidth(), 2)
+                    self.assertEqual(
+                        audio.getframerate(), generate_scores.SAMPLE_RATE
+                    )
+                    self.assertTrue(4 <= audio.getnframes() / 22050 <= 10)
+                    frames[path.name] = audio.readframes(audio.getnframes())
+                self.assertGreater(len(frames[path.name]), 44)
+        self.assertEqual(len(set(frames.values())), 4)
+
+    def test_generate_all_uses_each_scores_settings(self) -> None:
+        with patch.object(
+            generate_scores, "render_score", return_value=b"\x00\x00"
+        ) as render:
+            generate_scores.generate_all(self.root / "scores")
+
+        self.assertEqual(render.call_count, 4)
+        for level, score in generate_scores.SCORES.items():
+            with self.subTest(level=level):
+                render.assert_any_call(
+                    score["tempo"],
+                    score["notes"],
+                    sample_rate=generate_scores.SAMPLE_RATE,
+                    waveform=score["waveform"],
+                )
+
+    def test_main_prints_each_path_and_summary(self) -> None:
+        output_dir = self.root / "generated"
+
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            status = generate_scores.main(["--output", str(output_dir)])
+
+        self.assertEqual(status, 0)
+        for level in generate_scores.SCORES:
+            self.assertIn(str(output_dir / f"{level}_score.wav"), output.getvalue())
+        self.assertIn("Generated 4 score loop(s)", output.getvalue())
+        self.assertEqual(len(list(output_dir.glob("*.wav"))), 4)
+
+    def test_main_uses_default_output_directory(self) -> None:
+        with patch.object(
+            generate_scores, "generate_all", return_value=[]
+        ) as generate, patch("sys.argv", ["generate_scores.py"]):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                status = generate_scores.main()
+
+        self.assertEqual(status, 0)
+        generate.assert_called_once_with(generate_scores.DEFAULT_OUTPUT_DIR)
+        self.assertIn("Generated 0 score loop(s)", output.getvalue())
+
+    def test_command_line_entry_point_generates_all_scores(self) -> None:
+        output_dir = self.root / "cli"
+
+        self.assertEqual(
+            self.run_entry_point("generate_scores.py", "--output", str(output_dir)),
+            0,
+        )
+
+        self.assertEqual(
+            sorted(path.name for path in output_dir.glob("*.wav")),
+            [f"{level}_score.wav" for level in sorted(generate_scores.SCORES)],
+        )
 
 
 if __name__ == "__main__":
