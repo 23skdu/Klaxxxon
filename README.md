@@ -13,8 +13,10 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 Phase 0 (Foundation) and Phases 1–4 are implemented: an axonometric trench demo with an
 arcade main menu, interpolated movement, swept-shot collision, seeded waves, enemies, typed
 gameplay events, deterministic replay hashing, authored ASCII levels, hazards and pickups.
-It is a systems demo rather than a finished arcade game; see [docs/roadmap.md](docs/roadmap.md)
-for what remains.
+Phase 5 UX work is in progress: the arcade menu, HUD, PAUSED/GAME_OVER/VICTORY overlays,
+event captions and accessibility settings model are in place; a settings screen, visual radar,
+SFX playback and persistence remain. It is a systems demo rather than a finished arcade game;
+see [docs/roadmap.md](docs/roadmap.md) for what remains.
 
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
 logo, which also appears at the top of this README. Press **Enter** to launch the demo.
@@ -37,7 +39,9 @@ make lsp           # start Godot headless as a GDScript LSP on 127.0.0.1:6005
 ```
 
 In the demo: `A`/`D` or arrows change lane, `W`/`S` change altitude, `E`/`Q` thrust and brake,
-`Space`/`J` fire, `P` pauses, and `F3` toggles the debug overlay.
+`Space`/`J` fire, `P` pauses, `R` restarts after a run, `Esc` returns to the menu, and `F3`
+toggles the debug overlay. The HUD shows score, high score, combo, wave progress, remaining
+enemies and shield/fuel gauges; PAUSED, GAME_OVER and VICTORY use full-screen overlays.
 
 Run `make help` for the full target list. For editor integration, `opencode.jsonc` in this
 directory configures OpenCode to auto-launch Godot's GDScript language server for `.gd` and

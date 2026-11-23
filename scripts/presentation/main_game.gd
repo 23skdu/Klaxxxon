@@ -13,6 +13,9 @@ const Interpolation = preload("res://scripts/core/interpolation.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
 const Level = preload("res://scripts/core/level_grid.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
+const HudModelLib = preload("res://scripts/core/hud_model.gd")
+const SoundCueLib = preload("res://scripts/core/sound_cue_director.gd")
+const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 
 const WAVE_CONFIG := {
 	"count": 12,
@@ -27,8 +30,13 @@ const WAVE_CONFIG := {
 @onready var ship_view: Node2D = $ShipView
 @onready var game_camera: Camera2D = $GameCamera
 @onready var debug_overlay: Node2D = $DebugOverlay
+@onready var hud_view: Control = $HudLayer/HudView
+@onready var screen_overlay: Control = $OverlayLayer/ScreenOverlay
 
 var session: GameSession
+var hud_model: HudModel = HudModelLib.new()
+var sound_cues: SoundCueDirector = SoundCueLib.new()
+var settings: AccessibilitySettings = AccessibilityLib.new()
 var _accumulator: float = 0.0
 var _previous_cell: Vector3i = Vector3i.ZERO
 var _tick_count: int = 0
@@ -44,6 +52,11 @@ func _ready() -> void:
 	trench_view.setup(level)
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
+	sound_cues.set_captions_enabled(settings.captions)
+	sound_cues.set_volume("master", settings.master_volume)
+	sound_cues.set_volume("sfx", settings.sfx_volume)
+	screen_overlay.show_for(session.state.state)
+	_refresh_hud()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -51,7 +64,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		var event_type: int = GameStateMachine.Event.PAUSE if session.state.is_playing() \
 			else GameStateMachine.Event.RESUME
 		session.state.transition(event_type)
+		screen_overlay.show_for(session.state.state)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("restart"):
+		if session.state.transition(GameStateMachine.Event.RESTART):
+			screen_overlay.show_for(session.state.state)
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		if session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("debug_toggle"):
 		debug_overlay.toggle()
 		get_viewport().set_input_as_handled()
@@ -61,7 +83,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if session == null or not session.state.is_playing():
+	if session == null:
+		return
+	_drain_events()
+	if not session.state.is_playing():
+		screen_overlay.set_score(session.score.score, session.score.high_score)
 		return
 	_accumulator += minf(delta, MAX_FRAME_DELTA)
 	while _accumulator >= FIXED_TICK:
@@ -71,8 +97,47 @@ func _process(delta: float) -> void:
 	var visual: Vector3 = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
 	ship_view.set_visual_cell(visual)
 	ship_view.set_facing(session.movement.facing)
-	game_camera.follow(visual, 0.25)
+	var follow_alpha: float = 1.0 if settings.reduced_motion else 0.25
+	game_camera.follow(visual, follow_alpha)
 	debug_overlay.update_info(_tick_count, session.movement.position, alpha)
+	_refresh_hud()
+
+
+func _drain_events() -> void:
+	## Resolve buffered gameplay events into cues and on-screen captions.
+	var events: Array[Dictionary] = session.drain_events()
+	if not events.is_empty():
+		sound_cues.resolve(events)
+
+
+func _refresh_hud() -> void:
+	## Feed the HUD a read-only snapshot; views never mutate gameplay state.
+	hud_model.update({
+		"score": session.score.score,
+		"high_score": session.score.high_score,
+		"combo": session.score.combo,
+		"multiplier": session.score.multiplier,
+		"shield": session.resources.shield,
+		"max_shield": session.resources.max_shield,
+		"fuel": session.resources.fuel,
+		"max_fuel": session.resources.max_fuel,
+		"wave": session.waves.wave_index,
+		"total_waves": session.total_waves,
+		"enemies_remaining": session.enemies.alive_count(),
+	})
+	hud_view.render({
+		"score": hud_model.score,
+		"high_score": hud_model.high_score,
+		"combo": hud_model.combo,
+		"multiplier": hud_model.multiplier,
+		"shield_ratio": hud_model.shield_ratio(),
+		"fuel_ratio": hud_model.fuel_ratio(),
+		"wave": hud_model.wave,
+		"total_waves": hud_model.total_waves,
+		"enemies_remaining": hud_model.enemies_remaining,
+		"status_flags": hud_model.status_flags(),
+		"captions": sound_cues.captions,
+	})
 
 
 func _step_once(action: int) -> void:

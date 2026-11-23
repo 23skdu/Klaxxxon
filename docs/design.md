@@ -332,9 +332,14 @@ Klaxxxon/
       level_director.gd       # LevelDirector (authored levels and handoff)
       hazard_director.gd      # HazardDirector (mines and timed gates)
       pickup_director.gd      # PickupDirector (spawn validation, TTL, collection)
+      hud_model.gd            # HudModel (HUD formatting, ratios, radar blips)
+      accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
+      sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
     presentation/
       main_menu.gd            # Logo backdrop menu, press-enter handoff to game
       main_game.gd            # Thin GameSession adapter, fixed tick loop
+      hud_view.gd             # Read-only HUD labels, gauges and captions
+      screen_overlay.gd       # PAUSED / GAME_OVER / VICTORY overlays
       trench_view.gd          # Floor diamonds and walls from LevelGrid
       ship_view.gd            # Interpolated ship silhouette
       game_camera.gd          # Follow, lookahead, clamping
@@ -382,7 +387,10 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `LevelDirector` | Two authored levels with alternate routes and level handoff |
 | `HazardDirector` | Mines and deterministic timed gates |
 | `PickupDirector` | Pickup spawn validation, TTL expiry and collection |
-| Presentation views | Menu backdrop, input adapter, trench/ship rendering, camera, debug overlay |
+| `HudModel` | Read-only HUD formatting, resource ratios, status flags and radar blips |
+| `AccessibilitySettings` | Palettes, reduced motion, captions, UI scaling, volumes and remapping |
+| `SoundCueDirector` | Gameplay event to cue/caption mapping with clamped volume channels |
+| Presentation views | Menu backdrop, HUD, state overlays, input adapter, trench/ship rendering, camera, debug overlay |
 | Python tooling | Coverage, fuzz-reach, dead-code, asset and build verification |
 
 Dependencies point inward: core never references scenes, nodes, or rendering. The presentation

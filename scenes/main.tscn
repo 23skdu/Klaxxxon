@@ -1,10 +1,12 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/main_game.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/presentation/trench_view.gd" id="2_trench"]
 [ext_resource type="Script" path="res://scripts/presentation/ship_view.gd" id="3_ship"]
 [ext_resource type="Script" path="res://scripts/presentation/game_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/presentation/debug_overlay.gd" id="5_debug"]
+[ext_resource type="Script" path="res://scripts/presentation/hud_view.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/presentation/screen_overlay.gd" id="7_overlay"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -21,3 +23,143 @@ script = ExtResource("5_debug")
 [node name="GameCamera" type="Camera2D" parent="."]
 script = ExtResource("4_camera")
 current = true
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="HudView" type="Control" parent="HudLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_hud")
+
+[node name="ScoreLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 240.0
+offset_bottom = 30.0
+text = "SCORE 000000"
+
+[node name="HighLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 400.0
+offset_top = 8.0
+offset_right = 628.0
+offset_bottom = 30.0
+horizontal_alignment = 2
+text = "HI 000000"
+
+[node name="WaveLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 250.0
+offset_top = 8.0
+offset_right = 390.0
+offset_bottom = 30.0
+horizontal_alignment = 1
+text = "WAVE 1/1"
+
+[node name="ComboLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 12.0
+offset_top = 32.0
+offset_right = 240.0
+offset_bottom = 54.0
+text = ""
+
+[node name="EnemiesLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 440.0
+offset_top = 32.0
+offset_right = 628.0
+offset_bottom = 54.0
+horizontal_alignment = 2
+text = "ENEMIES 0"
+
+[node name="CaptionLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 120.0
+offset_top = 396.0
+offset_right = 520.0
+offset_bottom = 424.0
+horizontal_alignment = 1
+vertical_alignment = 1
+text = ""
+
+[node name="ShieldBar" type="ProgressBar" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 12.0
+offset_top = 438.0
+offset_right = 162.0
+offset_bottom = 452.0
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="FuelBar" type="ProgressBar" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 12.0
+offset_top = 456.0
+offset_right = 162.0
+offset_bottom = 470.0
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="AlertLabel" type="Label" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 180.0
+offset_top = 432.0
+offset_right = 460.0
+offset_bottom = 470.0
+horizontal_alignment = 1
+vertical_alignment = 1
+text = ""
+
+[node name="OverlayLayer" type="CanvasLayer" parent="."]
+
+[node name="ScreenOverlay" type="Control" parent="OverlayLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("7_overlay")
+
+[node name="Dim" type="ColorRect" parent="OverlayLayer/ScreenOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.01, 0.02, 0.08, 0.78)
+
+[node name="Title" type="Label" parent="OverlayLayer/ScreenOverlay"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 180.0
+offset_right = 580.0
+offset_bottom = 240.0
+horizontal_alignment = 1
+text = "PAUSED"
+
+[node name="ScoreLabel" type="Label" parent="OverlayLayer/ScreenOverlay"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 248.0
+offset_right = 580.0
+offset_bottom = 276.0
+horizontal_alignment = 1
+text = "SCORE 000000   HI 000000"
+
+[node name="Hint" type="Label" parent="OverlayLayer/ScreenOverlay"]
+layout_mode = 1
+offset_left = 60.0
+offset_top = 292.0
+offset_right = 580.0
+offset_bottom = 320.0
+horizontal_alignment = 1
+text = "P TO RESUME"
