@@ -24,6 +24,7 @@ const SpaceZoneLib = preload("res://scripts/core/space_zone.gd")
 const PerkDirectorLib = preload("res://scripts/core/perk_director.gd")
 const EnemyArchetypesLib = preload("res://scripts/core/enemy_archetypes.gd")
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
+const SaveDataStoreLib = preload("res://scripts/core/save_data_store.gd")
 
 var grid: LevelGrid
 var movement: GridMovement
@@ -39,6 +40,8 @@ var mines: MineDirector = MineDirectorLib.new()
 var space: SpaceZone = SpaceZoneLib.new()
 var perks: PerkDirector = PerkDirectorLib.new()
 var level_director: LevelDirector = null
+var high_score_store: SaveDataStore = SaveDataStoreLib.new("user://high_score.cfg", {"high_score": 0}, 1)
+var speed_boost: int = 0
 var elapsed: float = 0.0
 var wave_spawns: int = 0
 var tick_counter: int = 0
@@ -52,6 +55,8 @@ func _init(level: LevelGrid = null, source_rng: SeededRng = null) -> void:
 	resources = ShipResources.new()
 	score = ScoreKeeper.new()
 	state = GameStateMachine.new()
+	var stored: Dictionary = high_score_store.load_data()
+	score.high_score = int(stored.get("high_score", 0))
 	waves = WaveDirector.new(source_rng)
 	enemies = EnemyDirector.new()
 	events = GameplayEvents.new()
@@ -122,8 +127,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					score.register_kill(points)
 					if target_kind == "space_bird":
 						var perk: String = str(arch.get_archetype(target_kind).get("perk", "extra_fuel"))
-						perks.award(perk)
-						events.emit("perk", {"perk": perk})
+						apply_perk(perk)
 					events.emit("kill", {"cell": shot_cell, "score": score.score})
 		if shot.active and not wall_boxes.is_empty():
 			var hit: Dictionary = Collision.swept_hit(from, shot.position, wall_boxes)
@@ -160,8 +164,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					score.register_kill(pts)
 					if ekind == "space_bird":
 						var perk: String = str(arch.get_archetype(ekind).get("perk", "extra_fuel"))
-						perks.award(perk)
-						events.emit("perk", {"perk": perk})
+						apply_perk(perk)
 					events.emit("kill", {"cell": enemy.cell, "score": score.score})
 	var mine_events: Array[Dictionary] = mines.update(delta, enemy_cells)
 	for mine_event in mine_events:
@@ -180,8 +183,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					score.register_kill(pts2)
 					if ekind2 == "space_bird":
 						var perk2: String = str(arch2.get_archetype(ekind2).get("perk", "extra_fuel"))
-						perks.award(perk2)
-						events.emit("perk", {"perk": perk2})
+						apply_perk(perk2)
 					events.emit("kill", {"cell": enemy.cell, "score": score.score})
 	# Space zone.
 	if space.active or not space.completed:
@@ -192,6 +194,10 @@ func tick(delta: float, action: int) -> Dictionary:
 				var bird: Dictionary = space_event["bird"]
 				var enemy: Enemy = enemies.spawn(bird)
 				events.emit("spawn", {"type": enemy.kind, "cell": enemy.cell, "wave": 0})
+
+	# Auto-trigger space zone on reaching the level goal.
+	if not space.active and not space.completed and at_goal():
+		start_space_zone(100.0, 10.0, 2.0)
 
 	resources.tick()
 	tick_counter += 1
@@ -311,8 +317,7 @@ func kill_enemy(cell: Vector3i) -> bool:
 	score.register_kill(points)
 	if killed_kind == "space_bird":
 		var perk: String = str(arch.get_archetype(killed_kind).get("perk", "extra_fuel"))
-		perks.award(perk)
-		events.emit("perk", {"perk": perk})
+		apply_perk(perk)
 	events.emit("kill", {"cell": cell, "score": score.score})
 	return true
 
@@ -381,10 +386,32 @@ func _wall_boxes() -> Array[AABB]:
 	return boxes
 
 
+func apply_perk(perk: String) -> void:
+	## Record a perk and apply its effect to the run state.
+	if perk.is_empty():
+		return
+	perks.award(perk)
+	match perk:
+		"extra_fuel":
+			resources.refuel(25)
+		"shield_boost":
+			resources.shield = mini(resources.shield + 1, resources.max_shield)
+		"score_multiplier":
+			score.award_bonus(200)
+		"speed_boost":
+			speed_boost += 1
+	events.emit("perk", {"perk": perk})
+
+
 func end_run(victory: bool) -> bool:
 	## Transition to GAME_OVER or VICTORY from PLAYING.
 	var event: int = GameStateMachine.Event.WIN if victory else GameStateMachine.Event.DIE
 	var changed: bool = state.transition(event)
 	if changed:
 		events.emit("run_end", {"victory": victory})
+		# Persist high score.
+		var data: Dictionary = high_score_store.load_data()
+		var stored: int = int(data.get("high_score", 0))
+		if score.high_score > stored:
+			high_score_store.save_data({"high_score": score.high_score})
 	return changed

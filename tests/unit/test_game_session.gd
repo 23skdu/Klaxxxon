@@ -253,6 +253,18 @@ func test_advance_level() -> void:
 	assert_eq(ld.level_index, first_index + 1)
 
 
+func test_apply_perk() -> void:
+	var session: GameSession = _playing_session()
+	var before_fuel: int = session.resources.fuel
+	session.apply_perk("extra_fuel")
+	assert_true(session.resources.fuel >= before_fuel)
+	session.apply_perk("shield_boost")
+	session.apply_perk("score_multiplier")
+	session.apply_perk("speed_boost")
+	assert_eq(session.speed_boost, 1)
+	session.apply_perk("")
+
+
 func test_start_space_zone() -> void:
 	var session: GameSession = GameSession.new()
 	session.begin_run()

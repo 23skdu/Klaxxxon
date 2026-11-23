@@ -195,8 +195,8 @@ makes movement choices matter.
 - [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
 - [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
 - [ ] Add enemy health, death effects, and score popups in presentation only
-- [~] Add bomb drops and aerial mines for the fighter (core `Bomb`, `AerialMine`, `BombDirector`
-  and `MineDirector` implemented with tests; presentation and GameSession wiring remain)
+- [~] Add bomb drops and aerial mines for the fighter (core modules and GameSession wiring with
+  perk rewards done; presentation visuals remain)
 - [ ] Add space-bird enemies in between-level space zones (Zaxxon-style) with point and perk
   rewards
 - [x] Add seeded replay test harness for wave determinism
@@ -236,8 +236,8 @@ makes movement choices matter.
 - [x] Author a first full level and one alternate route (`LevelDirector`)
 - [x] Add static walls, low and high walls, mines, and timed gates (`HazardDirector`)
 - [x] Add pickups with spawn validation and TTL handling (`PickupDirector`)
-- [~] Add level end conditions and wave-to-level handoff (director handoff is tested;
-  live session wiring remains)
+- [~] Add level end conditions and wave-to-level handoff (director handoff tested; GameSession
+  has `at_goal`/`advance_level` and auto space-zone trigger)
 - [~] Add parser error reporting and editor-facing validation feedback (structured errors are
   returned by `LevelParser.parse`; no editor UI yet)
 
@@ -324,8 +324,8 @@ makes movement choices matter.
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
 - [ ] Produce Linux, Windows, and macOS exports with `make` targets
 - [ ] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
-- [~] Add crash-safe settings and high score saving (`SaveDataStore` provides versioned, atomic
-  persistence with backup and migration)
+- [~] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
+  run end; settings persist via `SettingsStore`)
 - [ ] Finalize README, controls documentation, and release notes
 - [ ] Run a cold-clone CI rehearsal and a release candidate checklist
 
