@@ -339,6 +339,10 @@ Klaxxxon/
       save_data_store.gd      # SaveDataStore (versioned, crash-safe persistence)
       bomb.gd                 # Bomb (dropped bomb with fuse and blast radius)
       aerial_mine.gd          # AerialMine (armed mine left behind by the fighter)
+      bomb_director.gd        # BombDirector (live bomb roster and explosions)
+      mine_director.gd        # MineDirector (live mine roster and detonations)
+      space_zone.gd           # SpaceZone (between-level space area with birds)
+      perk_director.gd        # PerkDirector (special perks earned)
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
     presentation/

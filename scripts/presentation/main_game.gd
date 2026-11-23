@@ -84,6 +84,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fire"):
 		session.fire()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("bomb"):
+		session.drop_bomb()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("mine"):
+		session.drop_mine()
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

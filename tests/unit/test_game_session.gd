@@ -218,6 +218,29 @@ func test_kill_enemy() -> void:
 		return event["type"] == "kill"))
 
 
+func test_drop_bomb() -> void:
+	var session: GameSession = GameSession.new()
+	session.begin_run()
+	var bomb = session.drop_bomb()
+	assert_not_null(bomb)
+	assert_eq(session.bombs.active_count(), 1)
+
+
+func test_drop_mine() -> void:
+	var session: GameSession = GameSession.new()
+	session.begin_run()
+	var mine = session.drop_mine()
+	assert_not_null(mine)
+	assert_eq(session.mines.active_count(), 1)
+
+
+func test_start_space_zone() -> void:
+	var session: GameSession = GameSession.new()
+	session.begin_run()
+	session.start_space_zone(50.0, 10.0, 1.0)
+	assert_true(session.space.active)
+
+
 func test_wave_clear_ends_run() -> void:
 	var session: GameSession = _playing_session()
 	session.spawn_wave({

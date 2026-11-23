@@ -7,6 +7,7 @@ const ARCHETYPES: Dictionary = {
 	"gunner": {"hp": 2, "fire_interval": 1.2, "speed": 3.0, "score": 200, "movement": "straight"},
 	"escort": {"hp": 3, "fire_interval": 2.5, "speed": 2.5, "score": 300, "movement": "zigzag"},
 	"boss": {"hp": 10, "fire_interval": 0.8, "speed": 2.0, "score": 1000, "movement": "sweep"},
+	"space_bird": {"hp": 1, "fire_interval": 1.5, "speed": 5.0, "score": 250, "movement": "swoop", "perk": "extra_fuel"},
 }
 
 const DEFAULT_KIND: String = "scout"

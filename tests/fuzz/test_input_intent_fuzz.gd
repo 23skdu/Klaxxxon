@@ -27,7 +27,7 @@ func test_action_map_keys_are_known_intents() -> void:
 		var intent: int = Intent.from_action(key)
 		assert_true(Intent.ACTION_MAP.has(key))
 		assert_true(intent != Intent.Intent.NONE)
-		assert_true(intent >= Intent.Intent.NONE and intent <= Intent.Intent.PAUSE)
+		assert_true(intent >= Intent.Intent.NONE and intent <= Intent.Intent.MINE)
 		seen[key] = true
 	assert_eq(seen.size(), names.size())
 
@@ -42,7 +42,7 @@ func test_from_action_returns_known_intents() -> void:
 		else:
 			action = _junk_action(rng)
 		var intent: int = Intent.from_action(action)
-		assert_true(intent >= Intent.Intent.NONE and intent <= Intent.Intent.PAUSE)
+		assert_true(intent >= Intent.Intent.NONE and intent <= Intent.Intent.MINE)
 		if Intent.ACTION_MAP.has(action):
 			assert_eq(intent, int(Intent.ACTION_MAP[action]))
 

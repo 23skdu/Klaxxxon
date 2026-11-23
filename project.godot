@@ -78,3 +78,7 @@ debug_toggle={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194334)]
 }
+mine={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":77)]
+}

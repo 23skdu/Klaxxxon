@@ -6,7 +6,7 @@ const ArchLib = preload("res://scripts/core/enemy_archetypes.gd")
 func test_kinds() -> void:
 	var arch: EnemyArchetypes = ArchLib.new()
 	var kinds: Array[String] = arch.kinds()
-	assert_eq(kinds.size(), 4)
+	assert_eq(kinds.size(), 5)
 	assert_true(kinds.has("boss"))
 	assert_true(kinds.has("escort"))
 	assert_true(kinds.has("gunner"))

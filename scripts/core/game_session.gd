@@ -16,6 +16,12 @@ const FUEL_RECOVERY_AMOUNT: int = 1
 const Intent = preload("res://scripts/core/input_intent.gd")
 const ReplayHash = preload("res://scripts/core/replay_hash.gd")
 const Collision = preload("res://scripts/core/collision.gd")
+const BombLib = preload("res://scripts/core/bomb.gd")
+const MineLib = preload("res://scripts/core/aerial_mine.gd")
+const BombDirectorLib = preload("res://scripts/core/bomb_director.gd")
+const MineDirectorLib = preload("res://scripts/core/mine_director.gd")
+const SpaceZoneLib = preload("res://scripts/core/space_zone.gd")
+const PerkDirectorLib = preload("res://scripts/core/perk_director.gd")
 
 var grid: LevelGrid
 var movement: GridMovement
@@ -26,6 +32,10 @@ var waves: WaveDirector
 var enemies: EnemyDirector
 var events: GameplayEvents
 var projectiles: Array[Projectile] = []
+var bombs: BombDirector = BombDirectorLib.new()
+var mines: MineDirector = MineDirectorLib.new()
+var space: SpaceZone = SpaceZoneLib.new()
+var perks: PerkDirector = PerkDirectorLib.new()
 var elapsed: float = 0.0
 var wave_spawns: int = 0
 var tick_counter: int = 0
@@ -42,6 +52,10 @@ func _init(level: LevelGrid = null, source_rng: SeededRng = null) -> void:
 	waves = WaveDirector.new(source_rng)
 	enemies = EnemyDirector.new()
 	events = GameplayEvents.new()
+	bombs = BombDirectorLib.new()
+	mines = MineDirectorLib.new()
+	space = SpaceZoneLib.new()
+	perks = PerkDirectorLib.new()
 
 
 func begin_run() -> bool:
@@ -101,6 +115,27 @@ func tick(delta: float, action: int) -> Dictionary:
 	for i in range(expired.size() - 1, -1, -1):
 		projectiles.remove_at(expired[i])
 
+	# Bombs and mines.
+	var enemy_cells: Array[Vector3i] = []
+	for enemy in enemies.enemies:
+		if enemy.alive:
+			enemy_cells.append(enemy.cell)
+	var bomb_events: Array[Dictionary] = bombs.update(delta)
+	for bomb_event in bomb_events:
+		events.emit(str(bomb_event.get("type", "bomb_explosion")), bomb_event)
+	var mine_events: Array[Dictionary] = mines.update(delta, enemy_cells)
+	for mine_event in mine_events:
+		events.emit(str(mine_event.get("type", "mine_detonation")), mine_event)
+	# Space zone.
+	if space.active or not space.completed:
+		var space_events: Array[Dictionary] = space.update(delta)
+		for space_event in space_events:
+			events.emit(str(space_event.get("type", "space_event")), space_event)
+			if str(space_event.get("type", "")) == "space_bird_spawn":
+				var bird: Dictionary = space_event["bird"]
+				var enemy: Enemy = enemies.spawn(bird)
+				events.emit("spawn", {"type": enemy.kind, "cell": enemy.cell, "wave": 0})
+
 	resources.tick()
 	tick_counter += 1
 	if tick_counter % FUEL_RECOVERY_PERIOD == 0:
@@ -116,6 +151,14 @@ func step_intent(intent: int, delta: float = DEFAULT_DELTA) -> Dictionary:
 	if intent == Intent.Intent.FIRE:
 		fired = fire() != null
 	report["fired"] = fired
+	var dropped_bomb: bool = false
+	if intent == Intent.Intent.BOMB:
+		dropped_bomb = drop_bomb() != null
+	report["dropped_bomb"] = dropped_bomb
+	var dropped_mine: bool = false
+	if intent == Intent.Intent.MINE:
+		dropped_mine = drop_mine() != null
+	report["dropped_mine"] = dropped_mine
 	return report
 
 
@@ -129,6 +172,34 @@ func fire() -> Projectile:
 	projectiles.append(shot)
 	events.emit("fire", {"cell": Vector3i(origin)})
 	return shot
+
+
+func drop_bomb() -> Bomb:
+	## Drop a bomb at the ship's current position.
+	if not state.is_playing():
+		return null
+	var origin: Vector3 = Vector3(movement.position) + Vector3(0, 0.5, 0)
+	var bomb: Bomb = BombLib.new(origin, Vector3(0, 0, 0), 2.0, 1.5, 2, 6.0)
+	bombs.drop(bomb)
+	events.emit("bomb_drop", {"cell": movement.position})
+	return bomb
+
+
+func drop_mine() -> AerialMine:
+	## Leave an aerial mine at the ship's current position.
+	if not state.is_playing():
+		return null
+	var origin: Vector3 = Vector3(movement.position)
+	var mine: AerialMine = MineLib.new(origin, 8.0, 1.0, 1.0, 2)
+	mines.drop(mine)
+	events.emit("mine_drop", {"cell": movement.position})
+	return mine
+
+
+func start_space_zone(length: float = 100.0, speed: float = 10.0, interval: float = 2.0) -> void:
+	## Begin the between-levels space area.
+	space.start(length, speed, interval)
+	events.emit("space_zone_start", {"length": length})
 
 
 func active_projectiles() -> Array:
@@ -196,6 +267,10 @@ func snapshot() -> Dictionary:
 		"total_waves": total_waves,
 		"spawned": waves.spawned,
 		"enemies": enemies.snapshot(),
+		"bombs": bombs.active_count(),
+		"mines": mines.active_count(),
+		"space": space.snapshot(),
+		"perks": perks.total(),
 		"events": events.count(),
 	}
 

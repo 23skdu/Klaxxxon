@@ -52,9 +52,11 @@ func test_action_names() -> void:
 	var names: Array[String] = Intent.action_names()
 	var expected: Array[String] = [
 		"ascend",
+		"bomb",
 		"brake",
 		"descend",
 		"fire",
+		"mine",
 		"move_left",
 		"move_right",
 		"pause",

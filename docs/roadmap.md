@@ -195,8 +195,8 @@ makes movement choices matter.
 - [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
 - [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
 - [ ] Add enemy health, death effects, and score popups in presentation only
-- [~] Add bomb drops and aerial mines for the fighter (core `Bomb` and `AerialMine` implemented
-  with tests; director wiring and presentation remain)
+- [~] Add bomb drops and aerial mines for the fighter (core `Bomb`, `AerialMine`, `BombDirector`
+  and `MineDirector` implemented with tests; presentation and GameSession wiring remain)
 - [ ] Add space-bird enemies in between-level space zones (Zaxxon-style) with point and perk
   rewards
 - [x] Add seeded replay test harness for wave determinism

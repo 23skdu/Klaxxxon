@@ -8,7 +8,7 @@ extends RefCounted
 
 const Movement = preload("res://scripts/core/grid_movement.gd")
 
-enum Intent { NONE, LEFT, RIGHT, ASCEND, DESCEND, FORWARD, BACKWARD, FIRE, PAUSE }
+enum Intent { NONE, LEFT, RIGHT, ASCEND, DESCEND, FORWARD, BACKWARD, FIRE, PAUSE, BOMB, MINE }
 
 const ACTION_MAP: Dictionary = {
 	"move_left": Intent.LEFT,
@@ -19,6 +19,8 @@ const ACTION_MAP: Dictionary = {
 	"brake": Intent.BACKWARD,
 	"fire": Intent.FIRE,
 	"pause": Intent.PAUSE,
+	"bomb": Intent.BOMB,
+	"mine": Intent.MINE,
 }
 
 
