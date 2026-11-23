@@ -63,10 +63,10 @@ func set_grid_visible(value: bool) -> void:
 	queue_redraw()
 
 
-func set_palette(name: String) -> void:
+func set_palette(palette_name: String) -> void:
 	## Route all trench colors through the shared palette lookup.
-	_palette = name
-	modulate = Palette.tint(name)
+	_palette = palette_name
+	modulate = Palette.tint(palette_name)
 	queue_redraw()
 
 
@@ -104,7 +104,6 @@ func _draw_parallax(dims: Vector3i) -> void:
 	for i in range(STAR_COUNT + DUST_COUNT):
 		var star: bool = i < STAR_COUNT
 		var index: float = float(i if star else i - STAR_COUNT)
-		var total: float = float(STAR_COUNT if star else DUST_COUNT)
 		var rate: float = 0.35 if star else 0.75
 		var span: float = float(dims.x + 24) * Iso.TILE_HALF_WIDTH
 		var span_y: float = 480.0

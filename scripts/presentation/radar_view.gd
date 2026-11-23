@@ -29,21 +29,21 @@ func render(blips: Array, player_cell: Vector3i = Vector3i.ZERO) -> void:
 
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
-	var scale: float = (minf(size.x, size.y) * 0.5) / float(RANGE)
+	var radar_scale: float = (minf(size.x, size.y) * 0.5) / float(RANGE)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.07, 0.10, 0.88), true)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.28, 0.78, 0.62, 0.85), false, 1.0)
 
 	for i in range(-RANGE, RANGE + 1, 2):
-		var x: float = center.x + float(i) * scale
-		var y: float = center.y - float(i) * scale
+		var x: float = center.x + float(i) * radar_scale
+		var y: float = center.y - float(i) * radar_scale
 		draw_line(Vector2(x, 0.0), Vector2(x, size.y), GRID_COLOR, 1.0)
 		draw_line(Vector2(0.0, y), Vector2(size.x, y), GRID_COLOR, 1.0)
 	for radius in [2.0, 4.0, 6.0]:
-		draw_arc(center, radius * scale, 0.0, TAU, 32, RING_COLOR, 1.0)
+		draw_arc(center, radius * radar_scale, 0.0, TAU, 32, RING_COLOR, 1.0)
 
 	_draw_player(center)
 	for blip in _blips:
-		_draw_blip(blip, center, scale)
+		_draw_blip(blip, center, radar_scale)
 
 
 func _draw_player(center: Vector2) -> void:
@@ -56,7 +56,7 @@ func _draw_player(center: Vector2) -> void:
 	draw_colored_polygon(points, PLAYER_COLOR)
 
 
-func _draw_blip(blip: Dictionary, center: Vector2, scale: float) -> void:
+func _draw_blip(blip: Dictionary, center: Vector2, radar_scale: float) -> void:
 	var cell: Variant = blip.get("cell", Vector3i.ZERO)
 	if not (cell is Vector3i):
 		return
@@ -66,7 +66,7 @@ func _draw_blip(blip: Dictionary, center: Vector2, scale: float) -> void:
 	if absi(lane_offset) > RANGE or absi(depth_offset) > RANGE:
 		return
 	var pos: Vector2 = center + Vector2(
-		float(lane_offset) * scale, -float(depth_offset) * scale)
+		float(lane_offset) * radar_scale, -float(depth_offset) * radar_scale)
 	var altitude: int = clampi(target.y, 0, ALTITUDE_COLORS.size() - 1)
 	var color: Color = ALTITUDE_COLORS[altitude]
 	var distance: float = Vector2(float(lane_offset), float(depth_offset)).length()

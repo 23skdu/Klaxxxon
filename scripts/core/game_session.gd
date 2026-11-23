@@ -32,8 +32,8 @@ const MAX_ENEMY_PROJECTILES: int = 24
 const PICKUP_TTL: float = 18.0
 
 const Intent = preload("res://scripts/core/input_intent.gd")
-const ReplayHash = preload("res://scripts/core/replay_hash.gd")
-const Collision = preload("res://scripts/core/collision.gd")
+const ReplayHashLib = preload("res://scripts/core/replay_hash.gd")
+const CollisionLib = preload("res://scripts/core/collision.gd")
 const BombLib = preload("res://scripts/core/bomb.gd")
 const MineLib = preload("res://scripts/core/aerial_mine.gd")
 const BombDirectorLib = preload("res://scripts/core/bomb_director.gd")
@@ -168,7 +168,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					_register_enemy_kill(
 						target_kind, shot_cell, int(dmg.get("spawn_id", 0)))
 		if shot.active and not wall_boxes.is_empty():
-			var hit: Dictionary = Collision.swept_hit(from, shot.position, wall_boxes)
+			var hit: Dictionary = CollisionLib.swept_hit(from, shot.position, wall_boxes)
 			if hit["hit"]:
 				shot.deactivate()
 				events.emit("impact", {
@@ -260,10 +260,10 @@ func tick(delta: float, action: int) -> Dictionary:
 	return report
 
 
-func configure_movement_assist(assist_speed: float, speed_boost: int = 0) -> void:
+func configure_movement_assist(assist_speed: float, thruster_boost: int = 0) -> void:
 	## Translate accessibility assist and thruster perks into a tick interval.
 	assist_speed_setting = assist_speed if is_finite(assist_speed) else 1.0
-	self.speed_boost = maxi(speed_boost, 0)
+	speed_boost = maxi(thruster_boost, 0)
 	_recompute_auto_forward()
 
 
@@ -592,7 +592,7 @@ func snapshot() -> Dictionary:
 
 func hash_state() -> int:
 	## Stable hash of `snapshot()` for seeded replay comparisons.
-	return ReplayHash.hash_state(snapshot())
+	return ReplayHashLib.hash_state(snapshot())
 
 
 func _blocked_spawn_cells() -> Array:
@@ -711,7 +711,7 @@ func _update_enemy_projectiles(delta: float, report: Dictionary) -> void:
 		var shot: Projectile = enemy_projectiles[i]
 		var from: Vector3 = shot.position
 		shot.advance(delta)
-		if shot.active and Collision.swept_hit(from, shot.position, [player_box])["hit"]:
+		if shot.active and CollisionLib.swept_hit(from, shot.position, [player_box])["hit"]:
 			shot.deactivate()
 			if _damage_ship("enemy_shot", {"cell": movement.position}):
 				report["enemy_shot_hit"] = true

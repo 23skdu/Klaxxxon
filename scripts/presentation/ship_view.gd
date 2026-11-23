@@ -32,10 +32,10 @@ func set_facing(value: int) -> void:
 	queue_redraw()
 
 
-func set_palette(name: String) -> void:
+func set_palette(palette_name: String) -> void:
 	## Tint the fighter with the selected colorblind palette.
-	ship_color = Palette.color(name, "player")
-	canopy_tint = Palette.tint(name)
+	ship_color = Palette.color(palette_name, "player")
+	canopy_tint = Palette.tint(palette_name)
 	queue_redraw()
 
 

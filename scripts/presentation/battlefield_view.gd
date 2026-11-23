@@ -27,14 +27,13 @@ var _bombs: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
 var _popups: Array[Dictionary] = []
 var _player_cell: Vector3 = Vector3.ZERO
-var _grid: LevelGrid = null
 var _render_items: Array[Dictionary] = []
 var tracers: Array[Dictionary] = []
 
 
-func set_palette(name: String) -> void:
+func set_palette(palette_name: String) -> void:
 	## Apply the shared colorblind palette to every drawn role.
-	_palette = name
+	_palette = palette_name
 	queue_redraw()
 
 
@@ -50,7 +49,6 @@ func render(session: GameSession, player: Vector3 = Vector3.ZERO) -> void:
 	## Copy current state and rebuild the deterministic depth-sorted list.
 	if session == null:
 		return
-	_grid = session.grid
 	_player_cell = player
 	_enemies = session.enemies.snapshot()
 	_shots = []
@@ -177,10 +175,6 @@ func _draw() -> void:
 		var kind: String = str(item["kind"])
 		var data: Dictionary = item["data"]
 		match kind:
-			"tile":
-				_draw_tile(data)
-			"wall":
-				_draw_wall(data)
 			"hazard":
 				_draw_hazard(data)
 			"pickup":
@@ -205,48 +199,6 @@ func _draw() -> void:
 
 func _color(role: String) -> Color:
 	return Palette.color(_palette, role)
-
-
-func _draw_tile(data: Dictionary) -> void:
-	var x: int = int(data["x"])
-	var z: int = int(data["z"])
-	var center: Vector2 = Iso.project(Vector3(float(x), 0.0, float(z)))
-	var base: Color = _color("floor")
-	var shade: Color = Color(base.r * 1.25, base.g * 1.25, base.b * 1.2, base.a)
-	_draw_diamond(center, base if (x + z) % 2 == 0 else shade)
-	if x == 1 or x == int(data["width"]) - 2:
-		draw_line(center, center + Vector2(0.0, Iso.TILE_HALF_HEIGHT * 0.5),
-			_color("wall_edge"), 1.5)
-
-
-func _draw_wall(data: Dictionary) -> void:
-	var cell: Vector3i = data["cell"]
-	var base: Vector2 = Iso.project(Vector3(float(cell.x), 0.0, float(cell.z)))
-	var height: float = float(cell.y + 1)
-	var top: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * height)
-	var hw: float = Iso.TILE_HALF_WIDTH
-	var hh: float = Iso.TILE_HALF_HEIGHT
-	var face: Color = _color("wall")
-	var side: Color = Color(face.r * 0.55, face.g * 0.55, face.b * 0.65, face.a)
-	var left := PackedVector2Array([
-		base + Vector2(-hw, 0.0), base + Vector2(0.0, hh),
-		top + Vector2(0.0, hh), top + Vector2(-hw, 0.0),
-	])
-	var right := PackedVector2Array([
-		base + Vector2(0.0, hh), base + Vector2(hw, 0.0),
-		top + Vector2(hw, 0.0), top + Vector2(0.0, hh),
-	])
-	draw_colored_polygon(left, face)
-	draw_colored_polygon(right, side)
-	draw_polyline(left, _color("wall_edge"), 1.0, true)
-	_draw_diamond(top, _color("wall_edge"))
-	for row in range(mini(int(height), 4)):
-		var t: float = (float(row) + 0.6) / float(maxi(int(height), 1))
-		var p: Vector2 = top.lerp(base, t)
-		draw_line(p + Vector2(-hw * 0.45, 0.0), p + Vector2(-hw * 0.12, 0.0),
-			_color("window"), 2.0)
-		draw_line(p + Vector2(hw * 0.12, 0.0), p + Vector2(hw * 0.45, 0.0),
-			_color("window"), 2.0)
 
 
 func _draw_hazard(data: Dictionary) -> void:
@@ -304,26 +256,26 @@ func _draw_enemy(enemy: Dictionary) -> void:
 
 
 func _draw_shot(shot: Dictionary) -> void:
-	var position: Vector3 = shot["position"]
-	var center: Vector2 = Iso.project(position)
-	var tail: Vector2 = Iso.project(position - Vector3(0, 0, 0.8))
+	var shot_pos: Vector3 = shot["position"]
+	var center: Vector2 = Iso.project(shot_pos)
+	var tail: Vector2 = Iso.project(shot_pos - Vector3(0, 0, 0.8))
 	draw_line(tail, center, _color("shot"), 3.0)
 	draw_circle(center, 2.5, _color("shot"))
 
 
 func _draw_enemy_shot(shot: Dictionary) -> void:
-	var position: Vector3 = shot["position"]
+	var shot_pos: Vector3 = shot["position"]
 	var velocity: Vector3 = shot.get("velocity", Vector3.ZERO)
-	var center: Vector2 = Iso.project(position)
+	var center: Vector2 = Iso.project(shot_pos)
 	if velocity.y > 0.5:
-		var tail: Vector2 = Iso.project(position - Vector3(0.0, 0.5, 0.0))
+		var missile_tail: Vector2 = Iso.project(shot_pos - Vector3(0.0, 0.5, 0.0))
 		var plume: Color = _color("fireball_glow")
 		var body: Color = _color("hazard_silo")
-		draw_line(tail, center, plume, 3.0)
+		draw_line(missile_tail, center, plume, 3.0)
 		_draw_shape(center, "arrow", body, 0.65)
-		draw_circle(tail, 3.0, _color("fireball_core"))
+		draw_circle(missile_tail, 3.0, _color("fireball_core"))
 		return
-	var tail: Vector2 = Iso.project(position + Vector3(0, 0, 0.6))
+	var tail: Vector2 = Iso.project(shot_pos + Vector3(0, 0, 0.6))
 	draw_line(tail, center, _color("enemy_shot"), 2.5)
 	_draw_shape(center, "square", _color("enemy_shot"), 0.45)
 
@@ -375,9 +327,9 @@ func _draw_tracer(tracer: Dictionary) -> void:
 		draw_circle(finish + Vector2(offset, offset * 0.35), 2.0, color)
 
 
-func _draw_phoenix(center: Vector2, color: Color, scale: float) -> void:
+func _draw_phoenix(center: Vector2, color: Color, shape_scale: float) -> void:
 	## Layered wings, tail plumes, crest and beak make the bird read as a phoenix.
-	var s: float = maxf(scale, 0.1)
+	var s: float = maxf(shape_scale, 0.1)
 	var flap: float = 0.0 if _reduced_motion else sin(_flap_time)
 	var tip_y: float = -1.0 - 8.0 * flap
 	var wing: Color = _color("phoenix_wing")
@@ -431,18 +383,18 @@ func _draw_fireball(fireball: Dictionary) -> void:
 	var t: float = clampf(float(fireball["age"]) / FIREBALL_LIFETIME, 0.0, 1.0)
 	var from: Vector2 = Iso.project(Vector3(fireball["from"]))
 	var to: Vector2 = Iso.project(Vector3(fireball["to"]))
-	var position: Vector2 = from.lerp(to, t)
-	position.y -= sin(t * PI) * 10.0
-	position.x += sin(t * 12.0 + float(fireball.get("phase", 0.0))) * 2.0
-	var tail: Vector2 = position.lerp(from, 0.28)
+	var fireball_pos: Vector2 = from.lerp(to, t)
+	fireball_pos.y -= sin(t * PI) * 10.0
+	fireball_pos.x += sin(t * 12.0 + float(fireball.get("phase", 0.0))) * 2.0
+	var tail: Vector2 = fireball_pos.lerp(from, 0.28)
 	tail.y += 4.0
 	var glow: Color = _color("fireball_glow")
 	var core: Color = _color("fireball_core")
 	glow.a *= 1.0 - t
 	core.a *= 1.0 - t
-	draw_line(tail, position, glow, 5.0)
-	draw_circle(position, 6.0 - 2.0 * t, glow)
-	draw_circle(position, 3.4 - 1.2 * t, core)
+	draw_line(tail, fireball_pos, glow, 5.0)
+	draw_circle(fireball_pos, 6.0 - 2.0 * t, glow)
+	draw_circle(fireball_pos, 3.4 - 1.2 * t, core)
 
 
 func _draw_shadow(world: Vector3, size: float = 1.0, altitude: int = 0) -> void:
@@ -451,24 +403,14 @@ func _draw_shadow(world: Vector3, size: float = 1.0, altitude: int = 0) -> void:
 	var color: Color = _color("shadow")
 	var lift: int = clampi(altitude, 0, 3)
 	color.a *= maxf(0.35 - 0.07 * float(lift), 0.12)
-	var scale: float = maxf(size, 0.1) * (1.0 + 0.12 * float(lift))
+	var shadow_scale: float = maxf(size, 0.1) * (1.0 + 0.12 * float(lift))
 	var radius: Vector2 = Vector2(
-		Iso.TILE_HALF_WIDTH * 0.48 * scale, Iso.TILE_HALF_HEIGHT * 0.40 * scale)
+		Iso.TILE_HALF_WIDTH * 0.48 * shadow_scale, Iso.TILE_HALF_HEIGHT * 0.40 * shadow_scale)
 	var points: Array[Vector2] = []
 	for i in range(10):
 		var angle: float = TAU * float(i) / 10.0
 		points.append(Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
 	_polygon(ground, points, color)
-
-
-func _draw_diamond(center: Vector2, color: Color) -> void:
-	var points := PackedVector2Array([
-		center + Vector2(0.0, -Iso.TILE_HALF_HEIGHT),
-		center + Vector2(Iso.TILE_HALF_WIDTH, 0.0),
-		center + Vector2(0.0, Iso.TILE_HALF_HEIGHT),
-		center + Vector2(-Iso.TILE_HALF_WIDTH, 0.0),
-	])
-	draw_colored_polygon(points, color)
 
 
 func _polygon(center: Vector2, points: Array[Vector2], color: Color) -> void:
@@ -478,9 +420,9 @@ func _polygon(center: Vector2, points: Array[Vector2], color: Color) -> void:
 	draw_colored_polygon(packed, color)
 
 
-func _draw_shape(center: Vector2, shape: String, color: Color, scale: float) -> void:
+func _draw_shape(center: Vector2, shape: String, color: Color, shape_scale: float) -> void:
 	## Draw a non-color silhouette so every entity identity is shape-coded too.
-	var s: float = maxf(scale, 0.1)
+	var s: float = maxf(shape_scale, 0.1)
 	match shape:
 		"square":
 			_polygon(center, [

@@ -11,7 +11,7 @@ const SHIP_SMOOTHING_RATE: float = 20.0
 const Session = preload("res://scripts/core/game_session.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
 const Intent = preload("res://scripts/core/input_intent.gd")
-const Interpolation = preload("res://scripts/core/interpolation.gd")
+const InterpolationLib = preload("res://scripts/core/interpolation.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
 const HudModelLib = preload("res://scripts/core/hud_model.gd")
 const SoundCueLib = preload("res://scripts/core/sound_cue_director.gd")
@@ -178,16 +178,16 @@ func _process(delta: float) -> void:
 			_accumulator -= FIXED_TICK
 			_step_once(_pending_action, fire_held)
 			_pending_action = Movement.Action.NONE
-		var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
-		var target_cell: Vector3 = Interpolation.cell_lerp(
+		var alpha: float = InterpolationLib.clamp_alpha(_accumulator / FIXED_TICK)
+		var target_cell: Vector3 = InterpolationLib.cell_lerp(
 			_previous_cell, session.movement.position, alpha)
 		if settings.reduced_motion:
 			_display_cell = target_cell
 		else:
-			var smooth_alpha: float = Interpolation.exponential_alpha(
+			var smooth_alpha: float = InterpolationLib.exponential_alpha(
 				delta, SHIP_SMOOTHING_RATE)
 			_display_cell = _display_cell.lerp(
-				target_cell, Interpolation.clamp_alpha(smooth_alpha))
+				target_cell, InterpolationLib.clamp_alpha(smooth_alpha))
 		visual = _display_cell
 		ship_view.set_visual_cell(visual)
 		ship_view.set_facing(session.movement.facing)

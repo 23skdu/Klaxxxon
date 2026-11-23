@@ -7,7 +7,7 @@ extends Camera2D
 ## directly to the computed focus instead of easing into it.
 
 const Iso = preload("res://scripts/core/iso_projection.gd")
-const Interpolation = preload("res://scripts/core/interpolation.gd")
+const InterpolationLib = preload("res://scripts/core/interpolation.gd")
 
 const SMOOTHING_RATE: float = 12.0
 const ALTITUDE_FOLLOW: float = 0.6
@@ -28,13 +28,13 @@ func configure(minimum_depth: float, maximum_depth: float, forward_lookahead: fl
 
 func follow(player: Vector3, delta: float, reduced_motion: bool = false) -> void:
 	## Ease toward the focus point using a delta-time-safe exponential alpha.
-	var focus: Vector3 = Interpolation.camera_focus(player, lookahead, min_depth, max_depth)
+	var focus: Vector3 = InterpolationLib.camera_focus(player, lookahead, min_depth, max_depth)
 	focus.y = player.y * ALTITUDE_FOLLOW
 	var target: Vector2 = Iso.project(focus)
 	var alpha: float = 1.0 if reduced_motion \
-		else Interpolation.exponential_alpha(delta, SMOOTHING_RATE)
-	position = position.lerp(target, Interpolation.clamp_alpha(alpha))
+		else InterpolationLib.exponential_alpha(delta, SMOOTHING_RATE)
+	position = position.lerp(target, InterpolationLib.clamp_alpha(alpha))
 	var altitude: float = clampf(player.y, 0.0, 2.0)
 	var zoom_value: float = maxf(1.0 - altitude * ALTITUDE_ZOOM_STEP, MIN_ZOOM)
 	var zoom_alpha: float = 1.0 if reduced_motion else alpha
-	zoom = zoom.lerp(Vector2.ONE * zoom_value, Interpolation.clamp_alpha(zoom_alpha))
+	zoom = zoom.lerp(Vector2.ONE * zoom_value, InterpolationLib.clamp_alpha(zoom_alpha))
