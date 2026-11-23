@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/main_menu.gd" id="1_menu"]
-[ext_resource type="Texture2D" path="res://assets/ui/klaxxxon_logo.svg" id="2_logo"]
+[ext_resource type="Texture2D" path="res://assets/ui/klaxxxon_logo.png" id="2_logo"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -29,9 +29,9 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -72.0
-offset_bottom = -40.0
+offset_top = -112.0
+offset_bottom = -24.0
 grow_horizontal = 2
-text = "PRESS ENTER TO LAUNCH"
+text = "ENTER  LAUNCH\nS  SETTINGS\nU  SPACEPORT"
 horizontal_alignment = 1
 vertical_alignment = 1

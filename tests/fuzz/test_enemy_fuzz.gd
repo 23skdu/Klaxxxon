@@ -13,14 +13,24 @@ func test_enemy_fuzz() -> void:
 	for case in range(CASE_COUNT):
 		var start_hp: int = rng.next_int(0, 6)
 		var cell: Vector3i = Vector3i(
-			rng.next_int(-6, 6), rng.next_int(-3, 3), rng.next_int(-2, 2))
-		var enemy: Enemy = EnemyScript.new("kind_%d" % rng.next_int(0, 4), cell, start_hp)
+			rng.next_int(-6, 6), rng.next_int(-3, 3), rng.next_int(0, 2))
+		var pattern_name: String = "pattern_%d" % rng.next_int(0, 3)
+		var shot_count: int = rng.next_int(-2, 5)
+		var speed: float = float(rng.next_int(0, 80)) / 10.0
+		var enemy: Enemy = EnemyScript.new(
+			"kind_%d" % rng.next_int(0, 4), cell, start_hp, pattern_name, shot_count, speed)
 		if enemy.hp != start_hp or enemy.alive != (start_hp > 0):
 			failures.append("case %d: bad initial hp/alive" % case)
+		if enemy.pattern != pattern_name or enemy.shots != maxi(shot_count, 1):
+			failures.append("case %d: bad fire pattern" % case)
+		if not is_equal_approx(enemy.speed, speed):
+			failures.append("case %d: bad speed" % case)
 
 		var data: Dictionary = enemy.to_dict()
-		if data.size() != 5 or data["cell"] != cell or data["hp"] != start_hp:
+		if data.size() != 7 or data["cell"] != cell or data["hp"] != start_hp:
 			failures.append("case %d: bad to_dict" % case)
+		if data["pattern"] != pattern_name or data["shots"] != maxi(shot_count, 1):
+			failures.append("case %d: bad to_dict pattern" % case)
 
 		var interval: float = float(rng.next_int(0, 250)) / 100.0
 		enemy.reset_fire_timer(interval)
@@ -30,6 +40,12 @@ func test_enemy_fuzz() -> void:
 		var fired: int = 0
 		for step in range(5):
 			var delta: float = float(rng.next_int(0, 150)) / 100.0
+			var previous_z: int = enemy.cell.z
+			enemy.advance_movement(delta)
+			if enemy.cell.z > previous_z:
+				failures.append("case %d step %d: enemy moved backward" % [case, step])
+			if enemy.cell.z < 0:
+				failures.append("case %d step %d: enemy below near plane" % [case, step])
 			if enemy.advance(delta):
 				fired += 1
 				enemy.reset_fire_timer(interval)

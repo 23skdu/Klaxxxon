@@ -3,11 +3,15 @@ extends RefCounted
 ## Persists a settings dictionary to disk and merges saved values over defaults.
 
 var path: String = "user://settings.cfg"
+var backup_path: String = "user://settings.cfg.bak"
+var temp_path: String = "user://settings.cfg.tmp"
 var defaults: Dictionary = {}
 
 
 func _init(store_path: String = "user://settings.cfg", default_values: Dictionary = {}) -> void:
 	path = store_path
+	backup_path = store_path + ".bak"
+	temp_path = store_path + ".tmp"
 	defaults = default_values.duplicate(true)
 
 
@@ -20,29 +24,30 @@ func exists() -> bool:
 
 
 func load_settings() -> Dictionary:
-	var merged: Dictionary = defaults.duplicate(true)
-	if not FileAccess.file_exists(path):
-		return merged
-	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return merged
-	var text: String = file.get_as_text()
-	file.close()
-	if not (text.strip_edges().begins_with("{") or text.strip_edges().begins_with("[")):
-		return merged
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
-		return merged
-	return merge_with_defaults(parsed)
+	## Read the primary file, falling back to the last known-good backup.
+	var loaded: Dictionary = _read_json(path)
+	if loaded.is_empty():
+		loaded = _read_json(backup_path)
+	if loaded.is_empty():
+		return defaults.duplicate(true)
+	return merge_with_defaults(loaded)
 
 
 func save_settings(settings: Dictionary) -> bool:
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	## Write through a temp file so a crash cannot leave a half-written config.
+	var file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(settings))
 	file.close()
-	return true
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(backup_path):
+			DirAccess.remove_absolute(backup_path)
+		DirAccess.rename_absolute(path, backup_path)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	var err: Error = DirAccess.rename_absolute(temp_path, path)
+	return err == OK
 
 
 func reset_settings() -> Dictionary:
@@ -83,10 +88,33 @@ func has_key(settings: Dictionary, key: String) -> bool:
 
 
 func delete_store() -> bool:
-	if not FileAccess.file_exists(path):
-		return true
-	var err: Error = DirAccess.remove_absolute(path)
-	return err == OK
+	var success: bool = true
+	for candidate in [path, backup_path, temp_path]:
+		if not FileAccess.file_exists(candidate):
+			continue
+		if DirAccess.remove_absolute(candidate) != OK:
+			success = false
+	return success
+
+
+func _read_json(source_path: String) -> Dictionary:
+	if not FileAccess.file_exists(source_path):
+		return {}
+	var file: FileAccess = FileAccess.open(source_path, FileAccess.READ)
+	if file == null:
+		return {}
+	var text: String = file.get_as_text()
+	file.close()
+	var stripped: String = text.strip_edges()
+	if not (stripped.begins_with("{") or stripped.begins_with("[")):
+		return {}
+	var parser: JSON = JSON.new()
+	if parser.parse(text) != OK:
+		return {}
+	var parsed: Variant = parser.get_data()
+	if not parsed is Dictionary:
+		return {}
+	return parsed
 
 
 func _clone(value: Variant) -> Variant:

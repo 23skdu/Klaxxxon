@@ -1,30 +1,78 @@
 extends Control
-## Small radar widget rendering enemy lane/altitude blips.
+## Compact tactical radar showing lane, altitude and forward depth.
+##
+## The player sits at the center.  Forward enemy depth rises toward the top of
+## the widget, while lane offset runs left/right; altitude is encoded by colour.
 
-const BLIP_COLOR: Color = Color(0.2, 1.0, 0.4, 0.9)
 const RANGE: int = 8
+const GRID_COLOR: Color = Color(0.16, 0.42, 0.38, 0.55)
+const RING_COLOR: Color = Color(0.22, 0.62, 0.52, 0.45)
+const PLAYER_COLOR: Color = Color(0.95, 0.98, 1.0, 1.0)
+const ALTITUDE_COLORS: Array[Color] = [
+	Color(1.0, 0.42, 0.25, 1.0),
+	Color(0.40, 1.0, 0.55, 1.0),
+	Color(0.35, 0.70, 1.0, 1.0),
+]
 
-var _blips: Array = []
+var _blips: Array[Dictionary] = []
+var _player_cell: Vector3i = Vector3i.ZERO
 
 
-func render(blips: Array) -> void:
-	_blips = blips.duplicate()
+func render(blips: Array, player_cell: Vector3i = Vector3i.ZERO) -> void:
+	_blips = []
+	for blip in blips:
+		if blip is Dictionary:
+			_blips.append(blip)
+	_player_cell = player_cell
 	queue_redraw()
 
 
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
-	var scale: float = (min(size.x, size.y) * 0.5) / float(RANGE)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.12, 0.6), true)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.4, 0.3, 0.8), false)
-	for i in range(-RANGE, RANGE + 1):
+	var scale: float = (minf(size.x, size.y) * 0.5) / float(RANGE)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.07, 0.10, 0.88), true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.28, 0.78, 0.62, 0.85), false, 1.0)
+
+	for i in range(-RANGE, RANGE + 1, 2):
 		var x: float = center.x + float(i) * scale
-		var y: float = center.y + float(i) * scale
-		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(0.15, 0.25, 0.2, 0.4), 1.0)
-		draw_line(Vector2(0, y), Vector2(size.x, y), Color(0.15, 0.25, 0.2, 0.4), 1.0)
-	draw_circle(center, 3.0, Color(0.9, 0.9, 1.0, 1.0))
+		var y: float = center.y - float(i) * scale
+		draw_line(Vector2(x, 0.0), Vector2(x, size.y), GRID_COLOR, 1.0)
+		draw_line(Vector2(0.0, y), Vector2(size.x, y), GRID_COLOR, 1.0)
+	for radius in [2.0, 4.0, 6.0]:
+		draw_arc(center, radius * scale, 0.0, TAU, 32, RING_COLOR, 1.0)
+
+	_draw_player(center)
 	for blip in _blips:
-		var lane: int = int(blip.get("lane", 0))
-		var altitude: int = int(blip.get("altitude", 0))
-		var pos: Vector2 = center + Vector2(lane * scale, -altitude * scale)
-		draw_circle(pos, 2.5, BLIP_COLOR)
+		_draw_blip(blip, center, scale)
+
+
+func _draw_player(center: Vector2) -> void:
+	var points := PackedVector2Array([
+		center + Vector2(0.0, -7.0),
+		center + Vector2(6.0, 5.0),
+		center + Vector2(0.0, 2.0),
+		center + Vector2(-6.0, 5.0),
+	])
+	draw_colored_polygon(points, PLAYER_COLOR)
+
+
+func _draw_blip(blip: Dictionary, center: Vector2, scale: float) -> void:
+	var cell: Variant = blip.get("cell", Vector3i.ZERO)
+	if not (cell is Vector3i):
+		return
+	var target: Vector3i = cell
+	var lane_offset: int = target.x - _player_cell.x
+	var depth_offset: int = target.z - _player_cell.z
+	if absi(lane_offset) > RANGE or absi(depth_offset) > RANGE:
+		return
+	var pos: Vector2 = center + Vector2(
+		float(lane_offset) * scale, -float(depth_offset) * scale)
+	var altitude: int = clampi(target.y, 0, ALTITUDE_COLORS.size() - 1)
+	var color: Color = ALTITUDE_COLORS[altitude]
+	var distance: float = Vector2(float(lane_offset), float(depth_offset)).length()
+	var radius: float = clampf(4.2 - distance * 0.22, 1.8, 4.2)
+	draw_circle(pos, radius + 1.5, Color(color.r, color.g, color.b, 0.22))
+	draw_circle(pos, radius, color)
+	draw_line(
+		pos + Vector2(-radius - 2.0, 0.0), pos + Vector2(radius + 2.0, 0.0),
+		Color(color.r, color.g, color.b, 0.55), 1.0)

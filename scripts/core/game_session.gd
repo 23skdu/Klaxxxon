@@ -12,6 +12,11 @@ const SHOT_TTL: float = 3.0
 const DEFAULT_DELTA: float = 1.0 / 60.0
 const FUEL_RECOVERY_PERIOD: int = 10
 const FUEL_RECOVERY_AMOUNT: int = 1
+const UPGRADE_FUEL_PER_LEVEL: int = 20
+const UPGRADE_MAX_FUEL: int = 3
+const UPGRADE_MAX_SHIELD: int = 2
+const UPGRADE_MAX_WEAPON: int = 2
+const UPGRADE_MAX_THRUSTER: int = 2
 
 const Intent = preload("res://scripts/core/input_intent.gd")
 const ReplayHash = preload("res://scripts/core/replay_hash.gd")
@@ -43,6 +48,8 @@ var perks: PerkDirector = PerkDirectorLib.new()
 var level_director: LevelDirector = null
 var high_score_store: SaveDataStore = SaveDataStoreLib.new("user://high_score.cfg", {"high_score": 0}, 1)
 var speed_boost: int = 0
+var shot_damage: int = 1
+var fuel_recovery_amount: int = FUEL_RECOVERY_AMOUNT
 var score_popups: ScorePopupDirector = ScorePopupDirectorLib.new()
 var elapsed: float = 0.0
 var wave_spawns: int = 0
@@ -96,9 +103,11 @@ func tick(delta: float, action: int) -> Dictionary:
 		if grid.is_blocked(after):
 			movement.position = before
 			report["blocked"] = true
-			resources.apply_damage(1)
+			var damage_landed: bool = resources.apply_damage(1)
+			if damage_landed:
+				score.break_combo()
 			events.emit("blocked", {"cell": after})
-			events.emit("ship_hit", {"cause": "wall"})
+			events.emit("ship_hit", {"cause": "wall", "damaged": damage_landed})
 		elif after.z != before.z and not resources.consume_fuel(1):
 			movement.position = before
 			report["out_of_fuel"] = true
@@ -206,10 +215,11 @@ func tick(delta: float, action: int) -> Dictionary:
 		start_space_zone(100.0, 10.0, 2.0)
 
 	score_popups.update(delta)
+	score.update_combo(delta)
 	resources.tick()
 	tick_counter += 1
 	if tick_counter % FUEL_RECOVERY_PERIOD == 0:
-		resources.refuel(FUEL_RECOVERY_AMOUNT)
+		resources.refuel(fuel_recovery_amount)
 	elapsed += delta
 	return report
 
@@ -238,7 +248,7 @@ func fire() -> Projectile:
 		return null
 	var origin: Vector3 = Vector3(movement.position) + Vector3(0, 0, 1)
 	var shot: Projectile = Projectile.new(
-		origin, Vector3(0, 0, 1), SHOT_SPEED, 1, SHOT_TTL)
+		origin, Vector3(0, 0, 1), SHOT_SPEED, shot_damage, SHOT_TTL)
 	projectiles.append(shot)
 	events.emit("fire", {"cell": Vector3i(origin)})
 	return shot
@@ -279,21 +289,41 @@ func at_goal() -> bool:
 	return level_director.is_goal(movement.position)
 
 
+func load_level(level_id: String) -> bool:
+	## Load an authored level, reset transient combat state and place the ship.
+	if level_director == null:
+		level_director = LevelDirectorLib.new()
+	if not level_director.load_level(level_id):
+		return false
+	_apply_current_level("level_load")
+	return true
+
+
 func advance_level() -> bool:
 	## Load the next level (if any) and reset the ship to its spawn.
 	if level_director == null:
 		return false
 	if not level_director.advance():
 		return false
+	_apply_current_level("level_advance")
+	return true
+
+
+func _apply_current_level(event_type: String) -> void:
+	## Apply a loaded LevelDirector level to the live simulation state.
 	var ld: LevelDirector = level_director
-	if ld.current.is_empty():
-		return false
+	if ld == null or ld.current.is_empty():
+		return
 	grid = LevelGrid.from_ascii(ld.current["layers"])
 	var spawn: Variant = ld.current.get("spawn", [1, 1, 0])
-	movement.position = Vector3i(int(spawn[0]), int(spawn[1]), int(spawn[2]))
-	movement.facing = 1
-	events.emit("level_advance", {"index": ld.level_index})
-	return true
+	movement.reset(Vector3i(int(spawn[0]), int(spawn[1]), int(spawn[2])))
+	enemies.clear()
+	projectiles.clear()
+	bombs.clear()
+	mines.clear()
+	score_popups.clear()
+	space.reset()
+	events.emit(event_type, {"index": ld.level_index})
 
 
 func active_projectiles() -> Array:
@@ -366,11 +396,17 @@ func snapshot() -> Dictionary:
 		"facing": movement.facing,
 		"fuel": resources.fuel,
 		"shield": resources.shield,
+		"shot_damage": shot_damage,
+		"fuel_recovery_amount": fuel_recovery_amount,
 		"score": score.score,
+		"combo": score.combo,
+		"multiplier": score.multiplier,
+		"combo_timer": score.combo_timer,
 		"state": state.state,
 		"projectiles": projectiles.size(),
 		"wave": waves.wave_index,
 		"total_waves": total_waves,
+		"level": level_director.snapshot() if level_director != null else {},
 		"spawned": waves.spawned,
 		"enemies": enemies.snapshot(),
 		"bombs": bombs.active_count(),
@@ -393,6 +429,21 @@ func _wall_boxes() -> Array[AABB]:
 	for cell in grid.wall_cells():
 		boxes.append(AABB(Vector3(cell), Vector3.ONE))
 	return boxes
+
+
+func apply_upgrades(values: Dictionary) -> void:
+	## Apply purchased SpacePort levels to a fresh run's ship and weapon stats.
+	var fuel_level: int = clampi(int(values.get("fuel_cell", 0)), 0, UPGRADE_MAX_FUEL)
+	var shield_level: int = clampi(int(values.get("shield_plating", 0)), 0, UPGRADE_MAX_SHIELD)
+	var weapon_level: int = clampi(int(values.get("laser_capacitor", 0)), 0, UPGRADE_MAX_WEAPON)
+	var thruster_level: int = clampi(
+		int(values.get("thruster_array", 0)), 0, UPGRADE_MAX_THRUSTER)
+	resources.max_fuel = 100 + fuel_level * UPGRADE_FUEL_PER_LEVEL
+	resources.fuel = resources.max_fuel
+	resources.max_shield = 3 + shield_level
+	resources.shield = resources.max_shield
+	shot_damage = 1 + weapon_level
+	fuel_recovery_amount = FUEL_RECOVERY_AMOUNT + thruster_level
 
 
 func apply_perk(perk: String) -> void:

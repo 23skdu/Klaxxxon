@@ -26,6 +26,30 @@ func test_save_settings() -> void:
 	_cleanup()
 
 
+func test_save_settings_keeps_crash_safe_backup() -> void:
+	_cleanup()
+	var store: SettingsStore = StoreLib.new(TEMP_PATH, {"a": 0})
+	assert_true(store.save_settings({"a": 1}))
+	assert_true(store.save_settings({"a": 2}))
+	assert_eq(int(store.load_settings().get("a", 0)), 2)
+	assert_true(FileAccess.file_exists(store.backup_path))
+	DirAccess.remove_absolute(TEMP_PATH)
+	assert_eq(int(store.load_settings().get("a", 0)), 1, "fallback to backup")
+	_cleanup()
+
+
+func test_load_settings_uses_backup_for_corrupt_primary() -> void:
+	_cleanup()
+	var store: SettingsStore = StoreLib.new(TEMP_PATH, {"a": 0})
+	assert_true(store.save_settings({"a": 7}))
+	assert_true(store.save_settings({"a": 8}))
+	var file: FileAccess = FileAccess.open(TEMP_PATH, FileAccess.WRITE)
+	file.store_string("{ broken")
+	file.close()
+	assert_eq(int(store.load_settings().get("a", 0)), 7)
+	_cleanup()
+
+
 func test_store_path() -> void:
 	var store: SettingsStore = StoreLib.new(TEMP_PATH, {"a": 1})
 	assert_eq(store.store_path(), TEMP_PATH)
@@ -121,8 +145,16 @@ func test_delete_store() -> void:
 	_cleanup()
 	var store: SettingsStore = StoreLib.new(TEMP_PATH)
 	store.save_settings({"a": 1})
+	store.save_settings({"a": 2})
+	var temp_file: FileAccess = FileAccess.open(store.temp_path, FileAccess.WRITE)
+	temp_file.store_string("{}")
+	temp_file.close()
 	assert_true(store.exists())
+	assert_true(FileAccess.file_exists(store.backup_path))
+	assert_true(FileAccess.file_exists(store.temp_path))
 	assert_true(store.delete_store())
 	assert_false(store.exists())
+	assert_false(FileAccess.file_exists(store.backup_path))
+	assert_false(FileAccess.file_exists(store.temp_path))
 	assert_true(store.delete_store())
 	_cleanup()

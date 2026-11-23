@@ -27,9 +27,12 @@ func show_for(state: int) -> void:
 			visible = false
 
 
-func set_score(score: int, high_score: int) -> void:
+func set_score(score: int, high_score: int, credits_earned: int = -1) -> void:
 	## Update the result score line shown on end screens.
-	score_label.text = "SCORE %06d   HI %06d" % [score, high_score]
+	var credit_text: String = ""
+	if credits_earned > 0:
+		credit_text = "   +%d SPACEPORT CREDITS" % credits_earned
+	score_label.text = "SCORE %06d   HI %06d%s" % [score, high_score, credit_text]
 
 
 func hide_overlay() -> void:

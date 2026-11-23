@@ -22,18 +22,43 @@ func test_spawn() -> void:
 	assert_eq(enemy.hp, 2)
 	assert_true(enemy.alive)
 	assert_almost_eq(enemy.fire_timer, 1.5, 0.0001)
+	assert_eq(enemy.pattern, "burst")
+	assert_eq(enemy.shots, 2)
 
 	var defaults: Enemy = director.spawn({})
 	assert_eq(defaults.kind, "scout")
 	assert_eq(defaults.cell, Vector3i.ZERO)
 	assert_eq(defaults.hp, 1)
 	assert_almost_eq(defaults.fire_timer, 2.0, 0.0001)
+	assert_eq(defaults.pattern, "single")
+	assert_eq(defaults.shots, 1)
+
+	var custom: Enemy = director.spawn({
+		"type": "escort", "pattern": "fan", "shots": 7,
+	})
+	assert_eq(custom.pattern, "fan")
+	assert_eq(custom.shots, 7)
 
 	var negative: Enemy = director.spawn({"hp": -2, "fire_interval": -1.0})
 	assert_eq(negative.hp, -2)
 	assert_false(negative.alive)
 	assert_almost_eq(negative.fire_timer, 0.0, 0.0001)
-	assert_eq(director.alive_count(), 2)
+	assert_eq(director.alive_count(), 3)
+
+
+func test_spawn_advances_from_depth() -> void:
+	var director: EnemyDirector = Director.new()
+	var enemy: Enemy = director.spawn({
+		"type": "scout", "lane": 2, "altitude": 1,
+		"depth": 5, "speed": 4.0, "fire_interval": 10.0,
+	})
+	assert_eq(enemy.cell, Vector3i(2, 1, 5))
+	assert_almost_eq(enemy.speed, 4.0, 0.0001)
+	director.update(0.5)
+	assert_eq(enemy.cell.z, 3)
+	assert_eq(director.snapshot()[0]["cell"], Vector3i(2, 1, 3))
+	director.update(2.0)
+	assert_eq(enemy.cell.z, 0)
 
 
 func test_update() -> void:
@@ -49,6 +74,8 @@ func test_update() -> void:
 	assert_eq(events.size(), 1)
 	assert_eq(events[0]["cell"], Vector3i(1, 2, 0))
 	assert_eq(events[0]["type"], "scout")
+	assert_eq(events[0]["pattern"], "single")
+	assert_eq(events[0]["shots"], 1)
 	assert_eq(events[0]["enemy"], first)
 	assert_almost_eq(first.fire_timer, 1.0, 0.0001)
 	assert_almost_eq(second.fire_timer, 1.0, 0.0001)

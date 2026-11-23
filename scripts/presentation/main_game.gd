@@ -10,26 +10,43 @@ const MAX_FRAME_DELTA: float = 0.25
 const Session = preload("res://scripts/core/game_session.gd")
 const Intent = preload("res://scripts/core/input_intent.gd")
 const Interpolation = preload("res://scripts/core/interpolation.gd")
-const Movement = preload("res://scripts/core/grid_movement.gd")
-const Level = preload("res://scripts/core/level_grid.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
 const HudModelLib = preload("res://scripts/core/hud_model.gd")
 const SoundCueLib = preload("res://scripts/core/sound_cue_director.gd")
 const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
 const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
+const SpacePortLib = preload("res://scripts/core/space_port.gd")
+
+const SFX_PATHS: Dictionary = {
+	"sfx_bump": "res://assets/audio/sfx/sfx_bump.wav",
+	"sfx_damage": "res://assets/audio/sfx/sfx_damage.wav",
+	"sfx_enemy_shot": "res://assets/audio/sfx/sfx_enemy_shot.wav",
+	"sfx_explosion": "res://assets/audio/sfx/sfx_explosion.wav",
+	"sfx_impact": "res://assets/audio/sfx/sfx_impact.wav",
+	"sfx_laser": "res://assets/audio/sfx/sfx_laser.wav",
+	"sfx_run_end": "res://assets/audio/sfx/sfx_run_end.wav",
+	"sfx_spawn": "res://assets/audio/sfx/sfx_spawn.wav",
+	"sfx_warning": "res://assets/audio/sfx/sfx_warning.wav",
+	"sfx_wave_clear": "res://assets/audio/sfx/sfx_wave_clear.wav",
+	"sfx_wave_start": "res://assets/audio/sfx/sfx_wave_start.wav",
+}
 
 const WAVE_CONFIG := {
-	"count": 12,
-	"interval": 1.5,
-	"types": ["scout", "gunner"],
-	"lanes": [0, 1, 2, 3, 4],
+	"count": 18,
+	"interval": 0.45,
+	"types": ["scout", "gunner", "escort"],
+	"lanes": [1, 2, 3, 4, 5, 6, 7, 8],
 	"altitudes": [0, 1, 2],
-	"speed": 4.0,
+	"depth": 5,
+	"speed": 3.0,
+	"total_waves": 2,
+	"clear_bonus": 250,
 }
 
 @onready var trench_view: Node2D = $TrenchView
 @onready var ship_view: Node2D = $ShipView
+@onready var battlefield_view: Node2D = $BattlefieldView
 @onready var game_camera: Camera2D = $GameCamera
 @onready var debug_overlay: Node2D = $DebugOverlay
 @onready var hud_view: Control = $HudLayer/HudView
@@ -43,20 +60,32 @@ var hud_model: HudModel = HudModelLib.new()
 var sound_cues: SoundCueDirector = SoundCueLib.new()
 var settings: AccessibilitySettings = AccessibilityLib.new()
 var settings_store: SettingsStore = SettingsStoreLib.new()
+var space_port: SpacePort = null
 var _accumulator: float = 0.0
+var _sfx_cache: Dictionary = {}
 var _previous_cell: Vector3i = Vector3i.ZERO
 var _tick_count: int = 0
 var _spawn_count: int = 0
+var _last_credit_award: int = 0
 
 
 func _ready() -> void:
-	var level: LevelGrid = _make_demo_level()
-	session = Session.new(level, Rng.new(20261122))
+	session = Session.new(null, Rng.new(20261122))
 	session.begin_run()
-	session.waves.start_wave(WAVE_CONFIG, 0)
+	space_port = SpacePortLib.new()
+	session.apply_upgrades(space_port.upgrade_values())
+	if not session.load_level("level_01"):
+		push_error("Missing authored level_01; gameplay cannot start.")
+		return
+	session.spawn_wave(_wave_config_for(session.grid), session.level_director.level_index)
 
+	var level: LevelGrid = session.grid
+	_previous_cell = session.movement.position
+	ship_view.set_visual_cell(Vector3(session.movement.position))
+	ship_view.set_facing(session.movement.facing)
 	trench_view.setup(level)
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
+	game_camera.follow(Vector3(session.movement.position), 1.0)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
 	settings.load_dict(settings_store.load_settings())
 	sound_cues.set_captions_enabled(settings.captions)
@@ -77,6 +106,12 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Escape is also bound to `pause`, so cancel must win before the pause branch.
+	if event.is_action_pressed("ui_cancel"):
+		if session != null and session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause"):
 		var event_type: int = GameStateMachine.Event.PAUSE if session.state.is_playing() \
 			else GameStateMachine.Event.RESUME
@@ -84,12 +119,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		screen_overlay.show_for(session.state.state)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("restart"):
-		if session.state.transition(GameStateMachine.Event.RESTART):
-			screen_overlay.show_for(session.state.state)
-			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_cancel"):
-		if session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
-			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+		if session.state.state == GameStateMachine.State.GAME_OVER \
+				or session.state.state == GameStateMachine.State.VICTORY:
+			get_tree().reload_current_scene()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("debug_toggle"):
 		debug_overlay.toggle()
@@ -109,8 +141,11 @@ func _process(delta: float) -> void:
 	if session == null:
 		return
 	_drain_events()
+	battlefield_view.update_effects(delta)
+	battlefield_view.render(session)
 	if not session.state.is_playing():
-		screen_overlay.set_score(session.score.score, session.score.high_score)
+		screen_overlay.set_score(
+			session.score.score, session.score.high_score, _last_credit_award)
 		return
 	_accumulator += minf(delta, MAX_FRAME_DELTA)
 	while _accumulator >= FIXED_TICK:
@@ -127,10 +162,55 @@ func _process(delta: float) -> void:
 
 
 func _drain_events() -> void:
-	## Resolve buffered gameplay events into cues and on-screen captions.
+	## Resolve buffered gameplay events into cues, tracers and level handoff.
 	var events: Array[Dictionary] = session.drain_events()
-	if not events.is_empty():
-		sound_cues.resolve(events)
+	if events.is_empty():
+		return
+	for event in events:
+		var event_type: String = str(event.get("type", ""))
+		if event_type == "space_zone_complete":
+			_handoff_level()
+		elif event_type == "run_end":
+			_last_credit_award = space_port.award_run(session.score.score)
+		elif event_type == "enemy_fire":
+			var payload: Dictionary = event.get("payload", {})
+			var from_cell: Vector3i = payload.get("cell", Vector3i.ZERO)
+			battlefield_view.add_tracer(
+				from_cell,
+				Vector3(session.movement.position),
+				str(payload.get("pattern", "single")),
+				int(payload.get("shots", 1)))
+	var resolved: Array[Dictionary] = sound_cues.resolve(events)
+	for cue in resolved:
+		_play_sfx(str(cue.get("cue", "")), float(cue.get("volume", 0.0)))
+
+
+func _play_sfx(cue: String, volume: float) -> void:
+	## Play one cached effect at the volume resolved from saved settings.
+	if cue.is_empty() or not SFX_PATHS.has(cue):
+		return
+	var stream: AudioStream = _sfx_cache.get(cue)
+	if stream == null:
+		stream = load(str(SFX_PATHS[cue])) as AudioStream
+		_sfx_cache[cue] = stream
+	if stream == null:
+		return
+	sfx_player.stream = stream
+	sfx_player.volume_db = -80.0 if volume <= 0.001 else linear_to_db(clampf(volume, 0.0, 1.0))
+	sfx_player.play()
+
+
+func _handoff_level() -> void:
+	## Move to the next authored level when a space zone is crossed.
+	if not session.advance_level():
+		session.end_run(true)
+		screen_overlay.show_for(session.state.state)
+		return
+	var level: LevelGrid = session.grid
+	trench_view.setup(level)
+	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
+	session.spawn_wave(_wave_config_for(level), session.level_director.level_index)
+	screen_overlay.show_for(session.state.state)
 
 
 func _refresh_hud() -> void:
@@ -161,7 +241,15 @@ func _refresh_hud() -> void:
 		"status_flags": hud_model.status_flags(),
 		"captions": sound_cues.captions,
 	})
-	radar_view.render(hud_model.radar_blips(session.enemies.snapshot()))
+	radar_view.render(
+		hud_model.radar_blips(session.enemies.snapshot()), session.movement.position)
+
+
+func _wave_config_for(level: LevelGrid) -> Dictionary:
+	## Scale the authored wave to the depth of the current trench.
+	var config: Dictionary = WAVE_CONFIG.duplicate(true)
+	config["depth"] = maxi(level.dimensions().z - 1, 0)
+	return config
 
 
 func _step_once(action: int) -> void:
@@ -179,17 +267,3 @@ func _current_movement_action() -> int:
 			intent = Intent.from_action(action_name)
 			break
 	return Intent.to_movement_action(intent)
-
-
-func _make_demo_level() -> LevelGrid:
-	## Small playable trench: five lanes, three altitudes, eight slices deep.
-	var layers: Array = []
-	for z in range(12):
-		var rows: Array[String] = []
-		for y in range(3):
-			var row: String = "....."
-			if y == 0 and z % 3 == 2:
-				row = "..#.."
-			rows.append(row)
-		layers.append(rows)
-	return Level.from_ascii(layers)

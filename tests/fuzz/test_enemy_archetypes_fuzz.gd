@@ -16,6 +16,8 @@ func test_enemy_archetypes_fuzz_kind_access() -> void:
 		assert_true(arch.has_archetype(kind), "case %d has" % case)
 		var a: Dictionary = arch.get_archetype(kind)
 		assert_eq(a["type"] if a.has("type") else kind, kind, "case %d type" % case)
+		assert_false(str(a.get("pattern", "")).is_empty(), "case %d pattern" % case)
+		assert_true(int(a.get("shots", 0)) >= 1, "case %d shots" % case)
 		# unknown kinds fall back
 		var unknown: String = "nope_%d" % case
 		assert_false(arch.has_archetype(unknown), "case %d unknown has" % case)
@@ -33,11 +35,14 @@ func test_enemy_archetypes_fuzz_apply_and_validate() -> void:
 			"fire_interval": rng.next_float(0.0, 5.0),
 			"speed": rng.next_float(0.0, 5.0),
 			"score": rng.next_int(-10, 2000),
+			"shots": rng.next_int(-3, 6),
 		}
 		var applied: Dictionary = arch.apply_archetype(kind, overrides)
 		assert_true(int(applied["hp"]) >= 1, "case %d hp clamp" % case)
 		assert_true(float(applied["fire_interval"]) >= 0.1, "case %d fi clamp" % case)
 		assert_true(float(applied["speed"]) >= 0.1, "case %d speed clamp" % case)
+		assert_true(int(applied["shots"]) >= 1, "case %d shots clamp" % case)
+		assert_false(str(applied["pattern"]).is_empty(), "case %d pattern" % case)
 		var desc: Dictionary = arch.validate_descriptor({"type": kind, "lane": rng.next_int(-5, 5), "altitude": rng.next_int(-5, 5)})
 		assert_eq(desc["type"], kind, "case %d validate type" % case)
 		assert_eq(desc.size() > 0, true, "case %d nonempty" % case)

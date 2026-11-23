@@ -243,14 +243,95 @@ func test_at_goal() -> void:
 	assert_false(session.at_goal())
 
 
+func test_load_level() -> void:
+	var session: GameSession = GameSession.new()
+	assert_false(session.load_level("not_a_level"))
+	assert_true(session.load_level("level_01"))
+	assert_not_null(session.level_director)
+	assert_eq(session.level_director.level_index, 0)
+	assert_eq(session.movement.position, Vector3i(1, 1, 0))
+	assert_eq(session.grid.dimensions(), Vector3i(10, 3, 6))
+
+
 func test_advance_level() -> void:
 	var session: GameSession = GameSession.new()
 	assert_false(session.advance_level())
-	var ld: LevelDirector = LevelDirector.new()
-	session.level_director = ld
-	var first_index: int = ld.level_index
+	assert_true(session.load_level("level_01"))
+	session.begin_run()
+	session.enemies.spawn({"type": "scout"})
+	session.fire()
+	session.drop_bomb()
+	session.drop_mine()
+	session.start_space_zone(10.0, 5.0, 0.1)
+	assert_false(session.at_goal())
 	assert_true(session.advance_level())
-	assert_eq(ld.level_index, first_index + 1)
+	assert_eq(session.level_director.level_index, 1)
+	assert_eq(session.enemies.alive_count(), 0)
+	assert_eq(session.projectiles.size(), 0)
+	assert_eq(session.bombs.active_count(), 0)
+	assert_eq(session.mines.active_count(), 0)
+	assert_false(session.space.active)
+	assert_eq(session.movement.position, Vector3i(1, 2, 0))
+
+
+func test_combo_breaks_on_damage() -> void:
+	var rows: Array[String] = ["#P....", "......", "......"]
+	var session: GameSession = Session.new(
+		Grid.from_ascii([rows, rows, rows]), Rng.new(7))
+	session.begin_run()
+	session.score.register_kill(100)
+	assert_eq(session.score.combo, 1)
+	session.movement.position = Vector3i(1, 0, 0)
+	session.tick(1.0 / 60.0, Movement.Action.LEFT)
+	assert_true(session.resources.is_invulnerable())
+	assert_eq(session.score.combo, 0)
+	assert_eq(session.score.multiplier, 1)
+	var events: Array[Dictionary] = session.drain_events()
+	var hit_found: bool = false
+	for event in events:
+		if event["type"] == "ship_hit":
+			hit_found = true
+			assert_true(event["payload"]["damaged"])
+	assert_true(hit_found)
+
+
+func test_combo_timeout_in_tick() -> void:
+	var session: GameSession = _playing_session()
+	session.score.register_kill(10)
+	session.score.combo_timer = 0.05
+	session.tick(0.1, Movement.Action.NONE)
+	assert_eq(session.score.combo, 0)
+	assert_eq(session.score.multiplier, 1)
+	var snapshot: Dictionary = session.snapshot()
+	assert_eq(snapshot["combo"], 0)
+	assert_eq(snapshot["multiplier"], 1)
+
+
+func test_apply_upgrades() -> void:
+	var session: GameSession = _playing_session()
+	session.apply_upgrades({
+		"fuel_cell": 2,
+		"shield_plating": 1,
+		"laser_capacitor": 2,
+		"thruster_array": 1,
+	})
+	assert_eq(session.resources.max_fuel, 140)
+	assert_eq(session.resources.fuel, 140)
+	assert_eq(session.resources.max_shield, 4)
+	assert_eq(session.resources.shield, 4)
+	assert_eq(session.shot_damage, 3)
+	assert_eq(session.fuel_recovery_amount, 2)
+	assert_eq(session.fire().damage, 3)
+	session.apply_upgrades({
+		"fuel_cell": 99,
+		"shield_plating": -4,
+		"laser_capacitor": 99,
+		"thruster_array": -1,
+	})
+	assert_eq(session.resources.max_fuel, 160)
+	assert_eq(session.resources.max_shield, 3)
+	assert_eq(session.shot_damage, 3)
+	assert_eq(session.fuel_recovery_amount, 1)
 
 
 func test_apply_perk() -> void:

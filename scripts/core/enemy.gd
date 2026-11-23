@@ -11,15 +11,29 @@ var cell: Vector3i = Vector3i.ZERO
 var hp: int = 1
 var fire_timer: float = 0.0
 var alive: bool = true
+var pattern: String = "single"
+var shots: int = 1
+var speed: float = 0.0
 
 var _fired_since_reset: bool = false
+var _travel: float = 0.0
 
 
-func _init(kind_name: String = "scout", start_cell: Vector3i = Vector3i.ZERO, start_hp: int = 1) -> void:
+func _init(
+		kind_name: String = "scout",
+		start_cell: Vector3i = Vector3i.ZERO,
+		start_hp: int = 1,
+		start_pattern: String = "single",
+		start_shots: int = 1,
+		start_speed: float = 0.0) -> void:
 	kind = kind_name
 	cell = start_cell
 	hp = start_hp
 	alive = start_hp > 0
+	pattern = start_pattern if not start_pattern.is_empty() else "single"
+	shots = maxi(start_shots, 1)
+	speed = maxf(start_speed, 0.0)
+	_travel = 0.0
 
 
 func advance(delta: float) -> bool:
@@ -32,6 +46,18 @@ func advance(delta: float) -> bool:
 	fire_timer = 0.0
 	_fired_since_reset = true
 	return true
+
+
+func advance_movement(delta: float) -> void:
+	## Move toward the near plane at `speed` cells per second, never past z=0.
+	if not alive or delta <= 0.0 or speed <= 0.0:
+		return
+	_travel += delta * speed
+	var steps: int = int(floor(_travel))
+	if steps <= 0:
+		return
+	_travel -= float(steps)
+	cell.z = maxi(0, cell.z - steps)
 
 
 func apply_damage(amount: int) -> bool:
@@ -59,4 +85,6 @@ func to_dict() -> Dictionary:
 		"hp": hp,
 		"fire_timer": fire_timer,
 		"alive": alive,
+		"pattern": pattern,
+		"shots": shots,
 	}

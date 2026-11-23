@@ -11,12 +11,20 @@ func test_init_defaults() -> void:
 	assert_eq(enemy.hp, 1)
 	assert_true(enemy.alive)
 	assert_almost_eq(enemy.fire_timer, 0.0, 0.0001)
+	assert_eq(enemy.pattern, "single")
+	assert_eq(enemy.shots, 1)
 
-	var custom: Enemy = EnemyScript.new("gunner", Vector3i(2, 3, 4), 5)
+	var custom: Enemy = EnemyScript.new("gunner", Vector3i(2, 3, 4), 5, "burst", 3)
 	assert_eq(custom.kind, "gunner")
 	assert_eq(custom.cell, Vector3i(2, 3, 4))
 	assert_eq(custom.hp, 5)
 	assert_true(custom.alive)
+	assert_eq(custom.pattern, "burst")
+	assert_eq(custom.shots, 3)
+
+	var clamped: Enemy = EnemyScript.new("scout", Vector3i.ZERO, 1, "", 0)
+	assert_eq(clamped.pattern, "single")
+	assert_eq(clamped.shots, 1)
 
 	var dead_on_spawn: Enemy = EnemyScript.new("drone", Vector3i(1, 1, 0), 0)
 	assert_false(dead_on_spawn.alive)
@@ -39,6 +47,30 @@ func test_advance() -> void:
 
 	enemy.alive = false
 	assert_false(enemy.advance(1.0))
+
+
+func test_advance_movement() -> void:
+	var enemy: Enemy = EnemyScript.new("scout", Vector3i(2, 1, 5), 1, "single", 1, 4.0)
+	assert_almost_eq(enemy.speed, 4.0, 0.0001)
+	enemy.advance_movement(0.0)
+	enemy.advance_movement(-1.0)
+	assert_eq(enemy.cell.z, 5)
+	enemy.advance_movement(0.4)
+	assert_eq(enemy.cell.z, 4)
+	enemy.advance_movement(0.2)
+	assert_eq(enemy.cell.z, 3)
+	enemy.advance_movement(1.0)
+	assert_eq(enemy.cell.z, 0)
+	enemy.advance_movement(1.0)
+	assert_eq(enemy.cell.z, 0)
+
+	var stationary: Enemy = EnemyScript.new("scout", Vector3i(1, 1, 4), 1)
+	stationary.advance_movement(2.0)
+	assert_eq(stationary.cell.z, 4)
+	stationary.alive = false
+	stationary.speed = 8.0
+	stationary.advance_movement(2.0)
+	assert_eq(stationary.cell.z, 4)
 
 
 func test_apply_damage() -> void:
@@ -77,11 +109,13 @@ func test_to_dict() -> void:
 	var enemy: Enemy = EnemyScript.new("escort", Vector3i(3, 4, 5), 2)
 	enemy.reset_fire_timer(1.25)
 	var data: Dictionary = enemy.to_dict()
-	assert_eq(data.size(), 5)
+	assert_eq(data.size(), 7)
 	assert_eq(data["kind"], "escort")
 	assert_eq(data["cell"], Vector3i(3, 4, 5))
 	assert_eq(data["hp"], 2)
 	assert_almost_eq(float(data["fire_timer"]), 1.25, 0.0001)
 	assert_true(data["alive"])
+	assert_eq(data["pattern"], "single")
+	assert_eq(data["shots"], 1)
 	data["hp"] = 99
 	assert_eq(enemy.hp, 2)

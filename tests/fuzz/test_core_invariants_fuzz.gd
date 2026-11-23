@@ -176,6 +176,43 @@ func test_session_replay_hash_is_stable() -> void:
 	assert_eq(first.hash_state(), second.hash_state())
 
 
+func test_combo_window_is_bounded_and_fuzzable() -> void:
+	var rng: SeededRng = _rng(1014)
+	for case in range(CASES):
+		var score: ScoreKeeper = Keeper.new()
+		for step in range(rng.next_int(1, 7)):
+			score.register_kill(rng.next_int(1, 100))
+			score.update_combo(float(rng.next_int(0, 600)) / 100.0)
+			assert_true(score.combo >= 0, "case %d combo range" % case)
+			assert_true(score.multiplier >= 1, "case %d multiplier range" % case)
+			assert_true(score.multiplier <= Keeper.MAX_MULTIPLIER, "case %d multiplier cap" % case)
+			assert_true(score.combo_timer <= Keeper.COMBO_WINDOW, "case %d timer cap" % case)
+		score.update_combo(100.0)
+		assert_eq(score.combo, 0, "case %d timeout" % case)
+		assert_eq(score.multiplier, 1, "case %d timeout multiplier" % case)
+
+
+func test_session_level_handoff_clears_transient_state() -> void:
+	for case in range(CASES):
+		var session: GameSession = SessionClass.new()
+		session.begin_run()
+		assert_true(session.load_level("level_01"), "case %d load" % case)
+		var first_spawn: Vector3i = session.movement.position
+		session.enemies.spawn({"type": "scout"})
+		session.fire()
+		session.drop_bomb()
+		session.drop_mine()
+		session.start_space_zone(10.0, 5.0, 0.1)
+		assert_false(session.at_goal(), "case %d not at goal" % case)
+		assert_true(session.advance_level(), "case %d advance" % case)
+		assert_eq(session.enemies.alive_count(), 0, "case %d enemies" % case)
+		assert_eq(session.projectiles.size(), 0, "case %d shots" % case)
+		assert_eq(session.bombs.active_count(), 0, "case %d bombs" % case)
+		assert_eq(session.mines.active_count(), 0, "case %d mines" % case)
+		assert_false(session.space.active, "case %d space" % case)
+		assert_ne(session.movement.position, first_spawn, "case %d spawn" % case)
+
+
 func test_soundtrack_manifest_stays_unique() -> void:
 	var director: SoundtrackDirector = Soundtracks.new()
 	var rng: SeededRng = _rng(1013)

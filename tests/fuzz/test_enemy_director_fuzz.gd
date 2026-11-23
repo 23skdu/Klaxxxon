@@ -41,9 +41,12 @@ func test_enemy_director_fuzz() -> void:
 				"lane": i,
 				"altitude": rng.next_int(-3, 3),
 				"speed": float(rng.next_int(0, 100)) / 10.0,
+				"depth": rng.next_int(0, 6),
 				"wave": case,
 				"hp": hp,
 				"fire_interval": float(rng.next_int(0, 200)) / 100.0,
+				"pattern": "pattern_%d" % rng.next_int(0, 3),
+				"shots": rng.next_int(-2, 6),
 			}
 			descriptors.append(descriptor)
 			director_a.spawn(descriptor)
@@ -61,7 +64,8 @@ func test_enemy_director_fuzz() -> void:
 			if descriptors.is_empty():
 				break
 			var pick: Dictionary = descriptors[rng.next_int(0, descriptors.size() - 1)]
-			var target: Vector3i = Vector3i(int(pick["lane"]), int(pick["altitude"]), 0)
+			var target: Vector3i = Vector3i(
+				int(pick["lane"]), int(pick["altitude"]), int(pick["depth"]))
 			var killed_a: bool = director_a.kill_at(target)
 			var killed_b: bool = director_b.kill_at(target)
 			if killed_a != killed_b:
@@ -75,6 +79,11 @@ func test_enemy_director_fuzz() -> void:
 			var events_b: Array[Dictionary] = director_b.update(delta)
 			if events_a.size() != events_b.size():
 				failures.append("case %d step %d: event count differs" % [case, step])
+			for event in events_a:
+				var expected_pattern: String = str(event["enemy"].pattern)
+				var expected_shots: int = int(event["enemy"].shots)
+				if str(event["pattern"]) != expected_pattern or int(event["shots"]) != expected_shots:
+					failures.append("case %d step %d: event pattern mismatch" % [case, step])
 			if director_a.alive_count() != expected_alive:
 				failures.append("case %d step %d: alive_count mismatch" % [case, step])
 
@@ -82,6 +91,10 @@ func test_enemy_director_fuzz() -> void:
 			var snapshot_b: Array[Dictionary] = director_b.snapshot()
 			if snapshot_a.size() != director_a.alive_count():
 				failures.append("case %d step %d: snapshot size mismatch" % [case, step])
+			for enemy_data in snapshot_a:
+				var cell: Vector3i = enemy_data["cell"]
+				if cell.z < 0:
+					failures.append("case %d step %d: enemy past near plane" % [case, step])
 			if snapshot_a != snapshot_b:
 				failures.append("case %d step %d: snapshot order nondeterministic" % [case, step])
 			for i in range(1, snapshot_a.size()):

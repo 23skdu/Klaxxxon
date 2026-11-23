@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/main_game.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/presentation/trench_view.gd" id="2_trench"]
@@ -8,15 +8,22 @@
 [ext_resource type="Script" path="res://scripts/presentation/hud_view.gd" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/presentation/radar_view.gd" id="8_radar"]
 [ext_resource type="Script" path="res://scripts/presentation/screen_overlay.gd" id="7_overlay"]
+[ext_resource type="Script" path="res://scripts/presentation/battlefield_view.gd" id="9_battlefield"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
 
 [node name="TrenchView" type="Node2D" parent="."]
+z_index = -1
 script = ExtResource("2_trench")
 
 [node name="ShipView" type="Node2D" parent="."]
+z_index = 4
 script = ExtResource("3_ship")
+
+[node name="BattlefieldView" type="Node2D" parent="."]
+z_index = 3
+script = ExtResource("9_battlefield")
 
 [node name="DebugOverlay" type="Node2D" parent="."]
 script = ExtResource("5_debug")

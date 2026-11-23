@@ -1178,6 +1178,44 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("session.update_wave(FIXED_TICK)", source)
         self.assertNotIn("session.waves.update(FIXED_TICK)", source)
 
+    def test_main_game_uses_authored_levels_and_renders_combat(self) -> None:
+        source = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
+            encoding="utf-8"
+        )
+        scene = (REPO_ROOT / "scenes" / "main.tscn").read_text(encoding="utf-8")
+
+        self.assertIn('session.load_level("level_01")', source)
+        self.assertIn('event_type == "space_zone_complete"', source)
+        self.assertIn("session.advance_level()", source)
+        self.assertIn("battlefield_view.render(session)", source)
+        self.assertIn("battlefield_view.gd", scene)
+
+    def test_main_game_plays_resolved_sound_cues(self) -> None:
+        source = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
+            encoding="utf-8"
+        )
+        expected = {
+            "sfx_bump", "sfx_damage", "sfx_enemy_shot", "sfx_explosion",
+            "sfx_impact", "sfx_laser", "sfx_run_end", "sfx_spawn",
+            "sfx_warning", "sfx_wave_clear", "sfx_wave_start",
+        }
+        sfx_dir = REPO_ROOT / "assets" / "audio" / "sfx"
+
+        self.assertIn("sound_cues.resolve(events)", source)
+        self.assertIn("_play_sfx(str(cue.get(\"cue\", \"\"))", source)
+        self.assertEqual(
+            {path.stem for path in sfx_dir.glob("*.wav")}, expected
+        )
+
+    def test_settings_store_uses_crash_safe_temp_and_backup(self) -> None:
+        source = (REPO_ROOT / "scripts" / "core" / "settings_store.gd").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("temp_path", source)
+        self.assertIn("backup_path", source)
+        self.assertIn("DirAccess.rename_absolute(temp_path, path)", source)
+
 
 if __name__ == "__main__":
     unittest.main()

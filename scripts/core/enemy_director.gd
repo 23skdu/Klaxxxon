@@ -19,10 +19,17 @@ func spawn(descriptor: Dictionary) -> Enemy:
 	var arch: EnemyArchetypes = ArchetypesLib.new()
 	var base_hp: int = int(arch.get_archetype(kind).get("hp", 1))
 	var base_interval: float = float(arch.get_archetype(kind).get("fire_interval", 2.0))
+	var pattern: Dictionary = arch.get_archetype(kind)
 	var enemy: Enemy = Enemy.new(
 		kind,
-		Vector3i(int(descriptor.get("lane", 0)), int(descriptor.get("altitude", 0)), 0),
-		int(descriptor.get("hp", base_hp)))
+		Vector3i(
+			int(descriptor.get("lane", 0)),
+			int(descriptor.get("altitude", 0)),
+			maxi(int(descriptor.get("depth", 0)), 0)),
+		int(descriptor.get("hp", base_hp)),
+		str(descriptor.get("pattern", pattern.get("pattern", "single"))),
+		int(descriptor.get("shots", pattern.get("shots", 1))),
+		maxf(float(descriptor.get("speed", 0.0)), 0.0))
 	var interval: float = maxf(float(descriptor.get("fire_interval", base_interval)), 0.0)
 	enemy.reset_fire_timer(interval)
 	enemies.append(enemy)
@@ -39,11 +46,14 @@ func update(delta: float) -> Array[Dictionary]:
 		var enemy: Enemy = enemies[i]
 		if not enemy.alive:
 			continue
+		enemy.advance_movement(delta)
 		if enemy.advance(delta):
 			events.append({
 				"enemy": enemy,
 				"cell": enemy.cell,
 				"type": enemy.kind,
+				"pattern": enemy.pattern,
+				"shots": enemy.shots,
 			})
 			enemy.reset_fire_timer(_intervals[i])
 		keep_enemies.append(enemy)

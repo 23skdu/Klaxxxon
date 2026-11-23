@@ -7,17 +7,30 @@ extends Control
 
 const GAME_SCENE: String = "res://scenes/main.tscn"
 
+const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
+const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
+const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
+
 @onready var background: TextureRect = $Background
 @onready var start_prompt: Label = $StartPrompt
+
+var settings: AccessibilitySettings
+var settings_store: SettingsStore
+var menu_music: AudioStreamPlayer
 
 var _elapsed: float = 0.0
 var _version_label: Label
 
 
 func _ready() -> void:
-	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	start_prompt.text = "PRESS ENTER TO LAUNCH  |  S FOR SETTINGS"
+	settings_store = SettingsStoreLib.new()
+	settings = AccessibilityLib.new()
+	settings.load_dict(settings_store.load_settings())
+	_apply_settings()
+
+	# The raster backdrop contains the title and art in one texture, so the
+	# lettering is present on the first frame the background is drawn.
+	start_prompt.text = "ENTER  LAUNCH\nS  SETTINGS\nU  SPACEPORT"
 
 	_version_label = Label.new()
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -55,15 +68,48 @@ func _load_build_info() -> Dictionary:
 	return {}
 
 
+func _apply_settings() -> void:
+	## Apply persisted accessibility and audio preferences before menu input.
+	start_prompt.add_theme_font_size_override(
+		"font_size", int(round(16.0 * settings.ui_scale)))
+	get_tree().root.content_scale_factor = settings.ui_scale
+	if settings.colorblind_palette != "default":
+		background.modulate = Color(0.85, 0.95, 1.0, 1.0)
+	menu_music = AudioStreamPlayer.new()
+	add_child(menu_music)
+	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
+	var score_info: Dictionary = soundtrack.score_for("level_01")
+	if score_info.has("track"):
+		var stream: AudioStream = load(str(score_info["track"])) as AudioStream
+		if stream != null:
+			menu_music.stream = stream
+			menu_music.volume_db = _volume_db(
+				settings.music_volume * settings.master_volume)
+			menu_music.play()
+
+
+func _volume_db(linear: float) -> float:
+	if linear <= 0.001:
+		return -80.0
+	return linear_to_db(clampf(linear, 0.0, 1.0))
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
-	start_prompt.modulate.a = 0.35 + 0.65 * (0.5 + 0.5 * sin(_elapsed * 4.0))
+	if settings.reduced_motion:
+		start_prompt.modulate.a = 1.0
+	else:
+		start_prompt.modulate.a = 0.35 + 0.65 * (0.5 + 0.5 * sin(_elapsed * 4.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_S:
 			get_tree().change_scene_to_file("res://scenes/settings.tscn")
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_U:
+			get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("fire"):

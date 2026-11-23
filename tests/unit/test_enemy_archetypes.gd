@@ -31,6 +31,13 @@ func test_get_archetype() -> void:
 	var scout: Dictionary = arch.get_archetype("scout")
 	assert_eq(scout["hp"], 1)
 	assert_almost_eq(scout["fire_interval"], 2.0, 0.0001)
+	assert_eq(scout["pattern"], "single")
+	assert_eq(scout["shots"], 1)
+	assert_eq(arch.get_archetype("gunner")["pattern"], "burst")
+	assert_eq(arch.get_archetype("gunner")["shots"], 2)
+	assert_eq(arch.get_archetype("escort")["pattern"], "spread")
+	assert_eq(arch.get_archetype("boss")["pattern"], "sweep")
+	assert_eq(arch.get_archetype("space_bird")["pattern"], "dive")
 	# unknown falls back to scout
 	var unknown: Dictionary = arch.get_archetype("nope")
 	assert_eq(unknown, arch.get_archetype("scout"))
@@ -72,11 +79,13 @@ func test_movement_for() -> void:
 
 func test_apply_archetype() -> void:
 	var arch: EnemyArchetypes = ArchLib.new()
-	var base: Dictionary = arch.apply_archetype("scout", {"hp": 5, "fire_interval": 0.05, "speed": 0.0, "movement": "", "score": 50})
+	var base: Dictionary = arch.apply_archetype("scout", {"hp": 5, "fire_interval": 0.05, "speed": 0.0, "movement": "", "score": 50, "pattern": "", "shots": 0})
 	assert_eq(base["hp"], 5)
 	assert_almost_eq(base["fire_interval"], 0.1, 0.0001)
 	assert_almost_eq(base["speed"], 0.1, 0.0001)
 	assert_eq(base["movement"], "straight")
+	assert_eq(base["pattern"], "single")
+	assert_eq(base["shots"], 1)
 	assert_eq(base["score"], 50)
 	assert_eq(base["type"], "scout")
 	# defaults for unknown kind
