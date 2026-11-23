@@ -1,2 +1,78 @@
 # Klaxxxon
-Isometric (axonometric) space shooter game 
+
+An isometric (axonometric) space shooter inspired by Zaxxon, built with Godot 4.7.2 and GDScript.
+
+The player pilots a ship through a 3D-looking trench: change lateral position, altitude and forward depth,
+dodge walls and enemy fire, and clear waves of attackers. Rendering uses Godot's 2D pipeline with a pure
+axonometric projection, while all gameplay rules live in a headless, deterministic logic core.
+
+## Status
+
+Phase 0 (Foundation) is in progress. The repository currently contains the tested logic kernel,
+DevOps tooling and the living design/roadmap documents. It is not yet a playable game; see
+[docs/roadmap.md](docs/roadmap.md) for the implementation plan.
+
+## Requirements
+
+- Godot **4.7.2-stable** on `PATH` (as `godot` or `godot4`)
+- Python 3.10+ (`venv` is created automatically by `make deps-python`)
+- `curl` and `unzip` (used by `make deps` to install GUT 9.7.1)
+
+## Quick start
+
+```bash
+make deps          # install GUT into addons/gut/ (gitignored)
+make deps-python   # create venv/ and install Pillow + coverage
+make import        # import the Godot project
+make run           # launch the game
+make editor        # open the project in Godot
+```
+
+Run `make help` for the full target list.
+
+## Testing and verification
+
+```bash
+make test            # full GUT suite (unit + other suites) with orphan guard
+make test-unit       # GUT unit tests only
+make test-python     # Python tooling unit tests
+make check-coverage  # 100% GDScript public-API gate + 100% Python line coverage
+make check           # complete local gate (Godot, lint, docs, dead code, tests, coverage)
+make ci              # alias for check, used by GitHub Actions
+```
+
+Coverage has two explicit meanings in this project:
+
+- **GDScript core**: every public function in `scripts/core/` must have a correspondingly named GUT test
+  (`test_<function>`) in `tests/unit/`; `scripts/check_coverage.py` fails the build otherwise.
+- **Python tooling**: `coverage.py` must report 100% line coverage for `scripts/*.py` under
+  `tests/python/test_scripts.py`.
+
+The GUT post-run guard in `tests/gut_orphan_guard.gd` fails any run that leaks orphaned objects.
+
+## Project layout
+
+```text
+.
+├── docs/              # design.md and roadmap.md
+├── scenes/            # Godot scenes (main.tscn placeholder for Phase 0)
+├── scripts/
+│   ├── core/          # pure, headless gameplay logic (GDScript)
+│   └── *.py           # DevOps and verification utilities
+├── tests/
+│   ├── unit/          # GUT unit tests for scripts/core/
+│   └── python/        # unittest suite for scripts/*.py
+├── .githooks/         # optional pre-commit gate
+└── .github/workflows/ # CI
+```
+
+## Development workflow
+
+1. Read [docs/design.md](docs/design.md) for architecture and gameplay rules.
+2. Pick the next item in [docs/roadmap.md](docs/roadmap.md).
+3. Implement logic in `scripts/core/` with a matching GUT test; keep Node/UI code out of the core.
+4. Run `make check` before opening a pull request. Optionally install the hook with `make install-hooks`.
+
+## License
+
+Released into the public domain under the Unlicense; see [LICENSE](LICENSE).

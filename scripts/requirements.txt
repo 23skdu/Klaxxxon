@@ -1,0 +1,3 @@
+# Python utilities for asset verification, coverage gating, and dead-code checks.
+Pillow>=11
+coverage>=7

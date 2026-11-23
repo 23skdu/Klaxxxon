@@ -1,0 +1,401 @@
+# Klaxxxon - Implementation Roadmap
+
+**Version:** 0.1
+**Status:** Living plan, updated 2026-11-22
+**Owner:** TBD
+**Related document:** `docs/design.md`
+
+This is a living plan; dates and estimates will be revised as the foundation solidifies.
+**Phase 0 is intentionally a tested foundation and vertical-slice kernel, not a playable
+game.** No rendering, audio, or gameplay loop is expected until Phases 1 through 5. Only
+the pure-logic core modules named in the design are being implemented in Phase 0.
+
+## Status Legend
+
+| Marker | Meaning |
+| --- | --- |
+| `[x]` | Done and verified |
+| `[~]` | In progress |
+| `[ ]` | Planned, not started |
+| `[!]` | Blocked; see risk register or next actions |
+| `[-]` | Deferred out of current scope |
+
+Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel streams.
+
+## Milestone Overview
+
+| Phase | Name | Goal | Estimate | Gate | Status |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Foundation - CURRENT | Tested logic kernel, DevOps | M | `make check`, 100% coverage | In progress |
+| 1 | Projection & Movement | Trench, depth order, movement | M | Visual depth, movement tests | Planned |
+| 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Planned |
+| 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Planned |
+| 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Planned |
+| 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Planned |
+| 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | Planned |
+
+## Phase 0 - Foundation (CURRENT)
+
+**Goal.** Establish repository conventions, a pure-logic simulation kernel, and a
+verification pipeline that makes every later phase cheap to test. This phase produces a
+headless-tested library, not a game.
+
+### Phase 0 epics and tasks
+
+- [x] Create repository skeleton: `project.godot`, `README.md`, `docs/`, `assets/`
+- [x] Provide Makefile targets including `make check`, `make test`, `make test-unit`,
+  `make test-python`, `make check-coverage`, `make deadcode`, `make check-assets`,
+  `make lint`, `make lint-docs`, and `make build-web`
+- [x] Write `docs/design.md` and `docs/roadmap.md` as the shared specification
+- [x] Implement `IsoProjection` with projection, inverse, and depth-key helpers
+- [x] Implement `GridMovement` with discrete steps, bounds checks and facing
+- [x] Implement `ShipResources` for fuel, shield, and invulnerability
+- [x] Implement `Collision` with AABB overlap, point tests and ordered resolution
+- [x] Implement `Projectile` state and tick integration
+- [x] Implement `SeededRng` for reproducible draws
+- [x] Implement `WaveDirector` for config-driven spawn scheduling
+- [x] Implement `ScoreKeeper` for score, combo, and high score
+- [x] Implement `GameStateMachine` with the documented states and events
+- [x] Implement `LevelGrid` Phase 0 ASCII wall parsing
+- [x] Implement `GameSession` to orchestrate a headless tick
+- [x] Add GUT 9.7.1 unit tests under `tests/unit/` named `test_<script_name>.gd`,
+  one test method per public function named `test_<function_name>`
+- [x] Add Python DevOps tooling under `scripts/*.py` with `unittest` coverage in
+  `tests/python/test_scripts.py`
+- [x] Add `tests/gut_orphan_guard.gd` as the GUT post-run guard
+- [x] Wire GitHub Actions CI to mirror `make check`
+- [x] Confirm `make deps` installs GUT into gitignored `addons/gut/`
+- [x] Run a full cold-clone verification of `make check`
+
+### Phase 0 deliverables
+
+- Eleven core classes with `class_name` declarations under `scripts/core/`
+- A GUT unit suite covering every public core function
+- Python verification scripts with a 100% `coverage.py` gate
+- This design and roadmap pair
+- CI workflow that fails on any broken gate
+
+### Phase 0 acceptance criteria
+
+- All core classes are pure logic: no scene tree dependence, no rendering calls.
+- `make test-unit` passes headlessly with the orphan guard attached.
+- `make check-coverage` reports 100% for the public core API and Python scripts.
+- `make check` passes from a clean clone after `make deps` (Python deps are installed
+  automatically by the gate).
+- No orphaned objects or nodes are reported after the GUT suite.
+
+### Phase 0 test gates
+
+- `make test-unit`, `make test-python`, `make check-coverage`, `make deadcode`,
+  `make check-orphans`, `make lint`, `make lint-docs`.
+
+### Phase 0 dependencies
+
+- None; this is the starting phase.
+
+### Phase 0 estimate
+
+- `M` (in progress by a parallel worker for the core modules and tests).
+
+## Phase 1 - Projection & Movement
+
+**Goal.** Put the ship and trench on screen and make discrete axonometric movement feel
+correct, using Phase 0 logic unchanged.
+
+### Phase 1 epics and tasks
+
+- [ ] Create the main game scene and a thin presentation adapter around core state
+- [ ] Render floor diamonds and trench walls from grid cells using `IsoProjection`
+- [ ] Implement painter-depth sorting with the `(x + z) * 1000 + y` key
+- [ ] Add camera follow, forward lookahead, altitude framing, and clamping
+- [ ] Add an input intent layer for keyboard and gamepad; no raw inputs in rules
+- [ ] Connect `GridMovement` requests to ship visuals with tick-alpha interpolation
+- [ ] Add a debug overlay for grid cells, depth keys, and tick counters
+
+### Phase 1 deliverables
+
+- Navigable trench demo with visible lane and altitude changes
+- Camera and depth-sorting behavior matching the design document
+- Debug visualization useful for later regression checks
+
+### Phase 1 acceptance criteria
+
+- A ship at `(1, 1, 2)` projects to `(-32, 24)` with default constants.
+- Depth order is stable for equal keys and correct across lane and altitude changes.
+- Movement never enters a blocked cell and respects the input cooldown.
+- Frame rate changes do not alter grid state for the same input sequence.
+
+### Phase 1 test gates
+
+- `make test`, `make deadcode`, manual headless smoke run, visual depth checklist.
+
+### Phase 1 dependencies
+
+- Phase 0 complete; placeholder art assets sufficient to read lanes and altitudes.
+
+### Phase 1 estimate
+
+- `M`.
+
+## Phase 2 - Combat & Collision
+
+**Goal.** Add deterministic shooting, grid collision, and the resource pressure that
+makes movement choices matter.
+
+### Phase 2 epics and tasks
+
+- [ ] Wire `Projectile` spawning and tick integration into the fixed loop
+- [ ] Implement swept projectile collision against grid cells
+- [ ] Implement ship collision with walls and the fixed per-tick resolution order
+- [ ] Add shield loss, invulnerability ticks, and destruction handling
+- [ ] Add fuel drain, boost cost, drift at zero fuel, and basic fuel recovery
+- [ ] Add pooled projectile visuals and impact feedback without logic side effects
+- [ ] Emit typed gameplay events for presentation and audio
+
+### Phase 2 deliverables
+
+- Working fire, hit, damage, and resource systems
+- Projectile pooling and event stream
+- Unit tests for every collision and resource branch
+
+### Phase 2 acceptance criteria
+
+- Fast projectiles cannot skip a cell in one tick.
+- Invulnerability suppresses repeated damage from the same contact window.
+- The documented resolution order is observable in unit tests.
+- Combat state is identical for identical seeds and inputs.
+
+### Phase 2 test gates
+
+- `make test-unit`, `make check-coverage`, `make check-orphans`, replay comparison.
+
+### Phase 2 dependencies
+
+- Phase 1 presentation adapter and camera.
+
+### Phase 2 estimate
+
+- `M`.
+
+## Phase 3 - Enemies & Waves
+
+**Goal.** Fill the trench with readable, seeded opposition and a working score loop.
+
+### Phase 3 epics and tasks
+
+- [ ] Implement scout, gunner, escort, and boss placeholder behaviors from config
+- [ ] Connect `WaveDirector` scheduling and validation to live spawns
+- [ ] Add enemy firing patterns with deterministic timers
+- [ ] Implement combo scoring, wave bonuses, and high score persistence
+- [ ] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
+- [ ] Add enemy health, death effects, and score popups in presentation only
+- [ ] Add seeded replay test harness for wave determinism
+
+### Phase 3 deliverables
+
+- Multiple playable waves with archetype variety
+- Score, combo, and high score systems
+- Boss placeholder usable for sorting and footprint validation
+
+### Phase 3 acceptance criteria
+
+- Two runs with the same seed and input script produce identical final state hashes.
+- Every spawn cell is validated against level geometry.
+- Combos reset on damage and respect the configured window and cap.
+- Wave clear and victory transitions follow the state table exactly.
+
+### Phase 3 test gates
+
+- `make test`, `make check-coverage`, seeded replay regression suite.
+
+### Phase 3 dependencies
+
+- Phase 2 combat and collision.
+
+### Phase 3 estimate
+
+- `L`.
+
+## Phase 4 - Levels & Hazards
+
+**Goal.** Replace placeholder geometry with authored, validated ASCII levels and hazards.
+
+### Phase 4 epics and tasks
+
+- [ ] Finalize `LevelGrid` parsing for all legend characters and altitude layers
+- [ ] Author a first full level and one alternate route
+- [ ] Add static walls, low and high walls, mines, and timed gates
+- [ ] Add pickups with spawn validation and TTL handling
+- [ ] Add level end conditions and wave-to-level handoff
+- [ ] Add parser error reporting and editor-facing validation feedback
+
+### Phase 4 deliverables
+
+- At least two complete level layouts
+- Hazard and pickup systems driven by data
+- Documented, frozen ASCII legend
+
+### Phase 4 acceptance criteria
+
+- Unequal row lengths, unknown characters, and missing player spawns are rejected.
+- No enemy or pickup spawns inside blocked cells.
+- Timed gates follow a deterministic phase visible in tests.
+- All levels are completable with the tuned ship speed and fuel budget.
+
+### Phase 4 test gates
+
+- `make test-unit`, `make check-assets`, `make check-coverage`, level validation script.
+
+### Phase 4 dependencies
+
+- Phase 3 wave system and scoring.
+
+### Phase 4 estimate
+
+- `M`.
+
+## Phase 5 - Presentation & UX
+
+**Goal.** Turn the systems demo into an arcade game with a complete, accessible front end.
+
+### Phase 5 epics and tasks
+
+- [ ] Build BOOT, MENU, PAUSED, GAME_OVER, and VICTORY screens
+- [ ] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
+- [ ] Add radar showing enemy lane and altitude
+- [ ] Add original or freely licensed music and effects with separate volume controls
+- [ ] Establish final palette, sprite silhouettes, shadows, and parallax layers
+- [ ] Implement accessibility options: remapping, colorblind palettes, reduced motion,
+      assist speed, captions, and UI scaling
+- [ ] Add settings persistence and apply before MENU
+
+### Phase 5 deliverables
+
+- Complete screen flow and HUD
+- Audio and visual package with documented licenses
+- Accessibility settings screen
+
+### Phase 5 acceptance criteria
+
+- Every state in the transition table is reachable and testable.
+- No critical information is conveyed by color alone.
+- Reduced-motion mode removes flashing and screen shake.
+- All audio cues have visual counterparts.
+- `make lint-docs` and asset checks pass with final assets.
+
+### Phase 5 test gates
+
+- `make check`, manual UX walkthrough, accessibility checklist review.
+
+### Phase 5 dependencies
+
+- Phases 1 through 4 complete.
+
+### Phase 5 estimate
+
+- `L`.
+
+## Phase 6 - Release Hardening
+
+**Goal.** Ship reliable builds for desktop and, if time permits, Web.
+
+### Phase 6 epics and tasks
+
+- [ ] Tune difficulty curves and fuel economy with playtest data
+- [ ] Profile headless and rendered performance; confirm fixed-tick stability
+- [ ] Produce Linux, Windows, and macOS exports with `make` targets
+- [ ] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
+- [ ] Add crash-safe settings and high score saving
+- [ ] Finalize README, controls documentation, and release notes
+- [ ] Run a cold-clone CI rehearsal and a release candidate checklist
+
+### Phase 6 deliverables
+
+- Desktop release artifacts for three platforms
+- Optional Web build if the stretch goal is met
+- Final documentation and release notes
+
+### Phase 6 acceptance criteria
+
+- `make check` and CI are green on the release commit.
+- Each desktop build launches and completes a full wave.
+- No orphan, dead-code, or coverage exceptions are present.
+- Web build, if shipped, passes a manual audio and input check.
+
+### Phase 6 test gates
+
+- `make check`, `make build-linux`, `make build-windows`, `make build-macos`,
+  optional `make build-web`.
+
+### Phase 6 dependencies
+
+- Phase 5 complete; export templates installed via `make templates`.
+
+### Phase 6 estimate
+
+- `L` (Web excluded from the base estimate).
+
+## Cross-Cutting Concerns
+
+### Phase 6 testing and CI
+
+- Every public core function gets a `test_<function_name>` method before the phase is
+  called done.
+- Coverage gates are non-negotiable: 100% for public core APIs and Python scripts.
+- GUT runs headlessly with `tests/gut_orphan_guard.gd` attached.
+- GitHub Actions mirrors `make check`; local and CI results must agree.
+- Determinism tests use fixed seeds and recorded input scripts.
+
+### Phase 6 Documentation
+
+- `docs/design.md` is the authority for rules and formats; update it in the same change
+  as any rule modification.
+- This roadmap records status and decisions; do not let checkboxes drift from reality.
+- Keep Markdown ATX headings, blank lines around lists and tables, fenced blocks with
+  language tags, and lines near 120 characters or fewer.
+
+### Phase 6 Accessibility
+
+- Accessibility is designed in Phase 0 interfaces and verified in Phase 5, not bolted
+  on at release.
+- All input goes through the intent layer so remapping remains possible.
+- All feedback has at least two channels: visual, audio, or text.
+
+## Decision Log
+
+| Date | Decision | Rationale |
+| --- | --- | --- |
+| 2026-11-22 | Godot 4.7.2 with 2D axonometric renderer | Deterministic, fast iteration |
+| 2026-11-22 | Pure-logic core separate from presentation | Isolated headless testing |
+| 2026-11-22 | Use integer grid cells with a fixed 1/60 second tick | Reproducible simulation across hardware |
+| 2026-11-22 | Tiles 32x16, vertical step 24 | Classic Zaxxon proportions |
+| 2026-11-22 | Sort with `(x + z) * 1000 + y` ascending | Integer-stable far-to-near painter ordering |
+| 2026-11-22 | GUT 9.7.1, gitignored via `make deps` | Clean clones, pinned version |
+| 2026-11-22 | Require 100% public API and Python coverage | Keeps the pure-logic boundary honest |
+| 2026-11-22 | Use seeded RNG for all variation | Required for replay and regression testing |
+| 2026-11-22 | Define six states and seven events | Covers full run flow without state explosion |
+| 2026-11-22 | Treat Web as a stretch goal | Desktop quality takes priority |
+
+## Risk Register
+
+| ID | Risk | Impact | Likelihood | Mitigation | Owner |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Core module work exceeds Phase 0 | High | Medium | Keep scope to eleven named classes; defer helpers | TBD |
+| R2 | Coverage gate creates churn | Medium | Medium | Write tests alongside functions, not after | TBD |
+| R3 | Depth sorting looks wrong in motion | High | Medium | Debug overlay plus early visual playtest in Phase 1 | TBD |
+| R4 | Fuel tuning makes levels unfair | Medium | Medium | Spreadsheet tuning and seeded replay checks | TBD |
+| R5 | CI diverges from local `make check` | Medium | Low | CI calls the same target; rehearsal in Phase 6 | TBD |
+| R6 | Web audio or threading issues | Low | Medium | Keep Web isolated and optional | TBD |
+| R7 | Stale template strings in tooling | Low | High | Audit Makefile before release | TBD |
+| R8 | Scope creep into full boss or campaign | High | Medium | Enforce non-goals in design document | TBD |
+
+## Next Actions
+
+1. Finish the ten core classes in `scripts/core/` with their GUT unit tests.
+2. Add the Python verification scripts and `tests/python/test_scripts.py` coverage gate.
+3. Add `tests/gut_orphan_guard.gd` and confirm `make test-unit` runs with the guard.
+4. Run `make deps`, then `make check`, and fix any gate failures before starting Phase 1.
+5. Add the GitHub Actions workflow that calls `make check`.
+6. Audit the Makefile for stale project labels and export names before release work.
+7. Create the minimum placeholder trench art needed for the Phase 1 visual checkpoint.
+8. Review this roadmap at the end of Phase 0 and re-estimate Phases 1 through 6.

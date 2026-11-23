@@ -1,0 +1,504 @@
+# Klaxxxon - Game and Technical Design Document
+
+**Version:** 0.1 (draft)
+**Status:** Approved for Phase 0; gameplay features are planned, not shipped
+**Date:** 2026-11-22
+**Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
+**Targets:** Linux, Windows, macOS; Web as a stretch goal
+
+## 1. Executive Summary
+
+Klaxxxon is a wave-based arcade shooter in the tradition of Zaxxon. The player pilots a
+ship down an axonometric space trench, strafing and changing altitude while forward
+motion is automatic. Success comes from reading depth, threading gaps in armored walls,
+shooting waves of defenders, and managing a finite fuel and shield budget.
+
+The project separates a deterministic pure-logic core from Godot presentation. All rules
+live in `scripts/core/` as `RefCounted` or static GDScript classes with `class_name`.
+Scenes, sprites, sound, and input only translate intentions into logic calls and state
+back into visuals. Fast headless GUT 9.7.1 tests carry a 100% public API coverage gate.
+
+Phase 0, currently in progress, is a tested foundation kernel, not a playable game.
+
+## 2. Design Pillars
+
+1. **Readable depth.** The player must always know which lane and altitude an object
+   occupies. Shading and depth order are gameplay information.
+2. **Deliberate motion.** Movement is discrete and committed; collisions are fair.
+3. **Deterministic arcade.** A seed and input sequence always produce the same run.
+4. **Logic without a scene tree.** Rules are testable without rendering or physics.
+5. **Short loops, long mastery.** Runs last minutes; depth comes from combos, risky
+   routes, and resource management rather than grinding.
+
+## 3. Target Audience
+
+- Players with nostalgia for 1980s arcade shooters.
+- Fans of tactical arcade action who prefer precision to twitch aim.
+- Speedrunners and score chasers who value reproducible runs.
+- Accessibility-conscious players needing remapping or reduced motion.
+
+Non-targets: narrative campaigns, open-world exploration, and console-first play.
+
+## 4. Core Gameplay Loop
+
+1. Launch into a wave: the ship advances automatically along `+z`.
+2. Read the trench: walls, gaps, mines, and formations at several altitudes.
+3. Choose lane (`x`) and altitude (`y`) in discrete steps; avoid or shoot threats.
+4. Spend fuel on forward progress and boosts; collect pickups to replenish it.
+5. Clear the wave for a bonus; combo multipliers reward sustained accuracy.
+6. On death, record the high score and restart; after the last wave, reach VICTORY.
+
+Failure states: shield loss destroys the ship; empty fuel forces a drift; walls cost shield.
+
+## 5. Controls
+
+Keyboard is the reference scheme; gamepad actions are equivalent.
+
+| Action | Keyboard | Gamepad | Notes |
+| --- | --- | --- | --- |
+| Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press |
+| Climb / dive | W / S or arrows | Stick up / down or D-pad | One altitude step per press |
+| Fire | Space or J | Right trigger / A | Held for repeated shots |
+| Thrust / brake | Shift or E / Q | B / shoulder | Forward/backward step, fuel cost |
+| Bomb | K | B + A | Screen-clearing secondary (Phase 2) |
+| Pause | Escape or P | Start | Toggle PLAYING and PAUSED |
+| Resolve / select | Enter | A | Menus, GAME_OVER, VICTORY |
+
+All bindings feed an intent layer; no game rule reads a raw key directly.
+
+## 6. Coordinate System and Projection
+
+### 6.1 World grid
+
+Simulation uses `Vector3(x, y, z)` on an integer grid: lane, altitude (0 to 3), forward
+distance. Logic and collision use discrete cells; visuals interpolate with tick alpha.
+
+### 6.2 Projection math
+
+```gdscript
+const TILE_HALF_WIDTH := 32.0
+const TILE_HALF_HEIGHT := 16.0
+const TILE_VERTICAL := 24.0
+
+static func project(cell: Vector3) -> Vector2:
+    var screen_x := (cell.x - cell.z) * TILE_HALF_WIDTH
+    var screen_y := (cell.x + cell.z) * TILE_HALF_HEIGHT - cell.y * TILE_VERTICAL
+    return Vector2(screen_x, screen_y)
+```
+
+| Constant | Default | Purpose |
+| --- | --- | --- |
+| `TILE_HALF_WIDTH` | 32 | Half width of a floor tile in pixels |
+| `TILE_HALF_HEIGHT` | 16 | Half height of a floor tile in pixels |
+| `TILE_VERTICAL` | 24 | Screen pixels per altitude step |
+
+A step in `+x` moves right and down; `+z` moves left and down; altitude moves straight
+up. Example: `(1, 1, 2)` projects to `(-32, 24)`: `x = (1-2)*32`, `y = (1+2)*16 - 24`.
+
+### 6.3 Depth sorting
+
+Painter order uses one integer key, sorted ascending (far to near):
+
+```gdscript
+static func depth_key(cell: Vector3) -> float:
+    return (cell.x + cell.z) * 1000.0 + cell.y
+```
+
+The `x + z` term is camera depth; `y` breaks ties so higher objects paint first at the
+same ground cell. A fixed multiplier on grid cells keeps sorting deterministic. The
+presentation layer applies the key to tiles, hazards, enemies, projectiles, and player.
+Sorting is stable when keys match.
+
+## 7. Camera Behavior
+
+- Follow the player's projected position with about six `z` cells of forward lookahead.
+- Smoothing is presentation-only and frame-rate independent; it never mutates logic.
+- Vertical framing tracks altitude with a clamped offset to keep the trench in view.
+- Bounds come from the active `LevelGrid`, clamped to trench edges.
+- Parallax starfield and dust sell depth without affecting gameplay coordinates.
+- Inverse projection serves debug overlays; the ship always aims along `+z`.
+
+## 8. Entity Model
+
+Scene nodes hold references to logic objects but never own authoritative state.
+
+| Entity | Key fields | Owner |
+| --- | --- | --- |
+| Player | `cell`, `prev_cell`, `speed`, `shield`, `fuel`, `invuln_ticks` | `GameStateMachine` |
+| Enemy | `kind`, `cell`, `behavior`, `hp`, `fire_timer`, `score_value` | `WaveDirector` |
+| Projectile | `cell`, `velocity`, `team`, `damage`, `ttl_ticks` | Presentation pool, logic data |
+| Hazard | `kind`, `cell`, `active_ticks`, `phase` | `LevelGrid` / wave config |
+| Pickup | `kind`, `cell`, `value`, `ttl_ticks` | `WaveDirector` |
+| Wall cell | Blocking flag, armor class | `LevelGrid` |
+
+Lifecycle: spawn at a validated cell, simulate one tick, resolve collisions in fixed
+order, then remove when dead, behind the player, or expired. Pooling avoids allocation
+spikes, but pooled objects reset from logic data on every reuse.
+
+## 9. Movement Rules
+
+- One simulation tick is a fixed `1/60` second step; movement is expressed in cells.
+- Forward `z` uses a subcell accumulator: whole units promote the ship one `z` cell.
+- Lateral and altitude moves are discrete requests consumed once per tick with a
+  cooldown, so a held key cannot teleport the ship.
+- A move commits only if the destination cell is not blocked by `LevelGrid`.
+- Boost multiplies the forward accumulator and fuel drain for a limited duration.
+- Reaching the level end triggers wave-clear handling instead of clamping the ship.
+- Visual position is `lerp(prev_cell, cell, alpha)`; logic never uses that value.
+
+## 10. Combat and Projectiles
+
+- The player fires along `+z` from the current `x` and `y`.
+- `Projectile` holds team, damage, cells-per-tick velocity, and TTL in ticks; both teams
+  share one shape so resolution stays symmetric.
+- Scouts die in one hit; armored enemies need two or more.
+- Enemy shots aim at the player's cell when fired, then follow a fixed vector. No homing.
+- Fire rate uses a tick cooldown, so it is frame-rate independent.
+- Projectiles vanish on hit, TTL expiry, or leaving level bounds.
+- No friendly fire between enemies; player shots cannot hit the player.
+
+## 11. Collision Model
+
+- Collision is grid-based; archetypes may declare larger integer half-extents.
+- Wall checks use the destination cell; fast projectiles get a swept cell check.
+- Per-tick order is fixed: movement, wall check, projectile integration, projectile
+  hits, hazard contact, pickup collection, cleanup.
+- Wall or hazard contact costs shield, grants brief invulnerability, and pushes the ship
+  back one `z` cell if space permits.
+- Hits during invulnerability are ignored; timers decrement once per tick.
+- Collision only reports events. Sound, particles, and scenes react in presentation.
+
+## 12. Fuel, Shield, and Hazards
+
+`ShipResources` owns budgets and transitions:
+
+- Fuel is finite; forward motion drains a fixed amount per cell, boost drains more.
+  Climbing and firing may carry a smaller cost.
+- At zero fuel, speed drops to a drift. Fuel pickups restore a capped amount.
+- Shield absorbs damage; each unblocked hit removes points, and zero emits `DIE`.
+- After a hit, an invulnerability window measured in ticks is handled entirely in logic.
+- Hazards: static walls, destructible armor, mines, and timed energy gates that toggle
+  on a deterministic phase.
+
+## 13. Enemy Archetypes
+
+| Archetype | Behavior | Fire pattern | Score | Notes |
+| --- | --- | --- | --- | --- |
+| Scout | Holds lane, drifts slowly | Rare single shot | 100 | One hit |
+| Gunner | Holds position, aims | Timed aimed shot | 200 | Teaches evasion |
+| Escort | Weaves between lanes | Two-shot burst | 300 | Needs route planning |
+| Boss placeholder | Multi-cell, slow | Telegraph then spread | 2000 | Single pattern in v1 |
+
+Speed, hp, fire interval, score, and allowed lanes and altitudes are wave config data,
+not branching simulation code. The boss placeholder validates sorting and multi-cell
+collision before a full encounter is authored.
+
+## 14. Wave Director Rules
+
+- `WaveDirector` reads config and emits spawn, pickup, and wave-state events.
+- A group declares count, interval, types, lanes, altitudes, and speed, plus optional
+  hazard and pickup directives.
+- Spawns are scheduled in ticks. `SeededRng` selects only among declared options.
+- Lane and altitude choices are validated against `LevelGrid` geometry.
+- A wave is clear when all spawns happened and no enemies remain.
+- Clearing grants a bonus and advances; the last wave emits `WIN`.
+- Identical seed, config, and tick sequence yield identical waves.
+
+## 15. Level Structure and ASCII Levels
+
+`LevelGrid` parses ASCII rows into blocked cells. Each row is one `z` slice, each
+character one lateral `x` cell; separate layers define altitude occupancy. The Phase 0
+implementation supports only `#` (solid) and `.` (open) in `layers[z][y][x]`; the richer
+glyph set below is the Phase 4 target.
+
+| Character | Meaning |
+| --- | --- |
+| `.` | Open space |
+| `#` | Solid wall, blocks all altitudes |
+| `/` | Low wall, altitude 0 only |
+| `^` | High wall, altitudes 2 and 3 |
+| `M` | Mine hazard |
+| `G` | Timed gate |
+| `P` | Player spawn |
+| `X` | Enemy spawn marker |
+
+Example layer for altitude 0:
+
+```text
+####....#....####
+#....M..#..X...##
+#..P............#
+####.........####
+```
+
+Parsing rules:
+
+- Rows run front to back; row index is `z`, and rows in a layer must have equal length.
+- Layers are cross-validated so a solid wall is not hidden by an open layer.
+- Exactly one `P` is required; `X` cells are suggestions the director may relocate.
+- Unknown characters are rejected, not treated as open space.
+
+## 16. Scoring, Combo, and Pickups
+
+- Kills award the archetype `score_value`.
+- Consecutive kills raise a multiplier in steps up to `x5`; damage or a lapsed window
+  resets it to `x1`.
+- Wave clear and no-damage bonuses are awarded at wave end.
+- Pickups: fuel canister, shield cell, score chip, brief rapid-fire token.
+- `ScoreKeeper` owns score, multiplier, combo timer, and high score; high score is saved
+  to `user://` by a presentation-layer save helper.
+- Events carry computed values so HUD and audio never recompute rules.
+
+## 17. HUD and UX
+
+| State | Screen | Primary actions |
+| --- | --- | --- |
+| BOOT | Splash | Auto-advance to MENU |
+| MENU | Title and options | Start, options, quit |
+| PLAYING | Game HUD | Fire, move, boost, pause |
+| PAUSED | Overlay | Resume, restart, quit to menu |
+| GAME_OVER | Results | Restart, quit to menu |
+| VICTORY | Results | Restart, quit to menu |
+
+HUD shows score and multiplier, high score, shield, fuel, wave number, enemies left, and
+a compact lane/altitude radar. Callouts are short and never obscure the trench center.
+Menus support keyboard and gamepad with a clearly outlined selection.
+
+## 18. Audio Direction
+
+- Low synth pulse and sparse percussion intensify with the combo multiplier.
+- Distinct cues: fire, hit, shield break, pickup, scrape, wave clear, death, victory.
+- Panning follows projected `x`; no free-form 3D audio is required.
+- Separate music and SFX volume controls; Web audio unlocks on a menu user gesture.
+- Original or freely licensed material only; no third-party tracks in v1.
+
+## 19. Visual Art Direction
+
+- Palette: navy void, cyan trench lights, amber hazards, magenta enemies, white shots.
+- Stacked floor diamonds and shaded wall faces, with near faces brighter than far.
+- Compact silhouettes and altitude-dependent floor shadows make lanes readable.
+- Parallax stars, dust, and boost streaks add depth without changing coordinates.
+- Effects are short and geometric; hazards telegraph at least one tick ahead.
+
+## 20. Accessibility Options
+
+- Remappable keyboard and gamepad bindings, including one-handed presets.
+- Adjustable assist speed and input cooldown; hold-to-fire option.
+- Colorblind palettes plus shape coding for hazards and enemy types.
+- Reduced motion: no shake, no flashing, minimal parallax.
+- Captions and visual indicators for every audio cue.
+- UI scale and font size controls; settings apply before BOOT completes.
+
+## 21. Technical Architecture
+
+### 21.1 Intended file tree
+
+```text
+Klaxxxon/
+  project.godot
+  Makefile
+  README.md
+  docs/
+    design.md
+    roadmap.md
+  scripts/
+    core/
+      iso_projection.gd       # IsoProjection
+      grid_movement.gd        # GridMovement
+      ship_resources.gd       # ShipResources
+      collision.gd            # Collision
+      projectile.gd           # Projectile
+      seeded_rng.gd           # SeededRng
+      wave_director.gd        # WaveDirector
+      score_keeper.gd         # ScoreKeeper
+      game_state_machine.gd   # GameStateMachine
+      level_grid.gd           # LevelGrid
+      game_session.gd         # GameSession (core-loop orchestration)
+    *.py                     # DevOps and verification tooling
+  tests/
+    unit/test_<script_name>.gd
+    python/test_scripts.py
+    gut_orphan_guard.gd
+  addons/gut/                 # Installed by make deps, gitignored
+  assets/                     # Art and audio
+```
+
+Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` with
+`test_<function_name>` methods.
+
+### 21.2 Responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| `IsoProjection` | Projection, inverse projection, depth keys |
+| `GridMovement` | Cell stepping, bounds checks, facing, Manhattan distance |
+| `ShipResources` | Fuel, shield, invulnerability, resource events |
+| `Collision` | AABB overlap, point tests, ordered hit resolution |
+| `Projectile` | Projectile state, integration, TTL |
+| `SeededRng` | Reproducible draws from a seed |
+| `WaveDirector` | Config parsing, spawn scheduling, wave state |
+| `ScoreKeeper` | Score, combo, multiplier, high score |
+| `GameStateMachine` | States, legal transitions, event dispatch |
+| `LevelGrid` | ASCII parsing, blocked cells, hazard metadata (hazards planned for Phase 4) |
+| `GameSession` | Owns the other core objects, exposes `tick`/`fire`/`end_run` |
+| Presentation scenes | Input, rendering, audio, camera, HUD, transitions |
+| Python tooling | Coverage, dead-code, asset and build verification |
+
+Dependencies point inward: core never references scenes, nodes, or rendering.
+
+### 21.3 Fixed tick loop
+
+```gdscript
+const TICK_SECONDS := 1.0 / 60.0
+const MAX_STEPS_PER_FRAME := 5
+
+func _physics_process(delta: float) -> void:
+    accumulator += minf(delta, TICK_SECONDS * MAX_STEPS_PER_FRAME)
+    var steps := 0
+    while accumulator >= TICK_SECONDS and steps < MAX_STEPS_PER_FRAME:
+        input.consume_intents()
+        simulation.step(TICK_SECONDS)
+        accumulator -= TICK_SECONDS
+        steps += 1
+    presentation.render(accumulator / TICK_SECONDS)
+```
+
+Simulation advances only in `step`; rendering and camera smoothing interpolate but never
+mutate logic. The step cap prevents spiral-of-death behavior after a stall.
+
+### 21.4 Determinism rules
+
+- No `randf`, `randi`, or clock calls in core; variation comes from `SeededRng`.
+- No floating-point world position; subcell accumulators use integers or fixed point.
+- Entity iteration is stable, with spawn sequence as tie-breaker.
+- Transitions and collisions execute in a documented order.
+- Core has no dependency on frame rate, refresh rate, or resolution.
+
+### 21.5 State machine transitions
+
+| From | Event | To | Side effects |
+| --- | --- | --- | --- |
+| BOOT | READY | MENU | Load settings, build title screen |
+| MENU | START | PLAYING | Reset run, seed RNG, load first wave |
+| MENU | QUIT_TO_MENU | MENU | No-op, uniform handling |
+| PLAYING | PAUSE | PAUSED | Suspend simulation ticks |
+| PLAYING | DIE | GAME_OVER | Persist score, show results |
+| PLAYING | WIN | VICTORY | Persist score, show results |
+| PAUSED | RESUME | PLAYING | Resume simulation ticks |
+| PAUSED | RESTART | PLAYING | Reset run with chosen seed |
+| PAUSED | QUIT_TO_MENU | MENU | Discard run, unload level |
+| GAME_OVER | RESTART | PLAYING | Reset run |
+| GAME_OVER | QUIT_TO_MENU | MENU | Discard run |
+| VICTORY | RESTART | PLAYING | Reset run |
+| VICTORY | QUIT_TO_MENU | MENU | Discard run |
+
+Illegal transitions are rejected and logged in debug builds; state never mutates.
+
+## 22. Data Formats
+
+### 22.1 Wave config
+
+```json
+{
+  "id": "wave_01",
+  "seed": 1337,
+  "groups": [
+    {
+      "type": "scout",
+      "count": 8,
+      "interval_ticks": 45,
+      "lanes": [0, 2, 4],
+      "altitudes": [0, 1],
+      "speed": 2,
+      "start_z": 40
+    },
+    {
+      "type": "gunner",
+      "count": 3,
+      "interval_ticks": 90,
+      "lanes": [1, 3],
+      "altitudes": [2],
+      "speed": 1,
+      "start_z": 70
+    }
+  ],
+  "pickups": [
+    { "kind": "fuel", "z": 30, "lane": 2, "altitude": 0 }
+  ]
+}
+```
+
+### 22.2 ASCII level sample
+
+```text
+layer 0
+####....#....####
+#....M..#..X...##
+#..P............#
+####.........####
+layer 1
+####.........####
+#.../.........X.#
+#................#
+####...G......####
+```
+
+### 22.3 Interpolation
+
+Tick alpha drives only `visual_cell = lerp(prev_cell, cell, alpha)`; depth keys use the
+discrete cell.
+
+## 23. Testing Strategy
+
+- GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps`.
+- Unit tests live in `tests/unit/` as `test_<script_name>.gd`, with one
+  `test_<function_name>` method per public function and extra edge-case methods.
+- `make check-coverage` requires 100% of public core APIs.
+- Python DevOps scripts use `unittest` in `tests/python/test_scripts.py` and a 100%
+  `coverage.py` gate.
+- `tests/gut_orphan_guard.gd` runs as the GUT post-run guard and fails on any orphan.
+- `make check` aggregates lint, dead-code, coverage, assets, Python tests, and
+  orphan-guarded GUT tests; GitHub Actions mirrors it.
+- Key commands: `make test-unit`, `make test`, `make test-python`, `make check-coverage`,
+  `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`, `make build-web`.
+- Planned regression tests replay a seed and input script and compare final state hashes.
+
+## 24. Non-Goals and Out of Scope
+
+- No 3D physics, perspective camera, or camera rotation.
+- No free aiming or twin-stick controls in v1.
+- No multiplayer, online leaderboards, or user-generated levels.
+- No narrative campaign, dialogue, or cutscenes.
+- No mobile or console certification; Web is a stretch goal.
+- No procedural levels: waves are seeded but authored.
+- No full boss encounter in v1, only the placeholder archetype.
+
+## 25. Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Depth reads ambiguously | Unfair play | Shading, shadows, keys, playtest tuning |
+| Fixed-tick drift on slow hardware | Non-determinism | Capped steps, integer subcells |
+| Coverage gate slows work | Schedule pressure | Tests alongside each function |
+| GUT missing in fresh clone | Tests cannot run | `make deps`, documented gitignore |
+| Web export quirks | Stretch goal slips | Isolate Web; verify late with `make build-web` |
+| Core/presentation coupling | Testability lost | Inward dependencies, review, dead-code scan |
+| ASCII format changes mid-production | Rework | Freeze parser and legend in Phase 4 tests |
+
+## 26. Definition of Done
+
+1. Public logic is covered by tests named to the API convention.
+2. `make check` passes locally and in CI, including coverage and orphans.
+3. Presentation code contains no duplicate game rules.
+4. The relevant design section and roadmap checkbox are updated.
+5. The change is verified headlessly and in the Godot editor.
+6. New assets pass `make check-assets` and document source and license.
+7. Color, motion, and input accessibility implications are reviewed.
+
+## 27. References
+
+- Zaxxon (1982), Sega: reference for axonometric trench flight and altitude.
+- Godot 4.7.2 documentation: 2D rendering, `_physics_process`, export presets.
+- GUT 9.7.1 documentation: headless runner and post-run scripts.
+- Repository Makefile and CI configuration.
+- `docs/roadmap.md` for phased delivery status.

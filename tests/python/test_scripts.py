@@ -1,0 +1,696 @@
+"""Unit tests for the Python utility scripts under ``scripts/``.
+
+The scripts are intentionally stand-alone (no package imports), so they are
+loaded by file path.  Every public function, CLI success/failure path and
+``__main__`` guard is exercised here.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import runpy
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+from unittest.mock import patch
+
+from PIL import Image
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+
+
+def _load_script(name: str, filename: str) -> ModuleType:
+    """Load a stand-alone script by file path without requiring a package."""
+    path = SCRIPTS_DIR / filename
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load Python script: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check_bg = _load_script("klaxxxon_check_bg", "check_bg.py")
+remove_bg = _load_script("klaxxxon_remove_bg", "remove_bg.py")
+check_coverage = _load_script("klaxxxon_check_coverage", "check_coverage.py")
+check_deadcode = _load_script("klaxxxon_check_deadcode", "check_deadcode.py")
+
+
+def _save_png(path: Path, image: Image.Image) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    return path
+
+
+class ScriptTestCase(unittest.TestCase):
+    """Common fixture helpers for the script test classes."""
+
+    def setUp(self) -> None:
+        self._temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temporary.cleanup)
+        self.root = Path(self._temporary.name)
+
+    def run_entry_point(self, filename: str, *argv: str) -> int:
+        """Execute a script as ``__main__`` and return its exit code."""
+        with patch("sys.argv", [filename, *argv]), contextlib.redirect_stdout(
+            io.StringIO()
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                runpy.run_path(str(SCRIPTS_DIR / filename), run_name="__main__")
+        return int(caught.exception.code or 0)
+
+
+class CheckBackgroundTests(ScriptTestCase):
+    def test_iter_images_finds_sorted_images_recursively_and_ignores_other_files(
+        self,
+    ) -> None:
+        _save_png(self.root / "z.png", Image.new("RGBA", (2, 2)))
+        _save_png(self.root / "nested" / "a.png", Image.new("RGBA", (2, 2)))
+        _save_png(self.root / "nested" / "UPPER.PNG", Image.new("RGBA", (2, 2)))
+        (self.root / "nested" / "notes.txt").write_text("ignore", encoding="utf-8")
+
+        self.assertEqual(
+            check_bg.iter_images(self.root),
+            [
+                self.root / "nested" / "UPPER.PNG",
+                self.root / "nested" / "a.png",
+                self.root / "z.png",
+            ],
+        )
+
+    def test_iter_images_returns_empty_list_for_missing_or_non_directory_root(
+        self,
+    ) -> None:
+        self.assertEqual(check_bg.iter_images(self.root / "absent"), [])
+        regular_file = self.root / "file.png"
+        regular_file.write_bytes(b"not really an image")
+        self.assertEqual(check_bg.iter_images(regular_file), [])
+
+    def test_has_alpha_detects_rgba_alpha_channel(self) -> None:
+        path = _save_png(self.root / "rgba.png", Image.new("RGBA", (2, 2)))
+        self.assertTrue(check_bg.has_alpha(path))
+
+    def test_has_alpha_detects_palette_transparency_info(self) -> None:
+        path = self.root / "palette.png"
+        Image.new("P", (2, 2)).save(path, transparency=0)
+        self.assertTrue(check_bg.has_alpha(path))
+
+    def test_has_alpha_is_false_for_plain_rgb_image(self) -> None:
+        path = _save_png(self.root / "rgb.png", Image.new("RGB", (2, 2)))
+        self.assertFalse(check_bg.has_alpha(path))
+
+    def test_has_alpha_is_false_for_corrupt_image(self) -> None:
+        path = self.root / "broken.png"
+        path.write_bytes(b"this is not a PNG")
+        self.assertFalse(check_bg.has_alpha(path))
+
+    def test_has_alpha_is_false_for_missing_image(self) -> None:
+        self.assertFalse(check_bg.has_alpha(self.root / "missing.png"))
+
+    def test_check_directory_reports_only_images_without_alpha(self) -> None:
+        _save_png(self.root / "good" / "ok.png", Image.new("RGBA", (1, 1)))
+        _save_png(self.root / "good" / "palette.png", Image.new("LA", (1, 1)))
+        flat = _save_png(self.root / "flat" / "flat.png", Image.new("RGB", (1, 1)))
+        broken = self.root / "flat" / "broken.png"
+        broken.write_bytes(b"garbage")
+        nested = _save_png(
+            self.root / "flat" / "subdir" / "nested.png", Image.new("RGB", (1, 1))
+        )
+        (self.root / "flat" / "readme.txt").write_text("ignored", encoding="utf-8")
+
+        self.assertEqual(check_bg.check_directory(self.root), [broken, flat, nested])
+
+    def test_check_directory_returns_empty_for_missing_root(self) -> None:
+        self.assertEqual(check_bg.check_directory(self.root / "absent"), [])
+
+    def test_main_fails_and_lists_images_without_alpha(self) -> None:
+        flat = _save_png(self.root / "flat.png", Image.new("RGB", (1, 1)))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_bg.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        self.assertIn("FAIL", output.getvalue())
+        self.assertIn(str(flat), output.getvalue())
+
+    def test_main_passes_when_every_image_has_alpha(self) -> None:
+        _save_png(self.root / "ok.png", Image.new("RGBA", (1, 1)))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_bg.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("PASS", output.getvalue())
+
+    def test_main_tolerates_missing_default_root(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_bg.main(["--root", str(self.root / "absent")])
+        self.assertEqual(status, 0)
+        self.assertIn("NOTE", output.getvalue())
+
+    def test_main_uses_default_root_when_no_arguments_are_given(self) -> None:
+        _save_png(self.root / "ok.png", Image.new("RGBA", (1, 1)))
+        output = io.StringIO()
+        with (
+            patch.object(check_bg, "DEFAULT_ROOT", self.root),
+            patch("sys.argv", ["check_bg.py"]),
+            contextlib.redirect_stdout(output),
+        ):
+            status = check_bg.main()
+        self.assertEqual(status, 0)
+        self.assertIn("PASS", output.getvalue())
+
+    def test_command_line_entry_point_returns_exit_code(self) -> None:
+        self.assertEqual(self.run_entry_point("check_bg.py", "--root", str(self.root)), 0)
+        _save_png(self.root / "flat.png", Image.new("RGB", (1, 1)))
+        self.assertEqual(self.run_entry_point("check_bg.py", "--root", str(self.root)), 1)
+
+
+class RemoveBackgroundTests(ScriptTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.source = self.root / "source.png"
+        self.destination = self.root / "generated" / "result.png"
+
+    @staticmethod
+    def _write_image(path: Path, mode: str, pixels: list[Any]) -> None:
+        image = Image.new(mode, (2, 2))
+        image.putdata(pixels)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image.save(path)
+
+    def test_remove_background_zeroes_pixels_within_default_tolerance(self) -> None:
+        self._write_image(
+            self.source,
+            "RGB",
+            [(0, 0, 0), (8, 8, 8), (255, 255, 255), (0, 0, 255)],
+        )
+
+        self.assertTrue(remove_bg.remove_background(self.source, self.destination))
+
+        with Image.open(self.destination) as result:
+            pixels = [result.getpixel((x, y)) for y in range(2) for x in range(2)]
+            self.assertEqual(result.mode, "RGBA")
+            self.assertEqual([pixel[3] for pixel in pixels], [0, 0, 255, 255])
+            self.assertEqual(
+                [pixel[:3] for pixel in pixels],
+                [(0, 0, 0), (8, 8, 8), (255, 255, 255), (0, 0, 255)],
+            )
+
+    def test_remove_background_honors_custom_color_and_zero_tolerance(self) -> None:
+        self._write_image(
+            self.source,
+            "RGB",
+            [(10, 20, 30), (11, 20, 30), (0, 0, 0), (255, 255, 255)],
+        )
+
+        remove_bg.remove_background(
+            self.source, self.destination, color=(10, 20, 30), tolerance=0
+        )
+
+        with Image.open(self.destination) as result:
+            pixels = [result.getpixel((x, y)) for y in range(2) for x in range(2)]
+            self.assertEqual([pixel[3] for pixel in pixels], [0, 255, 255, 255])
+
+    def test_remove_background_preserves_existing_alpha_on_other_pixels(self) -> None:
+        self._write_image(
+            self.source,
+            "RGBA",
+            [(0, 0, 0, 64), (255, 255, 255, 128), (5, 5, 5, 200), (10, 10, 10, 0)],
+        )
+
+        remove_bg.remove_background(
+            self.source, self.destination, color=(0, 0, 0), tolerance=0
+        )
+
+        with Image.open(self.destination) as result:
+            pixels = [result.getpixel((x, y)) for y in range(2) for x in range(2)]
+            self.assertEqual(
+                pixels,
+                [(0, 0, 0, 0), (255, 255, 255, 128), (5, 5, 5, 200), (10, 10, 10, 0)],
+            )
+
+    def test_remove_background_raises_file_not_found_for_missing_source(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            remove_bg.remove_background(self.source, self.destination)
+
+    def test_remove_background_rejects_negative_tolerance(self) -> None:
+        with self.assertRaisesRegex(ValueError, "tolerance must be non-negative"):
+            remove_bg.remove_background(self.source, self.destination, tolerance=-1)
+
+    def test_main_parses_color_and_tolerance_and_writes_output(self) -> None:
+        self._write_image(
+            self.source, "RGB", [(10, 20, 30), (255, 255, 255), (0, 0, 0), (1, 1, 1)]
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = remove_bg.main(
+                [
+                    "--input",
+                    str(self.source),
+                    "--output",
+                    str(self.destination),
+                    "--color",
+                    " 10, 20, 30 ",
+                    "--tolerance",
+                    "0",
+                ]
+            )
+        self.assertEqual(status, 0)
+        self.assertIn("Removed background", output.getvalue())
+        with Image.open(self.destination) as result:
+            pixels = [result.getpixel((x, y)) for y in range(2) for x in range(2)]
+            self.assertEqual([pixel[3] for pixel in pixels], [0, 255, 255, 255])
+
+    def test_main_supports_short_input_and_output_options(self) -> None:
+        self._write_image(
+            self.source, "RGB", [(0, 0, 0), (30, 30, 30), (60, 60, 60), (90, 90, 90)]
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = remove_bg.main(
+                ["-i", str(self.source), "-o", str(self.destination)]
+            )
+        self.assertEqual(status, 0)
+        with Image.open(self.destination) as result:
+            pixels = [result.getpixel((x, y)) for y in range(2) for x in range(2)]
+            self.assertEqual([pixel[3] for pixel in pixels], [0, 255, 255, 255])
+
+    def test_main_rejects_malformed_color_values(self) -> None:
+        self._write_image(self.source, "RGB", [(0, 0, 0)] * 4)
+        cases = (
+            ("1,2", "exactly three"),
+            ("1,2,3,4", "exactly three"),
+            ("red,green,blue", "integers"),
+            ("256,0,0", "between 0 and 255"),
+            ("-1,0,0", "between 0 and 255"),
+        )
+        for value, message in cases:
+            with self.subTest(color=value):
+                with self.assertRaisesRegex(ValueError, message):
+                    remove_bg.main(
+                        [
+                            "-i",
+                            str(self.source),
+                            "-o",
+                            str(self.destination),
+                            "--color",
+                            value,
+                        ]
+                    )
+
+    def test_main_rejects_negative_tolerance(self) -> None:
+        self._write_image(self.source, "RGB", [(0, 0, 0)] * 4)
+        with self.assertRaisesRegex(ValueError, "tolerance must be non-negative"):
+            remove_bg.main(
+                [
+                    "-i",
+                    str(self.source),
+                    "-o",
+                    str(self.destination),
+                    "--tolerance",
+                    "-5",
+                ]
+            )
+
+    def test_main_propagates_missing_source_error(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            remove_bg.main(["-i", str(self.source), "-o", str(self.destination)])
+
+    def test_command_line_entry_point_exits_zero_on_success(self) -> None:
+        self._write_image(self.source, "RGB", [(0, 0, 0)] * 4)
+        status = self.run_entry_point(
+            "remove_bg.py", "-i", str(self.source), "-o", str(self.destination)
+        )
+        self.assertEqual(status, 0)
+        self.assertTrue(self.destination.is_file())
+
+
+class CheckCoverageTests(ScriptTestCase):
+    def _write_core(self, filename: str, source: str) -> None:
+        path = self.root / "scripts" / "core" / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+
+    def _write_test(self, filename: str, source: str) -> None:
+        path = self.root / "tests" / "unit" / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+
+    def test_public_functions_extracts_unique_public_names_in_order(self) -> None:
+        source = """
+# func commented_out(
+# static func also_commented(
+func alpha(value):
+    return value
+static func beta() -> int:
+    return 1
+    func inner():
+        pass
+func alpha(value, other):
+    return other
+func _private():
+    pass
+"""
+        self.assertEqual(
+            check_coverage.public_functions(source), ["alpha", "beta", "inner"]
+        )
+
+    def test_public_functions_ignores_malformed_and_commented_declarations(self) -> None:
+        source = """
+## func docs_example(
+func  spaced ():
+    pass
+func no_parentheses
+xfunc not_a_function(
+\tfunc tab_indented():
+\t\tpass
+"""
+        self.assertEqual(
+            check_coverage.public_functions(source), ["spaced", "tab_indented"]
+        )
+
+    def test_public_functions_returns_empty_for_source_without_functions(self) -> None:
+        self.assertEqual(check_coverage.public_functions("var value := 1\n"), [])
+
+    def test_tested_functions_collects_names_from_all_sources(self) -> None:
+        first = "func test_alpha():\n\tpass\n# func test_ignored():\n\tpass\n"
+        second = "static func test_beta():\n\tpass\n\tfunc test_gamma():\n\t\tpass\n"
+        self.assertEqual(
+            check_coverage.tested_functions([first, second, ""]),
+            {"alpha", "beta", "gamma"},
+        )
+
+    def test_tested_functions_returns_empty_for_no_matching_tests(self) -> None:
+        self.assertEqual(
+            check_coverage.tested_functions(["func not_a_test():\n\tpass\n"]), set()
+        )
+
+    def test_check_reports_full_coverage_with_sorted_entries(self) -> None:
+        self._write_core("player.gd", "func move():\n\tpass\nstatic func jump():\n\tpass\n")
+        self._write_core("enemy.gd", "func chase():\n\tpass\n")
+        self._write_test(
+            "test_player.gd", "func test_move():\n\tpass\nfunc test_jump():\n\tpass\n"
+        )
+        self._write_test("test_enemy.gd", "func test_chase():\n\tpass\n")
+
+        report = check_coverage.check(self.root)
+
+        self.assertEqual(list(report), ["enemy.gd", "player.gd"])
+        self.assertEqual(
+            report["player.gd"],
+            {
+                "name": "player.gd",
+                "funcs": ["move", "jump"],
+                "tested": ["jump", "move"],
+                "missing": [],
+                "coverage": 100.0,
+            },
+        )
+        self.assertEqual(report["enemy.gd"]["coverage"], 100.0)
+
+    def test_check_marks_core_script_without_test_file_as_zero_coverage(self) -> None:
+        self._write_core("orphan.gd", "func first():\n\tpass\nfunc second():\n\tpass\n")
+
+        report = check_coverage.check(self.root)
+
+        self.assertEqual(report["orphan.gd"]["tested"], [])
+        self.assertEqual(report["orphan.gd"]["missing"], ["first", "second"])
+        self.assertEqual(report["orphan.gd"]["coverage"], 0.0)
+
+    def test_check_reports_partial_coverage_for_missing_test_methods(self) -> None:
+        self._write_core("mixed.gd", "func a():\n\tpass\nfunc b():\n\tpass\nfunc c():\n\tpass\n")
+        self._write_test("test_mixed.gd", "func test_a():\n\tpass\n")
+
+        entry = check_coverage.check(self.root)["mixed.gd"]
+
+        self.assertEqual(entry["tested"], ["a"])
+        self.assertEqual(entry["missing"], ["b", "c"])
+        self.assertEqual(entry["coverage"], 33.3)
+
+    def test_check_treats_core_script_without_public_functions_as_covered(self) -> None:
+        self._write_core("data.gd", "func _ready():\n\tpass\nvar value := 1\n")
+
+        entry = check_coverage.check(self.root)["data.gd"]
+
+        self.assertEqual(entry["funcs"], [])
+        self.assertEqual(entry["coverage"], 100.0)
+
+    def test_check_skips_directories_that_look_like_core_scripts(self) -> None:
+        (self.root / "scripts" / "core" / "fake.gd").mkdir(parents=True)
+        self._write_core("real.gd", "func work():\n\tpass\n")
+
+        self.assertEqual(list(check_coverage.check(self.root)), ["real.gd"])
+
+    def test_check_returns_empty_report_when_core_directory_is_missing(self) -> None:
+        self.assertEqual(check_coverage.check(self.root), {})
+
+    def test_main_passes_and_prints_table_when_coverage_is_complete(self) -> None:
+        self._write_core("core.gd", "func work():\n\tpass\n")
+        self._write_test("test_core.gd", "func test_work():\n\tpass\n")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_coverage.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("OVERALL", output.getvalue())
+        self.assertIn("100.0%", output.getvalue())
+        self.assertIn("PASS", output.getvalue())
+
+    def test_main_fails_and_prints_table_when_coverage_is_incomplete(self) -> None:
+        self._write_core("core.gd", "func work():\n\tpass\nfunc rest():\n\tpass\n")
+        self._write_test("test_core.gd", "func test_work():\n\tpass\n")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_coverage.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        self.assertIn("50.0%", output.getvalue())
+        self.assertIn("FAIL", output.getvalue())
+
+    def test_main_passes_when_there_are_no_core_scripts(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_coverage.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("PASS", output.getvalue())
+
+    def test_command_line_entry_point_returns_coverage_gate_status(self) -> None:
+        self.assertEqual(self.run_entry_point("check_coverage.py", "--root", str(self.root)), 0)
+        self._write_core("core.gd", "func work():\n\tpass\n")
+        self.assertEqual(self.run_entry_point("check_coverage.py", "--root", str(self.root)), 1)
+
+
+class CheckDeadcodeTests(ScriptTestCase):
+    @staticmethod
+    def _write(path: Path, content: str = "pass\n") -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def test_gd_files_finds_sorted_sources_and_skips_excluded_directories(self) -> None:
+        self._write(self.root / "scripts" / "a.gd")
+        self._write(self.root / "scripts" / "core" / "b.gd")
+        for directory in ("addons", ".godot", "build", "venv", ".git"):
+            self._write(self.root / directory / "ignored.gd")
+        self._write(self.root / "notes.txt")
+
+        self.assertEqual(
+            check_deadcode.gd_files(self.root),
+            [
+                self.root / "scripts" / "a.gd",
+                self.root / "scripts" / "core" / "b.gd",
+            ],
+        )
+
+    def test_gd_files_returns_empty_for_missing_root(self) -> None:
+        self.assertEqual(check_deadcode.gd_files(self.root / "absent"), [])
+
+    def test_collect_references_reads_all_supported_project_files(self) -> None:
+        fixtures = {
+            "project.godot": "project_marker",
+            "README.md": "readme_marker",
+            "Makefile": "makefile_marker",
+            "main.tscn": "scene_marker",
+            "nested/extra.tscn": "nested_scene_marker",
+            "docs/guide.md": "docs_marker",
+            "docs/nested/deep.md": "deep_docs_marker",
+            ".github/workflows/ci.yml": "ci_marker",
+            "scripts/helper.sh": "shell_marker",
+            "scripts/tool.py": "python_marker",
+        }
+        for relative, marker in fixtures.items():
+            self._write(self.root / relative, marker)
+        self._write(self.root / "addons" / "vendor.tscn", "vendor_marker")
+        self._write(self.root / "scripts" / "nested" / "deep.py", "deep_py_marker")
+        (self.root / "binary.tscn").write_bytes(b"\xff\xfe\x00binary_marker")
+
+        references = check_deadcode.collect_references(self.root)
+
+        for marker in [*fixtures.values(), "binary_marker"]:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, references)
+        self.assertNotIn("vendor_marker", references)
+        self.assertNotIn("deep_py_marker", references)
+
+    def test_collect_references_skips_files_that_cannot_be_read(self) -> None:
+        self._write(self.root / "scripts" / "unreadable.py", "unreadable_marker")
+        self._write(self.root / "scripts" / "readable.py", "readable_marker")
+        original = Path.read_text
+
+        def sometimes_unreadable(path: Path, *args: Any, **kwargs: Any) -> str:
+            if path.name == "unreadable.py":
+                raise OSError("simulated permission error")
+            return original(path, *args, **kwargs)
+
+        with patch.object(
+            Path, "read_text", autospec=True, side_effect=sometimes_unreadable
+        ):
+            references = check_deadcode.collect_references(self.root)
+
+        self.assertIn("readable_marker", references)
+        self.assertNotIn("unreadable_marker", references)
+
+    def test_collect_references_returns_empty_text_for_missing_root(self) -> None:
+        self.assertEqual(check_deadcode.collect_references(self.root / "absent"), "")
+
+    def test_find_unreferenced_returns_sorted_files_absent_from_references(self) -> None:
+        files = [Path("beta.gd"), Path("alpha.gd"), Path("nested/gamma.gd")]
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced(files, "alpha and nested/gamma.gd"),
+            [Path("beta.gd")],
+        )
+
+    def test_find_unreferenced_returns_empty_when_everything_is_referenced(self) -> None:
+        files = [Path("one.gd"), Path("two.gd")]
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced(files, "one two"), []
+        )
+        self.assertEqual(check_deadcode.find_unreferenced([], "anything"), [])
+
+    def test_find_unreferenced_accepts_unit_test_with_matching_core_script(self) -> None:
+        self._write(
+            self.root / "scripts" / "core" / "collision.gd", "func hit():\n\tpass\n"
+        )
+        test_script = self.root / "tests" / "unit" / "test_collision.gd"
+        self._write(test_script, "func test_hit():\n\tpass\n")
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "unrelated text"), []
+        )
+
+    def test_find_unreferenced_accepts_unit_test_when_config_uses_tests_unit(
+        self,
+    ) -> None:
+        test_script = self.root / "tests" / "unit" / "test_orphan.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced(
+                [test_script], "gdir=res://tests/unit -gexit"
+            ),
+            [],
+        )
+
+    def test_find_unreferenced_flags_unit_test_without_core_or_config_reference(
+        self,
+    ) -> None:
+        test_script = self.root / "tests" / "unit" / "test_nothing.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "no references here"),
+            [test_script],
+        )
+
+    def test_find_unreferenced_flags_unit_test_with_empty_core_name(self) -> None:
+        test_script = self.root / "tests" / "unit" / "test_.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "no references here"),
+            [test_script],
+        )
+
+    def test_find_unreferenced_flags_unit_test_without_test_prefix(self) -> None:
+        test_script = self.root / "tests" / "unit" / "helper.gd"
+        self._write(test_script)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([test_script], "no references here"),
+            [test_script],
+        )
+
+    def test_find_unreferenced_ignores_tests_unit_config_for_other_directories(
+        self,
+    ) -> None:
+        misplaced = self.root / "other" / "unit" / "test_misplaced.gd"
+        self._write(misplaced)
+
+        self.assertEqual(
+            check_deadcode.find_unreferenced([misplaced], "tests/unit is configured"),
+            [misplaced],
+        )
+
+    def test_main_passes_when_all_scripts_are_referenced(self) -> None:
+        self._write(self.root / "scripts" / "core" / "helper.gd")
+        self._write(self.root / "README.md", "The helper script is documented here.")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("PASS", output.getvalue())
+
+    def test_main_passes_when_unit_test_has_matching_core_script(self) -> None:
+        self._write(
+            self.root / "scripts" / "core" / "collision.gd", "func hit():\n\tpass\n"
+        )
+        self._write(
+            self.root / "tests" / "unit" / "test_collision.gd",
+            "func test_hit():\n\tpass  # collision\n",
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("PASS: all 2 GDScript", output.getvalue())
+
+    def test_main_passes_when_project_config_references_tests_unit(self) -> None:
+        self._write(self.root / "tests" / "unit" / "test_orphan.gd")
+        self._write(
+            self.root / "Makefile", "test-unit:\n\tgut -gdir=res://tests/unit\n"
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("PASS: all 1 GDScript", output.getvalue())
+
+    def test_main_fails_and_lists_unreferenced_scripts(self) -> None:
+        self._write(self.root / "scripts" / "lonely.gd")
+        self._write(self.root / "README.md", "nothing useful here\n")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        self.assertIn("FAIL", output.getvalue())
+        self.assertIn("lonely.gd", output.getvalue())
+
+    def test_main_passes_when_project_has_no_gd_scripts(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 0)
+        self.assertIn("all 0 GDScript", output.getvalue())
+
+    def test_command_line_entry_point_returns_deadcode_gate_status(self) -> None:
+        self.assertEqual(self.run_entry_point("check_deadcode.py", "--root", str(self.root)), 0)
+        self._write(self.root / "scripts" / "lonely.gd")
+        self.assertEqual(self.run_entry_point("check_deadcode.py", "--root", str(self.root)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

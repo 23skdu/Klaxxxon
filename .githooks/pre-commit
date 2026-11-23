@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Pre-commit gate: mirror the full local verification performed by CI.
+set -euo pipefail
+
+echo "Running project verification (make check) before commit..."
+make check

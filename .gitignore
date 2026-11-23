@@ -1,6 +1,21 @@
 # Godot 4.2+ specific ignores
 ~*.dll
 
+# Downloaded test addon (installed by `make deps`)
+addons/gut/
+
+# Python tooling
+venv/
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+
+# Local build output
+build/
+build_info.json
+
 # Godot 4+ specific ignores
 .godot/
 .nomedia
