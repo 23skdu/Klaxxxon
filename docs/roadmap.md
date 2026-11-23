@@ -194,7 +194,8 @@ makes movement choices matter.
   archetype-specific patterns remain)
 - [~] Implement combo scoring, wave bonuses and in-memory high score (disk persistence is Phase 5)
 - [x] Add wave-clear and final-wave `WIN` handling through `GameStateMachine`
-- [ ] Add enemy health, death effects, and score popups in presentation only
+- [~] Add enemy health, death effects, and score popups in presentation only (`ScorePopupDirector`
+  core module implemented; presentation wiring remains)
 - [~] Add bomb drops and aerial mines for the fighter (core modules and GameSession wiring with
   perk rewards done; presentation visuals remain)
 - [ ] Add space-bird enemies in between-level space zones (Zaxxon-style) with point and perk
@@ -278,8 +279,8 @@ makes movement choices matter.
 - [~] Add radar showing enemy lane and altitude (`HudModel.radar_blips` is implemented and
   tested; a radar widget now renders blips in the HUD)
 - [~] Add original music and effects with separate volume controls (four per-level scores exist;
-  `SoundCueDirector` resolves cues, captions and master/music/sfx volumes, but SFX playback is
-  not yet wired to AudioStreamPlayers)
+  `SoundCueDirector` resolves cues; per-level music now plays through an AudioStreamPlayer with
+  volume from settings)
 - [ ] Establish final palette, sprite silhouettes, shadows, and parallax layers
 - [~] Implement accessibility options (settings model covers remapping, colorblind palettes,
   reduced motion, assist speed, captions and UI scaling; a basic settings screen now toggles

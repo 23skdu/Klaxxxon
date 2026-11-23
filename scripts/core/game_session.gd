@@ -25,6 +25,7 @@ const PerkDirectorLib = preload("res://scripts/core/perk_director.gd")
 const EnemyArchetypesLib = preload("res://scripts/core/enemy_archetypes.gd")
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 const SaveDataStoreLib = preload("res://scripts/core/save_data_store.gd")
+const ScorePopupDirectorLib = preload("res://scripts/core/score_popup_director.gd")
 
 var grid: LevelGrid
 var movement: GridMovement
@@ -42,6 +43,7 @@ var perks: PerkDirector = PerkDirectorLib.new()
 var level_director: LevelDirector = null
 var high_score_store: SaveDataStore = SaveDataStoreLib.new("user://high_score.cfg", {"high_score": 0}, 1)
 var speed_boost: int = 0
+var score_popups: ScorePopupDirector = ScorePopupDirectorLib.new()
 var elapsed: float = 0.0
 var wave_spawns: int = 0
 var tick_counter: int = 0
@@ -64,6 +66,7 @@ func _init(level: LevelGrid = null, source_rng: SeededRng = null) -> void:
 	mines = MineDirectorLib.new()
 	space = SpaceZoneLib.new()
 	perks = PerkDirectorLib.new()
+	score_popups = ScorePopupDirectorLib.new()
 
 
 func begin_run() -> bool:
@@ -125,6 +128,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
 					var points: int = arch.score_for(target_kind) if arch.has_archetype(target_kind) else 100
 					score.register_kill(points)
+					score_popups.spawn(points, shot_cell)
 					if target_kind == "space_bird":
 						var perk: String = str(arch.get_archetype(target_kind).get("perk", "extra_fuel"))
 						apply_perk(perk)
@@ -162,6 +166,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
 					var pts: int = arch.score_for(ekind) if arch.has_archetype(ekind) else 100
 					score.register_kill(pts)
+					score_popups.spawn(pts, enemy.cell)
 					if ekind == "space_bird":
 						var perk: String = str(arch.get_archetype(ekind).get("perk", "extra_fuel"))
 						apply_perk(perk)
@@ -181,6 +186,7 @@ func tick(delta: float, action: int) -> Dictionary:
 					var arch2: EnemyArchetypes = EnemyArchetypesLib.new()
 					var pts2: int = arch2.score_for(ekind2) if arch2.has_archetype(ekind2) else 100
 					score.register_kill(pts2)
+					score_popups.spawn(pts2, enemy.cell)
 					if ekind2 == "space_bird":
 						var perk2: String = str(arch2.get_archetype(ekind2).get("perk", "extra_fuel"))
 						apply_perk(perk2)
@@ -199,6 +205,7 @@ func tick(delta: float, action: int) -> Dictionary:
 	if not space.active and not space.completed and at_goal():
 		start_space_zone(100.0, 10.0, 2.0)
 
+	score_popups.update(delta)
 	resources.tick()
 	tick_counter += 1
 	if tick_counter % FUEL_RECOVERY_PERIOD == 0:
@@ -315,6 +322,7 @@ func kill_enemy(cell: Vector3i) -> bool:
 	var arch: EnemyArchetypes = EnemyArchetypesLib.new()
 	var points: int = arch.score_for(killed_kind) if arch.has_archetype(killed_kind) else 100
 	score.register_kill(points)
+	score_popups.spawn(points, cell)
 	if killed_kind == "space_bird":
 		var perk: String = str(arch.get_archetype(killed_kind).get("perk", "extra_fuel"))
 		apply_perk(perk)
@@ -369,6 +377,7 @@ func snapshot() -> Dictionary:
 		"mines": mines.active_count(),
 		"space": space.snapshot(),
 		"perks": perks.total(),
+		"score_popups": score_popups.active_count(),
 		"events": events.count(),
 	}
 

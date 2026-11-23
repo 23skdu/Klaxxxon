@@ -17,6 +17,7 @@ const HudModelLib = preload("res://scripts/core/hud_model.gd")
 const SoundCueLib = preload("res://scripts/core/sound_cue_director.gd")
 const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
+const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
 
 const WAVE_CONFIG := {
 	"count": 12,
@@ -34,6 +35,8 @@ const WAVE_CONFIG := {
 @onready var hud_view: Control = $HudLayer/HudView
 @onready var radar_view: Control = $HudLayer/HudView/RadarView
 @onready var screen_overlay: Control = $OverlayLayer/ScreenOverlay
+@onready var music_player: AudioStreamPlayer = $AudioLayer/MusicPlayer
+@onready var sfx_player: AudioStreamPlayer = $AudioLayer/SfxPlayer
 
 var session: GameSession
 var hud_model: HudModel = HudModelLib.new()
@@ -57,6 +60,16 @@ func _ready() -> void:
 	debug_overlay.update_info(0, session.movement.position, 0.0)
 	settings.load_dict(settings_store.load_settings())
 	sound_cues.set_captions_enabled(settings.captions)
+	# Per-level score.
+	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
+	var score_info: Dictionary = soundtrack.score_for("level_01")
+	if score_info.has("track"):
+		var stream: AudioStream = load(str(score_info["track"])) as AudioStream
+		if stream != null:
+			music_player.stream = stream
+			music_player.volume_db = linear_to_db(settings.music_volume * settings.master_volume)
+			music_player.play()
+	sfx_player.volume_db = linear_to_db(settings.sfx_volume * settings.master_volume)
 	sound_cues.set_volume("master", settings.master_volume)
 	sound_cues.set_volume("sfx", settings.sfx_volume)
 	screen_overlay.show_for(session.state.state)

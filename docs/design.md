@@ -343,6 +343,7 @@ Klaxxxon/
       mine_director.gd        # MineDirector (live mine roster and detonations)
       space_zone.gd           # SpaceZone (between-level space area with birds)
       perk_director.gd        # PerkDirector (special perks earned)
+      score_popup_director.gd # ScorePopupDirector (floating score popups)
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
     presentation/
