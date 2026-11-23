@@ -43,7 +43,7 @@ GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-fuzz-coverage check-orphans check-layout deadcode install-hooks \
+	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
 	clean clean-all
 
@@ -84,6 +84,7 @@ help:
 	@echo "  ci                Alias for check (mirrors CI verification gate)"
 	@echo "  deadcode          Scan scripts and scenes for unreferenced files and unused symbols"
 	@echo "  check-coverage    Verify 100% GDScript API, fuzz-reach and Python script coverage"
+	@echo "  check-unit-coverage  Verify every core public function has a GUT unit test"
 	@echo "  check-fuzz-coverage  Verify every core script is exercised by a fuzz test"
 	@echo "  check-assets      Verify enemy sprite alpha channels via scripts/check_bg.py"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
@@ -286,13 +287,15 @@ check-layout:
 	fi; \
 	echo "PASS: all non-test GDScript files are under scripts/."
 
+check-unit-coverage:
+	@echo "Checking that every core public function has a GUT unit test..."
+	$(PYTHON) scripts/check_coverage.py
+
 check-fuzz-coverage:
 	@echo "Checking that every core script is exercised by fuzz tests..."
 	$(PYTHON) scripts/check_fuzz_coverage.py
 
-check-coverage: deps-python check-fuzz-coverage
-	@echo "Checking GDScript core public-API coverage..."
-	$(PYTHON) scripts/check_coverage.py
+check-coverage: deps-python check-unit-coverage check-fuzz-coverage
 	@echo "Checking Python tooling line coverage (100% gate)..."
 	$(PYTHON) -m coverage run --source=scripts -m unittest discover -s tests/python -v
 	$(PYTHON) -m coverage report --fail-under=100

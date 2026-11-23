@@ -1,5 +1,7 @@
 # Klaxxxon
 
+![Klaxxxon — isometric space combat](assets/ui/klaxxxon_logo.svg)
+
 An isometric (axonometric) space shooter inspired by Zaxxon, built with Godot 4.7.2 and GDScript.
 
 The player pilots a ship through a 3D-looking trench: change lateral position, altitude and forward depth,
@@ -8,10 +10,14 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 
 ## Status
 
-Phase 0 (Foundation) is complete and the Phase 1–3 vertical slice is implemented: an
-axonometric trench demo with interpolated movement, swept-shot collision, seeded waves,
-enemies, typed gameplay events and deterministic replay hashing. It is a systems demo rather
-than a finished arcade game; see [docs/roadmap.md](docs/roadmap.md) for what remains.
+Phase 0 (Foundation) and Phases 1–4 are implemented: an axonometric trench demo with an
+arcade main menu, interpolated movement, swept-shot collision, seeded waves, enemies, typed
+gameplay events, deterministic replay hashing, authored ASCII levels, hazards and pickups.
+It is a systems demo rather than a finished arcade game; see [docs/roadmap.md](docs/roadmap.md)
+for what remains.
+
+The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
+logo, which also appears at the top of this README. Press **Enter** to launch the demo.
 
 ## Requirements
 

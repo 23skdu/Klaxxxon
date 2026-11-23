@@ -29,9 +29,9 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 0 | Foundation | Tested logic kernel, DevOps | M | `make check`, 100% coverage | Done |
 | 1 | Projection & Movement | Trench, depth order, movement | M | Visual depth, movement tests | Done |
 | 2 | Combat & Collision | Shots, hits, damage, resources | M | Combat and collision unit gates | Done |
-| 3 | Enemies & Waves - CURRENT | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | In progress |
-| 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Planned |
-| 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Planned |
+| 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
+| 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
+| 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | In progress |
 | 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | Planned |
 
 ## Phase 0 - Foundation (complete)
@@ -180,7 +180,7 @@ makes movement choices matter.
 
 - `M`.
 
-## Phase 3 - Enemies & Waves (CURRENT)
+## Phase 3 - Enemies & Waves (complete)
 
 **Goal.** Fill the trench with readable, seeded opposition and a working score loop.
 
@@ -221,18 +221,20 @@ makes movement choices matter.
 
 - `L`.
 
-## Phase 4 - Levels & Hazards
+## Phase 4 - Levels & Hazards (complete)
 
 **Goal.** Replace placeholder geometry with authored, validated ASCII levels and hazards.
 
 ### Phase 4 epics and tasks
 
-- [ ] Finalize `LevelGrid` parsing for all legend characters and altitude layers
-- [ ] Author a first full level and one alternate route
-- [ ] Add static walls, low and high walls, mines, and timed gates
-- [ ] Add pickups with spawn validation and TTL handling
-- [ ] Add level end conditions and wave-to-level handoff
-- [ ] Add parser error reporting and editor-facing validation feedback
+- [x] Finalize ASCII legend parsing for all glyphs and altitude layers (`LevelParser`)
+- [x] Author a first full level and one alternate route (`LevelDirector`)
+- [x] Add static walls, low and high walls, mines, and timed gates (`HazardDirector`)
+- [x] Add pickups with spawn validation and TTL handling (`PickupDirector`)
+- [~] Add level end conditions and wave-to-level handoff (director handoff is tested;
+  live session wiring remains)
+- [~] Add parser error reporting and editor-facing validation feedback (structured errors are
+  returned by `LevelParser.parse`; no editor UI yet)
 
 ### Phase 4 deliverables
 
@@ -259,7 +261,7 @@ makes movement choices matter.
 
 - `M`.
 
-## Phase 5 - Presentation & UX
+## Phase 5 - Presentation & UX (CURRENT)
 
 **Goal.** Turn the systems demo into an arcade game with a complete, accessible front end.
 

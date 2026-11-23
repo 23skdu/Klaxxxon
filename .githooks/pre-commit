@@ -46,10 +46,16 @@ run_gate 'fuzz tests' make test-fuzz
 # 4. Regression suite: seeded replay determinism checks.
 run_gate 'regression tests' make test-regression
 
-# 5. Coverage gates: 100% GDScript public API, fuzz module reach, and Python lines.
+# 5. Unit-test coverage gate: every core public function must have a GUT unit test.
+run_gate '100% unit-test coverage' make check-unit-coverage
+
+# 6. Fuzz-reach gate: every core module must be exercised by a seeded fuzz test.
+run_gate '100% fuzz coverage' make check-fuzz-coverage
+
+# 7. Combined coverage gates: Python line coverage and the full coverage aggregate.
 run_gate '100% coverage gates' make check-coverage
 
-# 6. Full verification gate: lint, docs, layout, dead code, assets, Python tests, orphans.
+# 8. Full verification gate: lint, docs, layout, dead code, assets, Python tests, orphans.
 run_gate 'full verification' make check
 
 printf '\n[pre-commit] PASS: all unit-test and coverage quality gates succeeded.\n'

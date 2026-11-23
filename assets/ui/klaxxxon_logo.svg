@@ -1,0 +1,306 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="Klaxxxon - isometric space combat arcade logo">
+  <title>Klaxxxon</title>
+  <desc>1980s arcade-style chrome lettering above an idealized isometric trench with the Klaxxxon space fighter.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#01020a"/>
+      <stop offset="0.38" stop-color="#070c26"/>
+      <stop offset="0.66" stop-color="#151044"/>
+      <stop offset="1" stop-color="#341153"/>
+    </linearGradient>
+    <radialGradient id="horizon" cx="0.5" cy="0.57" r="0.62">
+      <stop offset="0" stop-color="#ff3fc7" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="#7b2bff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3a0"/>
+      <stop offset="0.45" stop-color="#ff9a3c"/>
+      <stop offset="1" stop-color="#ff2fa8"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.16" stop-color="#c9f3ff"/>
+      <stop offset="0.34" stop-color="#63b8f5"/>
+      <stop offset="0.5" stop-color="#124a9e"/>
+      <stop offset="0.62" stop-color="#eafcff"/>
+      <stop offset="0.78" stop-color="#4f93de"/>
+      <stop offset="1" stop-color="#0e2766"/>
+    </linearGradient>
+    <linearGradient id="chromeHi" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="floorA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123b63"/>
+      <stop offset="1" stop-color="#071a33"/>
+    </linearGradient>
+    <linearGradient id="floorB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2e52"/>
+      <stop offset="1" stop-color="#041225"/>
+    </linearGradient>
+    <linearGradient id="wallFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c6b86"/>
+      <stop offset="1" stop-color="#082a44"/>
+    </linearGradient>
+    <linearGradient id="wallTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ff0ff"/>
+      <stop offset="1" stop-color="#2a8fb5"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2fbff"/>
+      <stop offset="0.45" stop-color="#87b6d8"/>
+      <stop offset="1" stop-color="#20466e"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfe8ff"/>
+      <stop offset="1" stop-color="#1b4b7d"/>
+    </linearGradient>
+    <radialGradient id="engine" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.3" stop-color="#7ffcff"/>
+      <stop offset="0.7" stop-color="#1f8fff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#1f8fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="canopy" cx="0.4" cy="0.3" r="0.7">
+      <stop offset="0" stop-color="#eaffff"/>
+      <stop offset="0.5" stop-color="#38d6ff"/>
+      <stop offset="1" stop-color="#0b3d7a"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.72"/>
+    </radialGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000000" opacity="0.28"/>
+    </pattern>
+    <pattern id="stars" width="320" height="240" patternUnits="userSpaceOnUse">
+      <circle cx="27" cy="34" r="1.4" fill="#dff6ff"/>
+      <circle cx="158" cy="18" r="1" fill="#9fd8ff"/>
+      <circle cx="291" cy="61" r="1.6" fill="#ffe4ff"/>
+      <circle cx="72" cy="126" r="1.1" fill="#cce9ff"/>
+      <circle cx="211" cy="148" r="1.3" fill="#ffffff"/>
+      <circle cx="119" cy="205" r="1" fill="#a8c9ff"/>
+      <circle cx="275" cy="216" r="1.5" fill="#ffc8f2"/>
+      <circle cx="18" cy="188" r="0.9" fill="#bfe0ff"/>
+    </pattern>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <clipPath id="sunClip"><rect x="760" y="430" width="400" height="400"/></clipPath>
+  </defs>
+
+  <!-- Deep space -->
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#stars)"/>
+  <rect width="1920" height="1080" fill="url(#horizon)"/>
+
+  <!-- Synthwave sun and horizon -->
+  <g clip-path="url(#sunClip)">
+    <circle cx="960" cy="610" r="190" fill="url(#sun)" opacity="0.9"/>
+    <g fill="#151044" opacity="0.85">
+      <rect x="760" y="560" width="400" height="7"/>
+      <rect x="760" y="583" width="400" height="9"/>
+      <rect x="760" y="610" width="400" height="12"/>
+      <rect x="760" y="642" width="400" height="16"/>
+    </g>
+  </g>
+  <rect x="0" y="599" width="1920" height="3" fill="#63f4ff" opacity="0.75" filter="url(#softGlow)"/>
+  <rect x="0" y="600" width="1920" height="1" fill="#d9ffff" opacity="0.9"/>
+
+    <path d="M603.8,588.0 L627.8,600.0 L603.8,612.0 L579.8,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M654.7,588.0 L678.7,600.0 L654.7,612.0 L630.7,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M705.6,588.0 L729.6,600.0 L705.6,612.0 L681.6,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M756.5,588.0 L780.5,600.0 L756.5,612.0 L732.5,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M807.4,588.0 L831.4,600.0 L807.4,612.0 L783.4,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M858.2,588.0 L882.2,600.0 L858.2,612.0 L834.2,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M909.1,588.0 L933.1,600.0 L909.1,612.0 L885.1,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,588.0 L984.0,600.0 L960.0,612.0 L936.0,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1010.9,588.0 L1034.9,600.0 L1010.9,612.0 L986.9,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1061.8,588.0 L1085.8,600.0 L1061.8,612.0 L1037.8,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1112.6,588.0 L1136.6,600.0 L1112.6,612.0 L1088.6,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1163.5,588.0 L1187.5,600.0 L1163.5,612.0 L1139.5,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1214.4,588.0 L1238.4,600.0 L1214.4,612.0 L1190.4,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1265.3,588.0 L1289.3,600.0 L1265.3,612.0 L1241.3,600.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1316.2,588.0 L1340.2,600.0 L1316.2,612.0 L1292.2,600.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M482.5,608.6 L517.2,626.0 L482.5,643.4 L447.8,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M550.7,608.6 L585.4,626.0 L550.7,643.4 L516.0,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M618.9,608.6 L653.6,626.0 L618.9,643.4 L584.2,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M687.1,608.6 L721.8,626.0 L687.1,643.4 L652.4,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M755.4,608.6 L790.1,626.0 L755.4,643.4 L720.7,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M823.6,608.6 L858.3,626.0 L823.6,643.4 L788.9,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M891.8,608.6 L926.5,626.0 L891.8,643.4 L857.1,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,608.6 L994.7,626.0 L960.0,643.4 L925.3,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1028.2,608.6 L1062.9,626.0 L1028.2,643.4 L993.5,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1096.4,608.6 L1131.1,626.0 L1096.4,643.4 L1061.7,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1164.6,608.6 L1199.3,626.0 L1164.6,643.4 L1129.9,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1232.9,608.6 L1267.6,626.0 L1232.9,643.4 L1198.2,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1301.1,608.6 L1335.8,626.0 L1301.1,643.4 L1266.4,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1369.3,608.6 L1404.0,626.0 L1369.3,643.4 L1334.6,626.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1437.5,608.6 L1472.2,626.0 L1437.5,643.4 L1402.8,626.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M345.3,640.6 L392.1,664.0 L345.3,687.4 L298.5,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M433.1,640.6 L479.9,664.0 L433.1,687.4 L386.3,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M520.9,640.6 L567.7,664.0 L520.9,687.4 L474.1,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M608.7,640.6 L655.5,664.0 L608.7,687.4 L561.9,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="561.9,664.0 608.7,687.4 608.7,653.4 561.9,630.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="608.7,687.4 655.5,664.0 655.5,630.0 608.7,653.4" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M608.7,606.6 L655.5,630.0 L608.7,653.4 L561.9,630.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M696.6,640.6 L743.4,664.0 L696.6,687.4 L649.8,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M784.4,640.6 L831.2,664.0 L784.4,687.4 L737.6,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M872.2,640.6 L919.0,664.0 L872.2,687.4 L825.4,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,640.6 L1006.8,664.0 L960.0,687.4 L913.2,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1047.8,640.6 L1094.6,664.0 L1047.8,687.4 L1001.0,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1135.6,640.6 L1182.4,664.0 L1135.6,687.4 L1088.8,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1223.4,640.6 L1270.2,664.0 L1223.4,687.4 L1176.6,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1311.3,640.6 L1358.1,664.0 L1311.3,687.4 L1264.5,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="1264.5,664.0 1311.3,687.4 1311.3,653.4 1264.5,630.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="1311.3,687.4 1358.1,664.0 1358.1,630.0 1311.3,653.4" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M1311.3,606.6 L1358.1,630.0 L1311.3,653.4 L1264.5,630.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M1399.1,640.6 L1445.9,664.0 L1399.1,687.4 L1352.3,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1486.9,640.6 L1533.7,664.0 L1486.9,687.4 L1440.1,664.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1574.7,640.6 L1621.5,664.0 L1574.7,687.4 L1527.9,664.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M192.2,683.9 L252.5,714.0 L192.2,744.1 L131.9,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M301.9,683.9 L362.2,714.0 L301.9,744.1 L241.6,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M411.6,683.9 L471.9,714.0 L411.6,744.1 L351.3,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M521.3,683.9 L581.6,714.0 L521.3,744.1 L461.0,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M630.9,683.9 L691.2,714.0 L630.9,744.1 L570.6,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="570.6,714.0 630.9,744.1 630.9,701.1 570.6,671.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="630.9,744.1 691.2,714.0 691.2,671.0 630.9,701.1" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M630.9,640.9 L691.2,671.0 L630.9,701.1 L570.6,671.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M740.6,683.9 L800.9,714.0 L740.6,744.1 L680.3,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M850.3,683.9 L910.6,714.0 L850.3,744.1 L790.0,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,683.9 L1020.3,714.0 L960.0,744.1 L899.7,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1069.7,683.9 L1130.0,714.0 L1069.7,744.1 L1009.4,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1179.4,683.9 L1239.7,714.0 L1179.4,744.1 L1119.1,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1289.1,683.9 L1349.4,714.0 L1289.1,744.1 L1228.8,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="1228.8,714.0 1289.1,744.1 1289.1,701.1 1228.8,671.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="1289.1,744.1 1349.4,714.0 1349.4,671.0 1289.1,701.1" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M1289.1,640.9 L1349.4,671.0 L1289.1,701.1 L1228.8,671.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M1398.7,683.9 L1459.0,714.0 L1398.7,744.1 L1338.4,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1508.4,683.9 L1568.7,714.0 L1508.4,744.1 L1448.1,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1618.1,683.9 L1678.4,714.0 L1618.1,744.1 L1557.8,714.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1727.8,683.9 L1788.1,714.0 L1727.8,744.1 L1667.5,714.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M23.2,738.4 L98.4,776.0 L23.2,813.6 L-52.0,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M157.1,738.4 L232.3,776.0 L157.1,813.6 L81.9,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M290.9,738.4 L366.1,776.0 L290.9,813.6 L215.7,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M424.7,738.4 L499.9,776.0 L424.7,813.6 L349.5,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M558.5,738.4 L633.7,776.0 L558.5,813.6 L483.3,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M692.4,738.4 L767.6,776.0 L692.4,813.6 L617.2,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M826.2,738.4 L901.4,776.0 L826.2,813.6 L751.0,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,738.4 L1035.2,776.0 L960.0,813.6 L884.8,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1093.8,738.4 L1169.0,776.0 L1093.8,813.6 L1018.6,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1227.6,738.4 L1302.8,776.0 L1227.6,813.6 L1152.4,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1361.5,738.4 L1436.7,776.0 L1361.5,813.6 L1286.3,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1495.3,738.4 L1570.5,776.0 L1495.3,813.6 L1420.1,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1629.1,738.4 L1704.3,776.0 L1629.1,813.6 L1553.9,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1762.9,738.4 L1838.1,776.0 L1762.9,813.6 L1687.7,776.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1896.8,738.4 L1972.0,776.0 L1896.8,813.6 L1821.6,776.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M-1.4,804.2 L90.1,850.0 L-1.4,895.8 L-92.9,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M158.8,804.2 L250.3,850.0 L158.8,895.8 L67.3,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M319.1,804.2 L410.6,850.0 L319.1,895.8 L227.6,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="227.6,850.0 319.1,895.8 319.1,834.8 227.6,789.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="319.1,895.8 410.6,850.0 410.6,789.0 319.1,834.8" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M319.1,743.2 L410.6,789.0 L319.1,834.8 L227.6,789.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M479.3,804.2 L570.8,850.0 L479.3,895.8 L387.8,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M639.5,804.2 L731.0,850.0 L639.5,895.8 L548.0,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M799.8,804.2 L891.3,850.0 L799.8,895.8 L708.3,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,804.2 L1051.5,850.0 L960.0,895.8 L868.5,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1120.2,804.2 L1211.7,850.0 L1120.2,895.8 L1028.7,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1280.5,804.2 L1372.0,850.0 L1280.5,895.8 L1189.0,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1440.7,804.2 L1532.2,850.0 L1440.7,895.8 L1349.2,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1600.9,804.2 L1692.4,850.0 L1600.9,895.8 L1509.4,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="1509.4,850.0 1600.9,895.8 1600.9,834.8 1509.4,789.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="1600.9,895.8 1692.4,850.0 1692.4,789.0 1600.9,834.8" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M1600.9,743.2 L1692.4,789.0 L1600.9,834.8 L1509.4,789.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M1761.2,804.2 L1852.7,850.0 L1761.2,895.8 L1669.7,850.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1921.4,804.2 L2012.9,850.0 L1921.4,895.8 L1829.9,850.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M15.5,881.4 L124.7,936.0 L15.5,990.6 L-93.7,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M204.4,881.4 L313.6,936.0 L204.4,990.6 L95.2,936.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M393.3,881.4 L502.5,936.0 L393.3,990.6 L284.1,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="284.1,936.0 393.3,990.6 393.3,920.6 284.1,866.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="393.3,990.6 502.5,936.0 502.5,866.0 393.3,920.6" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M393.3,811.4 L502.5,866.0 L393.3,920.6 L284.1,866.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M582.2,881.4 L691.4,936.0 L582.2,990.6 L473.0,936.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M771.1,881.4 L880.3,936.0 L771.1,990.6 L661.9,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,881.4 L1069.2,936.0 L960.0,990.6 L850.8,936.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1148.9,881.4 L1258.1,936.0 L1148.9,990.6 L1039.7,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1337.8,881.4 L1447.0,936.0 L1337.8,990.6 L1228.6,936.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1526.7,881.4 L1635.9,936.0 L1526.7,990.6 L1417.5,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="1417.5,936.0 1526.7,990.6 1526.7,920.6 1417.5,866.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="1526.7,990.6 1635.9,936.0 1635.9,866.0 1526.7,920.6" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M1526.7,811.4 L1635.9,866.0 L1526.7,920.6 L1417.5,866.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M1715.6,881.4 L1824.8,936.0 L1715.6,990.6 L1606.4,936.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1904.5,881.4 L2013.7,936.0 L1904.5,990.6 L1795.3,936.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M80.6,969.9 L208.9,1034.0 L80.6,1098.2 L-47.7,1034.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M300.5,969.9 L428.8,1034.0 L300.5,1098.2 L172.2,1034.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M520.3,969.9 L648.6,1034.0 L520.3,1098.2 L392.0,1034.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M740.2,969.9 L868.5,1034.0 L740.2,1098.2 L611.9,1034.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,969.9 L1088.3,1034.0 L960.0,1098.2 L831.7,1034.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1179.8,969.9 L1308.1,1034.0 L1179.8,1098.2 L1051.5,1034.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1399.7,969.9 L1528.0,1034.0 L1399.7,1098.2 L1271.4,1034.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1619.5,969.9 L1747.8,1034.0 L1619.5,1098.2 L1491.2,1034.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1839.4,969.9 L1967.7,1034.0 L1839.4,1098.2 L1711.1,1034.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M-52.2,1069.6 L96.6,1144.0 L-52.2,1218.4 L-201.0,1144.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="-201.0,1144.0 -52.2,1218.4 -52.2,1130.4 -201.0,1056.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="-52.2,1218.4 96.6,1144.0 96.6,1056.0 -52.2,1130.4" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M-52.2,981.6 L96.6,1056.0 L-52.2,1130.4 L-201.0,1056.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+    <path d="M200.8,1069.6 L349.6,1144.0 L200.8,1218.4 L52.0,1144.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M453.9,1069.6 L602.7,1144.0 L453.9,1218.4 L305.1,1144.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M706.9,1069.6 L855.7,1144.0 L706.9,1218.4 L558.1,1144.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M960.0,1069.6 L1108.8,1144.0 L960.0,1218.4 L811.2,1144.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1213.1,1069.6 L1361.9,1144.0 L1213.1,1218.4 L1064.3,1144.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1466.1,1069.6 L1614.9,1144.0 L1466.1,1218.4 L1317.3,1144.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1719.2,1069.6 L1868.0,1144.0 L1719.2,1218.4 L1570.4,1144.0 Z" fill="url(#floorB)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <path d="M1972.2,1069.6 L2121.0,1144.0 L1972.2,1218.4 L1823.4,1144.0 Z" fill="url(#floorA)" stroke="#3ad8ff" stroke-width="1" stroke-opacity="0.32"/>
+    <polygon points="1823.4,1144.0 1972.2,1218.4 1972.2,1130.4 1823.4,1056.0" fill="url(#wallFace)" stroke="#2fd0f0" stroke-width="1" stroke-opacity="0.5"/>
+    <polygon points="1972.2,1218.4 2121.0,1144.0 2121.0,1056.0 1972.2,1130.4" fill="#07243d" stroke="#1f8fb5" stroke-width="1" stroke-opacity="0.4"/>
+    <path d="M1972.2,981.6 L2121.0,1056.0 L1972.2,1130.4 L1823.4,1056.0 Z" fill="url(#wallTop)" opacity="0.95"/>
+
+  <!-- Ground glow beneath the fighter -->
+  <ellipse cx="960" cy="930" rx="210" ry="52" fill="#00d8ff" opacity="0.16" filter="url(#softGlow)"/>
+
+  <!-- Klaxxxon space fighter -->
+  <g transform="translate(960 828) rotate(-7)">
+    <ellipse cx="0" cy="74" rx="62" ry="30" fill="url(#engine)" opacity="0.95"/>
+    <ellipse cx="-26" cy="66" rx="20" ry="13" fill="url(#engine)"/>
+    <ellipse cx="26" cy="66" rx="20" ry="13" fill="url(#engine)"/>
+    <polygon points="-20,40 -122,74 -104,104 -26,84" fill="url(#wing)" stroke="#041429" stroke-width="6" stroke-linejoin="round"/>
+    <polygon points="20,40 122,74 104,104 26,84" fill="url(#wing)" stroke="#041429" stroke-width="6" stroke-linejoin="round"/>
+    <polygon points="-16,-96 0,-128 16,-96 14,58 0,82 -14,58" fill="url(#hull)" stroke="#041429" stroke-width="7" stroke-linejoin="round"/>
+    <polygon points="-14,-96 -42,-56 -24,-38 -10,-62" fill="#2f77b5" stroke="#041429" stroke-width="5" stroke-linejoin="round"/>
+    <polygon points="14,-96 42,-56 24,-38 10,-62" fill="#2f77b5" stroke="#041429" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="-40" rx="15" ry="31" fill="url(#canopy)" stroke="#d9ffff" stroke-width="3"/>
+    <path d="M-104,98 L-122,74 M104,98 L122,74" stroke="#ff9a3c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0,-118 L0,50" stroke="#ffffff" stroke-width="3" stroke-opacity="0.55"/>
+  </g>
+
+  <!-- Arcade lettering -->
+  <g font-family="Impact, Haettenschweiler, 'Arial Black', sans-serif" font-weight="900" font-size="196" letter-spacing="8" text-anchor="middle">
+    <g fill="#030818" stroke="#030818" stroke-width="30" stroke-linejoin="round">
+      <text x="972" y="312" transform="translate(16 20)">KLAXXXON</text>
+      <text x="966" y="306" transform="translate(10 13)">KLAXXXON</text>
+      <text x="962" y="302" transform="translate(5 7)">KLAXXXON</text>
+    </g>
+    <text x="960" y="296" fill="none" stroke="#00e5ff" stroke-width="20" stroke-linejoin="round" opacity="0.75" filter="url(#glow)">KLAXXXON</text>
+    <text x="960" y="296" fill="none" stroke="#04122e" stroke-width="22" stroke-linejoin="round">KLAXXXON</text>
+    <text x="960" y="296" fill="url(#chrome)" stroke="#ff3fc7" stroke-width="4" stroke-linejoin="round">KLAXXXON</text>
+    <text x="956" y="288" fill="url(#chromeHi)" opacity="0.55">KLAXXXON</text>
+  </g>
+
+  <!-- Tagline -->
+  <g font-family="'Courier New', monospace" font-weight="bold" font-size="34" letter-spacing="13" text-anchor="middle">
+    <rect x="596" y="356" width="300" height="2" fill="#3ad8ff" opacity="0.7"/>
+    <rect x="1024" y="356" width="300" height="2" fill="#3ad8ff" opacity="0.7"/>
+    <text x="960" y="368" fill="#bffcff" filter="url(#softGlow)">ISOMETRIC SPACE COMBAT</text>
+    <text x="960" y="366" fill="#d9ffff">ISOMETRIC SPACE COMBAT</text>
+  </g>
+
+  <!-- CRT finish -->
+  <rect width="1920" height="1080" fill="url(#scan)" opacity="0.55"/>
+  <rect width="1920" height="1080" fill="url(#vignette)"/>
+</svg>

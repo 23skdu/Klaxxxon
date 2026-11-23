@@ -328,7 +328,12 @@ Klaxxxon/
       enemy.gd                # Enemy (pure enemy state)
       enemy_director.gd       # EnemyDirector (live enemy roster)
       replay_hash.gd          # ReplayHash (deterministic state hashing)
+      level_parser.gd         # LevelParser (ASCII legend, validation, parse errors)
+      level_director.gd       # LevelDirector (authored levels and handoff)
+      hazard_director.gd      # HazardDirector (mines and timed gates)
+      pickup_director.gd      # PickupDirector (spawn validation, TTL, collection)
     presentation/
+      main_menu.gd            # Logo backdrop menu, press-enter handoff to game
       main_game.gd            # Thin GameSession adapter, fixed tick loop
       trench_view.gd          # Floor diamonds and walls from LevelGrid
       ship_view.gd            # Interpolated ship silhouette
@@ -344,7 +349,9 @@ Klaxxxon/
     regression/test_determinism.gd
     python/test_scripts.py
   addons/gut/                 # Installed by make deps, gitignored
-  assets/                     # Art and audio
+  assets/
+    ui/klaxxxon_logo.svg       # High-res arcade logo + menu backdrop
+    audio/score/               # Per-level WAV score loops
 ```
 
 Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` with
@@ -363,7 +370,7 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `WaveDirector` | Config parsing, spawn scheduling, wave state |
 | `ScoreKeeper` | Score, combo, multiplier, high score |
 | `GameStateMachine` | States, legal transitions, event dispatch |
-| `LevelGrid` | ASCII parsing, blocked cells, hazard metadata (hazards planned for Phase 4) |
+| `LevelGrid` | Blocked cells and grid dimensions |
 | `GameSession` | Owns the other core objects, exposes `tick`/`fire`/`end_run`/`step_intent` |
 | `SoundtrackDirector` | Per-level score manifest, lookup and duplicate validation |
 | `InputIntent` | Maps input-map action names to movement/fire/pause intents |
@@ -371,7 +378,11 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `GameplayEvents` | Buffered typed events consumed by presentation and audio |
 | `Enemy` / `EnemyDirector` | Pure enemy state and deterministic live roster |
 | `ReplayHash` | Stable state hashing for seeded replay comparisons |
-| Presentation views | Input adapter, trench/ship rendering, camera, debug overlay |
+| `LevelParser` | Authored glyph legend, deterministic validation and structured parse errors |
+| `LevelDirector` | Two authored levels with alternate routes and level handoff |
+| `HazardDirector` | Mines and deterministic timed gates |
+| `PickupDirector` | Pickup spawn validation, TTL expiry and collection |
+| Presentation views | Menu backdrop, input adapter, trench/ship rendering, camera, debug overlay |
 | Python tooling | Coverage, fuzz-reach, dead-code, asset and build verification |
 
 Dependencies point inward: core never references scenes, nodes, or rendering. The presentation
@@ -488,17 +499,24 @@ discrete cell.
   than fixed values. Every core script must be exercised by at least one fuzz test.
 - Regression tests in `tests/regression/` replay a seed and input script and compare final
   state hashes computed by `ReplayHash`.
-- `make check-coverage` requires 100% of public core APIs and 100% fuzz-reach of core modules.
+- `make check-unit-coverage` is the dedicated unit-test coverage gate: every public function in
+  `scripts/core/` must have a matching `test_<function>` method in `tests/unit/`.
+- `make check-fuzz-coverage` is the dedicated fuzz-reach gate for every core module.
+- `make check-coverage` aggregates both gates plus the 100% Python line coverage gate.
 - Python DevOps scripts use `unittest` in `tests/python/test_scripts.py` and a 100%
   `coverage.py` gate.
 - `scripts/testing/gut_orphan_guard.gd` runs as the GUT post-run guard and fails on any orphan.
 - `make check` aggregates lint, dead-code, script layout, coverage, assets, Python tests, and
   orphan-guarded GUT tests (unit, fuzz and regression); GitHub Actions mirrors it.
-- `.githooks/pre-commit` runs the unit, fuzz and regression suites plus all 100% coverage
-  gates before a commit is accepted.
+- `.githooks/pre-commit`, installed with `make install-hooks`, explicitly gates commits on the
+  unit suite, `make check-unit-coverage`, the fuzz and regression suites,
+  `make check-fuzz-coverage`, the combined coverage gate, and finally `make check`. The hook
+  also refuses empty test-suite directories, so a deleted or renamed suite cannot silently
+  disable coverage.
 - Key commands: `make test-unit`, `make test-fuzz`, `make test-regression`, `make test`,
-  `make test-python`, `make check-coverage`, `make deadcode`, `make check-assets`, `make lint`,
-  `make lint-docs`, `make build-web`.
+  `make test-python`, `make check-unit-coverage`, `make check-fuzz-coverage`,
+  `make check-coverage`, `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`,
+  `make build-web`.
 
 ## 24. Non-Goals and Out of Scope
 
