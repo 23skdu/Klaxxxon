@@ -14,12 +14,14 @@ Phase 0 (Foundation) and Phases 1–4 are implemented: an axonometric trench dem
 arcade main menu, interpolated movement, swept-shot collision, seeded waves, enemies, typed
 gameplay events, deterministic replay hashing, authored ASCII levels, hazards and pickups.
 Phase 5 UX work is in progress: the arcade menu, HUD, PAUSED/GAME_OVER/VICTORY overlays,
-event captions and accessibility settings model are in place; a settings screen, visual radar,
-SFX playback and persistence remain. It is a systems demo rather than a finished arcade game;
-see [docs/roadmap.md](docs/roadmap.md) for what remains.
+settings screen, visual radar, event captions and accessibility settings model are in place;
+enemy visuals, SFX playback and final art remain. It is a systems demo rather than a finished
+arcade game; see [docs/roadmap.md](docs/roadmap.md) for what remains.
 
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
 logo, which also appears at the top of this README. Press **Enter** to launch the demo.
+The menu footer shows the version and short commit SHA embedded in release builds. See
+[docs/release-notes.md](docs/release-notes.md) for the 0.1.0 release notes and controls.
 
 ## Requirements
 
@@ -36,7 +38,11 @@ make import        # import the Godot project
 make run           # launch the game
 make editor        # open the project in Godot
 make lsp           # start Godot headless as a GDScript LSP on 127.0.0.1:6005
+make build-all     # export Web, Linux, Windows and macOS release builds
 ```
+
+Every push to `main` also builds the Web export and deploys it to GitHub Pages through
+`.github/workflows/pages.yml`; the Web build injects a checksum-pinned COOP/COEP service worker.
 
 In the demo: `A`/`D` or arrows change lane, `W`/`S` change altitude, `E`/`Q` thrust and brake,
 `Space`/`J` fire, `P` pauses, `R` restarts after a run, `Esc` returns to the menu, and `F3`
@@ -98,7 +104,7 @@ are intentionally small placeholder chiptunes, not final compositions.
 
 ```text
 .
-├── docs/              # design.md and roadmap.md
+├── docs/              # design.md, roadmap.md and release-notes.md
 ├── scenes/            # Godot scenes (main.tscn placeholder for Phase 0)
 ├── assets/
 │   ├── audio/score/   # four distinct per-level WAV loops

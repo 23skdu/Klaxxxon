@@ -1120,5 +1120,64 @@ class GenerateScoresTests(ScriptTestCase):
         )
 
 
+class ReleaseConfigurationTests(unittest.TestCase):
+    """Guard the release metadata that the roadmap treats as a gate."""
+
+    def test_makefile_has_no_stale_demo_directory_references(self) -> None:
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+
+        self.assertNotIn(" demo", makefile)
+        self.assertNotIn("demo;", makefile)
+        self.assertNotIn("demo\n", makefile)
+
+    def test_build_all_exports_every_release_target(self) -> None:
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+
+        target = next(line for line in makefile.splitlines() if line.startswith("build-all:"))
+        for dependency in ("build-web", "build-linux", "build-windows", "build-macos"):
+            self.assertIn(dependency, target)
+
+    def test_build_all_help_matches_actual_dependencies(self) -> None:
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+
+        help_line = next(line for line in makefile.splitlines() if "build-all         Export" in line)
+        self.assertIn("Web, Linux, Windows, and macOS", help_line)
+
+    def test_release_notes_document_version_and_controls(self) -> None:
+        notes = (REPO_ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
+
+        self.assertIn("## 0.1.0", notes)
+        self.assertIn("### Controls", notes)
+        self.assertIn("`Space`", notes)
+
+    def test_readme_links_release_notes_and_pages_workflow(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+
+        self.assertIn("docs/release-notes.md", readme)
+        self.assertIn(".github/workflows/pages.yml", readme)
+
+    def test_project_enables_etc2_astc_for_universal_macos(self) -> None:
+        project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
+
+        self.assertIn("textures/vram_compression/import_etc2_astc=true", project)
+
+    def test_export_presets_embed_build_info(self) -> None:
+        presets = (REPO_ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+
+        self.assertEqual(presets.count('include_filter="build_info.json"'), 4)
+
+
+class GameplayWiringTests(unittest.TestCase):
+    """Guard the presentation-to-core call that keeps waves and enemies alive."""
+
+    def test_main_game_advances_waves_through_game_session(self) -> None:
+        source = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("session.update_wave(FIXED_TICK)", source)
+        self.assertNotIn("session.waves.update(FIXED_TICK)", source)
+
+
 if __name__ == "__main__":
     unittest.main()

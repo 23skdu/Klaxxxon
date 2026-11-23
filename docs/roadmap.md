@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
 **Version:** 0.1
-**Status:** Living plan, updated 2026-11-22
+**Status:** Living plan, updated 2026-11-23
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -32,7 +32,7 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 3 | Enemies & Waves | Archetypes, seeded waves, scoring | L | Deterministic wave replay gate | Done |
 | 4 | Levels & Hazards | ASCII levels, hazards, pickups | M | Parser and level validation gates | Done |
 | 5 | Presentation & UX - CURRENT | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | In progress |
-| 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | Planned |
+| 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
 
 ## Phase 0 - Foundation (complete)
 
@@ -276,8 +276,8 @@ makes movement choices matter.
 - [~] Build BOOT, MENU, PAUSED, GAME_OVER, and VICTORY screens (BOOT splash and MENU (SVG-backed)
   scenes exist; PAUSED/GAME_OVER/VICTORY use full-screen overlays)
 - [x] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
-- [~] Add radar showing enemy lane and altitude (`HudModel.radar_blips` is implemented and
-  tested; a radar widget now renders blips in the HUD)
+- [x] Add radar showing enemy lane and altitude (`HudModel.radar_blips` is implemented and
+  tested; `radar_view.gd` renders the blips in the HUD)
 - [~] Add original music and effects with separate volume controls (four per-level scores exist;
   `SoundCueDirector` resolves cues; per-level music now plays through an AudioStreamPlayer with
   volume from settings)
@@ -285,8 +285,9 @@ makes movement choices matter.
 - [~] Implement accessibility options (settings model covers remapping, colorblind palettes,
   reduced motion, assist speed, captions and UI scaling; a basic settings screen now toggles
   them). Reduced motion, captions and volumes are applied by the presentation adapter.
-- [~] Add settings persistence and apply before MENU (`SettingsStore` persists and loads into
-  `AccessibilitySettings` in the game adapter; no settings screen yet)
+- [~] Add settings persistence and apply before MENU (`SettingsStore` persists; the settings
+  screen edits accessibility values and the game adapter loads them, but boot/menu do not
+  reapply saved settings yet)
 
 ### Phase 5 deliverables
 
@@ -323,12 +324,14 @@ makes movement choices matter.
 - [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` scales hp,
   fire interval, speed, fuel drain and spawn cadence by wave)
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
-- [~] Produce Linux, Windows, and macOS exports with `make` targets (Linux export verified;
-  Windows/macOS not yet built)
-- [ ] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
+- [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
+  universal macOS required enabling ETC2/ASTC texture import)
+- [~] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
+  (Web export and checksum-pinned service worker verified; Pages deployment and manual browser
+  audio/input check pending)
 - [~] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
   run end; settings persist via `SettingsStore`)
-- [ ] Finalize README, controls documentation, and release notes
+- [x] Finalize README, controls documentation, and release notes (see `docs/release-notes.md`)
 - [x] Run a cold-clone CI rehearsal and a release candidate checklist (`make check` passes from a
   fresh clone after `make deps`)
 
@@ -403,6 +406,7 @@ makes movement choices matter.
 | 2026-11-22 | Treat Web as a stretch goal | Desktop quality takes priority |
 | 2026-11-22 | 100% fuzz-reach for every core script | Seeded properties catch invariant regressions unit tests miss |
 | 2026-11-22 | Pre-commit runs unit, fuzz, regression and coverage gates | Block broken commits locally, not in CI |
+| 2026-11-23 | Enable ETC2/ASTC texture import for universal macOS exports | Required by the macOS export preset |
 
 ## Risk Register
 
@@ -425,5 +429,5 @@ makes movement choices matter.
 4. Add authored level layouts and validate spawn cells against blocked geometry.
 5. Build BOOT/MENU/PAUSED/GAME_OVER/VICTORY screens, HUD, radar and accessibility settings.
 6. Render projectiles and impact feedback without mutating core state.
-7. Audit the Makefile for stale project labels and export names before release work.
+7. Audit the Makefile for stale project labels and export names before release work (done).
 8. Run a cold-clone `make check` and a release-candidate checklist before exported builds.

@@ -1,8 +1,8 @@
 # Klaxxxon - Game and Technical Design Document
 
 **Version:** 0.1 (draft)
-**Status:** Approved for Phase 0; gameplay features are planned, not shipped
-**Date:** 2026-11-22
+**Status:** Approved; Phases 0-4 implemented, Phase 5 UX and Phase 6 hardening in progress
+**Date:** 2026-11-23
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
 
@@ -18,7 +18,7 @@ live in `scripts/core/` as `RefCounted` or static GDScript classes with `class_n
 Scenes, sprites, sound, and input only translate intentions into logic calls and state
 back into visuals. Fast headless GUT 9.7.1 tests carry a 100% public API coverage gate.
 
-Phase 0, currently in progress, is a tested foundation kernel, not a playable game.
+Phase 0 is complete; the tested foundation now supports a playable systems demo.
 
 ## 2. Design Pillars
 
@@ -206,10 +206,9 @@ collision before a full encounter is authored.
 
 ## 15. Level Structure and ASCII Levels
 
-`LevelGrid` parses ASCII rows into blocked cells. Each row is one `z` slice, each
-character one lateral `x` cell; separate layers define altitude occupancy. The Phase 0
-implementation supports only `#` (solid) and `.` (open) in `layers[z][y][x]`; the richer
-glyph set below is the Phase 4 target.
+`LevelParser` validates layered ASCII input; `LevelGrid` stores the resulting blocked cells.
+Each row is one `z` slice, each character one lateral `x` cell, and separate layers define
+altitude occupancy. The table below is the frozen legend implemented by `LevelParser.LEGEND`.
 
 | Character | Meaning |
 | --- | --- |
@@ -218,9 +217,9 @@ glyph set below is the Phase 4 target.
 | `/` | Low wall, altitude 0 only |
 | `^` | High wall, altitudes 2 and 3 |
 | `M` | Mine hazard |
-| `G` | Timed gate |
+| `X` | Timed gate |
+| `G` | Goal marker |
 | `P` | Player spawn |
-| `X` | Enemy spawn marker |
 
 Example layer for altitude 0:
 

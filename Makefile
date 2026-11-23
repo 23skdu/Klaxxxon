@@ -104,7 +104,7 @@ help:
 	@echo "  build-macos       Export macOS universal release build"
 	@echo "  build-android     Export Android APK release build"
 	@echo "  build-ios         Export iOS IPA release build"
-	@echo "  build-all         Export Web, Linux, and macOS builds"
+	@echo "  build-all         Export Web, Linux, Windows, and macOS builds"
 	@echo "  serve-web         Serve $(WEB_DIR) locally with COOP/COEP headers on :8080"
 	@echo ""
 	@echo "Cleanup:"
@@ -240,7 +240,7 @@ lint-python:
 lint-gd:
 	@if [ -n "$(GDLINT)" ]; then \
 		echo "Running gdlint..."; \
-		$(GDLINT) scripts tests demo; \
+		$(GDLINT) scripts tests; \
 	else \
 		echo "gdlint not found; skipping GDScript style lint (install gdtoolkit to enable)."; \
 	fi
@@ -255,7 +255,7 @@ lint-docs:
 
 fmt:
 	@if [ -n "$(GDFORMAT)" ]; then \
-		$(GDFORMAT) scripts tests demo; \
+		$(GDFORMAT) scripts tests; \
 	else \
 		echo "gdformat not found; install gdtoolkit to format GDScript files."; \
 		exit 1; \
@@ -263,7 +263,7 @@ fmt:
 
 fmt-check:
 	@if [ -n "$(GDFORMAT)" ]; then \
-		$(GDFORMAT) --check scripts tests demo; \
+		$(GDFORMAT) --check scripts tests; \
 	else \
 		echo "gdformat not found; skipping GDScript format check."; \
 	fi

@@ -167,7 +167,8 @@ func _refresh_hud() -> void:
 func _step_once(action: int) -> void:
 	_previous_cell = session.movement.position
 	session.tick(FIXED_TICK, action)
-	_spawn_count += session.waves.update(FIXED_TICK).size()
+	session.update_wave(FIXED_TICK)
+	_spawn_count = session.enemies.alive_count()
 	_tick_count += 1
 
 
