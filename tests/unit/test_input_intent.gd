@@ -64,6 +64,6 @@ func test_action_names() -> void:
 	]
 	assert_eq(names, expected)
 	assert_eq(names.size(), Intent.ACTION_MAP.size())
-	for name in names:
-		assert_true(Intent.ACTION_MAP.has(name))
-		assert_true(Intent.from_action(name) != Intent.Intent.NONE)
+	for action_name in names:
+		assert_true(Intent.ACTION_MAP.has(action_name))
+		assert_true(Intent.from_action(action_name) != Intent.Intent.NONE)

@@ -147,9 +147,9 @@ func test_upgrades_and_assist_reach_the_live_tick() -> void:
 func test_presentation_helpers_support_result_flow() -> void:
 	# Palette and input presets are presentation-only, but must be complete and
 	# deterministic so the live scene can apply saved settings without mutation.
-	for name in InputBindings.preset_names():
-		assert_true(InputBindings.is_preset(name))
-		assert_eq(InputBindings.PRESETS[name].size(), InputBindings.ACTIONS.size())
+	for preset_name in InputBindings.preset_names():
+		assert_true(InputBindings.is_preset(preset_name))
+		assert_eq(InputBindings.PRESETS[preset_name].size(), InputBindings.ACTIONS.size())
 	assert_false(InputBindings.is_preset("unknown"))
 	for role in ["player", "enemy_scout", "hazard_gate", "pickup_fuel"]:
 		assert_ne(Palette.color("tritanopia", role), Palette.color("default", role))

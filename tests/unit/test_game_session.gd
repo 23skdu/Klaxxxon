@@ -6,7 +6,7 @@ const Grid = preload("res://scripts/core/level_grid.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
 const Intent = preload("res://scripts/core/input_intent.gd")
-const LevelDirector = preload("res://scripts/core/level_director.gd")
+const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 
 
 func _level() -> LevelGrid:
@@ -370,7 +370,7 @@ func test_drop_mine() -> void:
 func test_at_goal() -> void:
 	var session: GameSession = GameSession.new()
 	assert_false(session.at_goal())
-	var ld: LevelDirector = LevelDirector.new()
+	var ld: LevelDirector = LevelDirectorLib.new()
 	session.level_director = ld
 	assert_false(session.at_goal())
 

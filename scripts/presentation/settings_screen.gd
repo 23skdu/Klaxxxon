@@ -207,8 +207,8 @@ func _cycle_palette() -> void:
 
 func _current_preset_name() -> String:
 	## Return the preset whose bindings currently match the saved remappings.
-	for name in InputBindings.preset_names():
-		var preset: Dictionary = InputBindings.PRESETS[name]
+	for preset_name in InputBindings.preset_names():
+		var preset: Dictionary = InputBindings.PRESETS[preset_name]
 		if settings.remappings.size() != preset.size():
 			continue
 		var matches: bool = true
@@ -217,7 +217,7 @@ func _current_preset_name() -> String:
 				matches = false
 				break
 		if matches:
-			return name
+			return preset_name
 	return "custom"
 
 

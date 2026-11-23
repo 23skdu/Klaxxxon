@@ -54,22 +54,22 @@ const JOY_BUTTONS: Dictionary = {
 static func preset_names() -> Array[String]:
 	## Stable preset order used by the settings screen.
 	var result: Array[String] = []
-	for name in PRESET_NAMES:
-		result.append(name)
+	for preset_name in PRESET_NAMES:
+		result.append(preset_name)
 	return result
 
 
-static func is_preset(name: String) -> bool:
-	return PRESETS.has(name)
+static func is_preset(preset_name: String) -> bool:
+	return PRESETS.has(preset_name)
 
 
-static func apply_preset(settings: AccessibilitySettings, name: String) -> bool:
+static func apply_preset(settings: AccessibilitySettings, preset_name: String) -> bool:
 	## Replace saved remappings with a complete one-handed or standard preset.
-	if not PRESETS.has(name):
+	if not PRESETS.has(preset_name):
 		return false
 	settings.remappings.clear()
-	for action in PRESETS[name].keys():
-		settings.bind_action(str(action), str(PRESETS[name][action]))
+	for action in PRESETS[preset_name].keys():
+		settings.bind_action(str(action), str(PRESETS[preset_name][action]))
 	apply_remappings(settings)
 	return true
 
