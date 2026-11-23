@@ -187,7 +187,8 @@ makes movement choices matter.
 ### Phase 3 epics and tasks
 
 - [~] Implement scout, gunner, escort, and boss placeholders from config (kinds are data;
-  per-archetype behaviors still need differentiating)
+  `EnemyArchetypes` now provides tuned hp, fire interval, speed, score and movement per kind;
+  live EnemyDirector wiring remains)
 - [x] Connect `WaveDirector` scheduling and validation to live spawns
 - [~] Add enemy firing patterns with deterministic timers (one configurable timer per enemy;
   archetype-specific patterns remain)
@@ -271,7 +272,7 @@ makes movement choices matter.
   PAUSED/GAME_OVER/VICTORY use full-screen overlays; BOOT is transient with no dedicated screen)
 - [x] Implement HUD: score, combo, high score, shield, fuel, wave, remaining enemies
 - [~] Add radar showing enemy lane and altitude (`HudModel.radar_blips` is implemented and
-  tested; the visual radar widget remains)
+  tested; a radar widget now renders blips in the HUD)
 - [~] Add original music and effects with separate volume controls (four per-level scores exist;
   `SoundCueDirector` resolves cues, captions and master/music/sfx volumes, but SFX playback is
   not yet wired to AudioStreamPlayers)
@@ -279,7 +280,8 @@ makes movement choices matter.
 - [~] Implement accessibility options (settings model covers remapping, colorblind palettes,
   reduced motion, assist speed, captions and UI scaling; no settings screen yet). Reduced
   motion, captions and volumes are applied by the presentation adapter.
-- [ ] Add settings persistence and apply before MENU
+- [~] Add settings persistence and apply before MENU (`SettingsStore` persists and loads into
+  `AccessibilitySettings` in the game adapter; no settings screen yet)
 
 ### Phase 5 deliverables
 

@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/presentation/game_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/presentation/debug_overlay.gd" id="5_debug"]
 [ext_resource type="Script" path="res://scripts/presentation/hud_view.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/presentation/radar_view.gd" id="8_radar"]
 [ext_resource type="Script" path="res://scripts/presentation/screen_overlay.gd" id="7_overlay"]
 
 [node name="Main" type="Node2D"]
@@ -87,6 +88,14 @@ offset_bottom = 424.0
 horizontal_alignment = 1
 vertical_alignment = 1
 text = ""
+
+[node name="RadarView" type="Control" parent="HudLayer/HudView"]
+layout_mode = 1
+offset_left = 480.0
+offset_top = 360.0
+offset_right = 620.0
+offset_bottom = 470.0
+script = ExtResource("8_radar")
 
 [node name="ShieldBar" type="ProgressBar" parent="HudLayer/HudView"]
 layout_mode = 1

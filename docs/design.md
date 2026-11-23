@@ -333,6 +333,8 @@ Klaxxxon/
       hazard_director.gd      # HazardDirector (mines and timed gates)
       pickup_director.gd      # PickupDirector (spawn validation, TTL, collection)
       hud_model.gd            # HudModel (HUD formatting, ratios, radar blips)
+      settings_store.gd       # SettingsStore (persist/load settings, defaults merge)
+      enemy_archetypes.gd     # EnemyArchetypes (tuned archetype parameters)
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
     presentation/

@@ -16,6 +16,7 @@ const Rng = preload("res://scripts/core/seeded_rng.gd")
 const HudModelLib = preload("res://scripts/core/hud_model.gd")
 const SoundCueLib = preload("res://scripts/core/sound_cue_director.gd")
 const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
+const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
 
 const WAVE_CONFIG := {
 	"count": 12,
@@ -31,12 +32,14 @@ const WAVE_CONFIG := {
 @onready var game_camera: Camera2D = $GameCamera
 @onready var debug_overlay: Node2D = $DebugOverlay
 @onready var hud_view: Control = $HudLayer/HudView
+@onready var radar_view: Control = $HudLayer/HudView/RadarView
 @onready var screen_overlay: Control = $OverlayLayer/ScreenOverlay
 
 var session: GameSession
 var hud_model: HudModel = HudModelLib.new()
 var sound_cues: SoundCueDirector = SoundCueLib.new()
 var settings: AccessibilitySettings = AccessibilityLib.new()
+var settings_store: SettingsStore = SettingsStoreLib.new()
 var _accumulator: float = 0.0
 var _previous_cell: Vector3i = Vector3i.ZERO
 var _tick_count: int = 0
@@ -52,6 +55,7 @@ func _ready() -> void:
 	trench_view.setup(level)
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, 4.0)
 	debug_overlay.update_info(0, session.movement.position, 0.0)
+	settings.load_dict(settings_store.load_settings())
 	sound_cues.set_captions_enabled(settings.captions)
 	sound_cues.set_volume("master", settings.master_volume)
 	sound_cues.set_volume("sfx", settings.sfx_volume)
@@ -138,6 +142,7 @@ func _refresh_hud() -> void:
 		"status_flags": hud_model.status_flags(),
 		"captions": sound_cues.captions,
 	})
+	radar_view.render(hud_model.radar_blips(session.enemies.snapshot()))
 
 
 func _step_once(action: int) -> void:
