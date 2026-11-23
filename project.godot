@@ -91,3 +91,7 @@ mine={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":77), Object(InputEventJoypadButton,"button_index":3)]
 }
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/klaxxxon_level_validation/plugin.cfg")

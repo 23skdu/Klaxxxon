@@ -34,6 +34,23 @@ func _session(seed_value: int = 20261122) -> GameSession:
 	return session
 
 
+func test_battlefield_player_marker_uses_the_interpolated_cell() -> void:
+	## Regression: the render list used to anchor the player at Vector3.ZERO,
+	## which drew a stationary duplicate ship while ShipView drew the real one.
+	var session: GameSession = _session()
+	var battlefield: Node2D = load("res://scripts/presentation/battlefield_view.gd").new()
+	var visual: Vector3 = Vector3(3.5, 1.0, 6.25)
+	battlefield.render(session, visual)
+	var player_items: Array[Dictionary] = []
+	for item in battlefield.get("_render_items"):
+		if str(item.get("kind", "")) == "player":
+			player_items.append(item)
+	assert_eq(player_items.size(), 1)
+	assert_true(player_items[0]["world"].is_equal_approx(visual))
+	assert_ne(player_items[0]["world"], Vector3.ZERO)
+	battlefield.free()
+
+
 func test_seeded_run_advances_every_subsystem() -> void:
 	var session: GameSession = _session()
 	var actions: Array[int] = [
@@ -139,3 +156,4 @@ func test_presentation_helpers_support_result_flow() -> void:
 	assert_eq(Palette.shape("boss"), "hexagon")
 	assert_eq(Palette.shape("space_bird"), "phoenix")
 	assert_ne(Palette.color("default", "fireball_core"), Palette.color("default", "fireball_glow"))
+	assert_true(Palette.color("default", "shadow").a > 0.0)

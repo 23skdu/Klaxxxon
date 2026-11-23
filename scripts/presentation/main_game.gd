@@ -161,28 +161,31 @@ func _process(delta: float) -> void:
 		return
 	_drain_events()
 	battlefield_view.update_effects(delta)
-	battlefield_view.render(session)
+	var visual: Vector3 = Vector3(session.movement.position)
 	if not session.state.is_playing():
 		screen_overlay.set_score(
 			session.score.score, session.score.high_score, _last_credit_award)
-		return
-	# Sample input once per frame so a stalled frame cannot move several cells.
-	# Movement assist, auto-forward and firing cooldown all live in GameSession.
-	_pending_action = _current_movement_action()
-	var fire_held: bool = Input.is_action_pressed("fire")
-	_accumulator += minf(delta, MAX_FRAME_DELTA)
-	while _accumulator >= FIXED_TICK:
-		_accumulator -= FIXED_TICK
-		_step_once(_pending_action, fire_held)
-		_pending_action = Movement.Action.NONE
-	var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
-	var visual: Vector3 = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
-	ship_view.set_visual_cell(visual)
-	ship_view.set_facing(session.movement.facing)
-	game_camera.follow(visual, delta, settings.reduced_motion)
-	trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
-	debug_overlay.update_info(_tick_count, session.movement.position, alpha)
-	_refresh_hud()
+	else:
+		# Sample input once per frame so a stalled frame cannot move several cells.
+		# Movement assist, auto-forward and firing cooldown all live in GameSession.
+		_pending_action = _current_movement_action()
+		var fire_held: bool = Input.is_action_pressed("fire")
+		_accumulator += minf(delta, MAX_FRAME_DELTA)
+		while _accumulator >= FIXED_TICK:
+			_accumulator -= FIXED_TICK
+			_step_once(_pending_action, fire_held)
+			_pending_action = Movement.Action.NONE
+		var alpha: float = Interpolation.clamp_alpha(_accumulator / FIXED_TICK)
+		visual = Interpolation.cell_lerp(_previous_cell, session.movement.position, alpha)
+		ship_view.set_visual_cell(visual)
+		ship_view.set_facing(session.movement.facing)
+		game_camera.follow(visual, delta, settings.reduced_motion)
+		trench_view.set_parallax(not settings.reduced_motion, float(session.movement.position.z))
+		debug_overlay.update_info(_tick_count, session.movement.position, alpha)
+		_refresh_hud()
+	# ShipView owns the fighter silhouette; the battlefield marker only supplies
+	# the contact shadow and a depth-sort anchor, so pass the interpolated cell.
+	battlefield_view.render(session, visual)
 
 
 func _drain_events() -> void:

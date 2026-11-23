@@ -10,13 +10,14 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 
 ## Status
 
-Phase 0 (Foundation) and Phases 1–4 are implemented: an axonometric trench demo with an
-arcade main menu, interpolated movement, swept-shot collision, seeded waves, enemies, typed
-gameplay events, deterministic replay hashing, authored ASCII levels, hazards and pickups.
-Phase 5 UX work is in progress: the arcade menu, HUD, PAUSED/GAME_OVER/VICTORY overlays,
-settings screen, visual radar, event captions and accessibility settings model are in place;
-enemy visuals, SFX playback and final art remain. It is a systems demo rather than a finished
-arcade game; see [docs/roadmap.md](docs/roadmap.md) for what remains.
+Phases 0–5 and the runtime-integration and verification phases are implemented: an
+axonometric arcade shooter with a menu, interpolated movement, swept-shot collision, seeded
+waves with archetype-specific behavior, authored ASCII levels, hazards, pickups, phoenix
+space-birds, a HUD, radar, overlays, settings, music and sound effects. Desktop and Web
+exports are published; automated checks cover determinism, leaks and 100% core API, fuzz-reach
+and Python coverage. Manual browser audio/input sign-off and playtest tuning remain; see
+[docs/roadmap.md](docs/roadmap.md) for status and [docs/release-notes.md](docs/release-notes.md)
+for release details.
 
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
 logo, which also appears at the top of this README. Press **Enter** to launch the demo.
@@ -45,8 +46,8 @@ Every push to `main` also builds the Web export and deploys it to GitHub Pages t
 `.github/workflows/pages.yml`; the Web build injects a checksum-pinned COOP/COEP service worker.
 
 In the demo: `A`/`D` or arrows change lane, `W`/`S` change altitude, `E`/`Q` thrust and brake,
-`Space`/`J` fire, `P` pauses, `R` restarts after a run, `Esc` returns to the menu, and `F3`
-toggles the debug overlay. The HUD shows score, high score, combo, wave progress, remaining
+`Space`/`J` fire, `K` drops a bomb, `M` drops a mine, `P` pauses, `R` restarts after a run,
+`Esc` returns to the menu, and `F1` toggles the debug overlay. The HUD shows score, high score, combo, wave progress, remaining
 enemies and shield/fuel gauges; PAUSED, GAME_OVER and VICTORY use full-screen overlays.
 
 Run `make help` for the full target list. For editor integration, `opencode.jsonc` in this

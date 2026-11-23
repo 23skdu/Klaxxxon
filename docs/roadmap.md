@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
 **Version:** 0.2
-**Status:** Living plan, updated 2026-11-23 after the space-bird/phoenix pass
+**Status:** Living plan, updated 2026-11-23 after the post-release polish and gap pass
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -124,7 +124,7 @@ correct, using Phase 0 logic unchanged.
 
 ### Phase 1 acceptance criteria
 
-- A ship at `(1, 1, 2)` projects to `(-32, 24)` with default constants.
+- A ship at `(1, 1, 2)` projects to `(96, -40)` with default constants.
 - Depth order is stable for equal keys and correct across lane and altitude changes.
 - Movement never enters a blocked cell and respects the input cooldown.
 - Frame rate changes do not alter grid state for the same input sequence.
@@ -239,8 +239,8 @@ makes movement choices matter.
   and `HazardDirector`
 - [x] Add pickups with spawn validation, TTL handling, live collection, effects and visuals
 - [x] Add level end conditions and wave-to-level handoff through the automatic space-zone trigger
-- [-] Add editor-facing validation UI; `LevelParser.parse` returns structured errors, but an
-  in-editor panel is out of scope for this release
+- [x] Add editor-facing validation UI; the `klaxxxon_level_validation` plugin parses every authored
+  level from the Tools menu and reports glyph, spawn and goal mismatches in one dialog
 
 ### Phase 4 deliverables
 
@@ -280,8 +280,8 @@ makes movement choices matter.
   `HudModel.radar_blips` in the HUD)
 - [x] Add original music and effects with separate volume controls; per-level scores switch on
   handoff and the Web gesture unlock is wired (browser sign-off remains manual)
-- [x] Establish palette, sprite silhouettes and parallax layers; character shadows are deferred
-  as a visual polish item
+- [x] Establish palette, sprite silhouettes, parallax layers and altitude-aware character shadows
+  on the shared ground plane
 - [x] Implement accessibility options: remapping, one-handed presets, colorblind palettes,
   reduced motion, assist speed, captions and UI scale are persisted and applied in-game
 - [x] Add settings persistence and apply at MENU (`SettingsStore` persists; the menu and the game
@@ -380,8 +380,8 @@ a live run.
 - [x] Profile headless and rendered performance; confirm fixed-tick stability
 - [x] Produce Linux, Windows, and macOS exports with `make` targets (all three exports verified;
   universal macOS required enabling ETC2/ASTC texture import)
-- [~] Ship Web export through `make build-web` and the Pages workflow (export and checksum-pinned
-  service worker verified; manual browser audio/input check pending)
+- [x] Ship Web export through `make build-web` and the Pages workflow; the v0.2.0 web archive is on
+  the release page and the deployed build is live (manual browser check remains a Phase 6V task)
 - [x] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
   run end; settings persist via `SettingsStore`)
 - [x] Finalize README, controls documentation, and release notes (see `docs/release-notes.md`)
@@ -480,6 +480,43 @@ a live run.
 - All input goes through the intent layer so remapping remains possible.
 - All feedback has at least two channels: visual, audio, or text.
 
+## Gap Analysis - 2026-11-23
+
+A fresh docs-versus-code pass after the 0.2.0 release produced the following findings. Items
+marked Fixed are addressed in this change; the rest are tracked here and in Next Actions.
+
+### Fixed in this pass
+
+- Duplicate player ship: `BattlefieldView.render()` defaulted the player marker to `Vector3.ZERO`,
+  so a stationary ship was drawn at the origin while `ShipView` drew the interpolated fighter.
+  The adapter now passes the interpolated cell and the battlefield draws only the contact shadow;
+  `test_battlefield_player_marker_uses_the_interpolated_cell` guards the actual render-list cell.
+- Editor level validation and character shadows were completed, and their stale roadmap markers
+  and "polish time allows" next action were corrected.
+- Status and spec docs were reconciled: README status and controls, design status, gamepad keys,
+  fuel, fixed loop, determinism, state transitions and high-score ownership, release-notes history
+  and debug key, plus the projection example above.
+
+### Accepted deviations
+
+- Tap-to-fire, an input-cooldown slider and a separate font-size slider remain deferred. The
+  shipped behavior is hold-to-fire with a core-owned cooldown and UI-scaled fonts; `docs/design.md`
+  now states this explicitly.
+- Visual interpolation and projectile motion use deterministic floating-point math rather than
+  fixed point; integer cells still drive rules and replay hashes.
+- Restart from PAUSED reloads the gameplay scene instead of adding a `PAUSED -> RESTART` edge.
+- High-score persistence lives in the core `SaveDataStore`, not a presentation-layer helper.
+
+### Still open
+
+- Manual Web audio, keyboard and gamepad sign-off in `docs/web-verification.md` (P0).
+- Rendered performance is captured visually but not timed by a gate; `make profile` measures only
+  the headless fixed tick.
+- Verification gates remain structural: GDScript lint is skipped when `gdlint` is absent, coverage
+  and reachability checks match source text, and the leak gate tolerates up to 128 ObjectDB
+  instances of growth. Documentation claims are limited to what the gates actually prove.
+- Difficulty and fuel tuning needs real playtest data.
+
 ## Decision Log
 
 | Date | Decision | Rationale |
@@ -501,6 +538,8 @@ a live run.
 | 2026-11-23 | Project `+z` up-right so camera travel streams the map down-left | Matches the requested Zaxxon scroll direction |
 | 2026-11-23 | Cap waves at five slower spawns and cull enemies behind the ship | Avoids an unreadable pileup and keeps shots hittable |
 | 2026-11-23 | Render space-birds as animated phoenixes with fireball shots | Preserves the Zaxxon-style encounter while giving it a distinct, readable silhouette |
+| 2026-11-23 | Add altitude-aware contact shadows drawn on the shared ground plane | Grounds airborne entities without adding depth-sort ambiguity |
+| 2026-11-23 | Ship an editor Tools-menu level validator instead of a custom dock | Reuses `LevelParser` errors with minimal editor surface |
 
 ## Risk Register
 
@@ -520,5 +559,6 @@ a live run.
 
 1. (P0) Complete the human Web audio, keyboard and gamepad checklist in `docs/web-verification.md`,
    then tick the final Phase 6V roadmap box.
-2. (P1) Tune difficulty curves and fuel economy once real playtest data exists.
-3. (P2) Add optional in-editor level validation UI and character shadows if polish time allows.
+2. (P1) Time rendered frames in a gate, run `gdlint` in CI, and tighten the leak-growth tolerance.
+3. (P1) Tune difficulty curves and fuel economy once real playtest data exists.
+4. (P2) Add tap-to-fire, an input-cooldown slider and a separate font-size slider if requested.

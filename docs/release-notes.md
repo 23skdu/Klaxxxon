@@ -28,6 +28,7 @@ between-level space zone.
 
 ## 0.1.0 (2026-11-23)
 
+This section records the 0.1.0 release as shipped; see 0.2.0 above for current status.
 Klaxxxon 0.1.0 is a playable axonometric arcade systems demo. It packages the deterministic
 GDScript logic core with the menu, HUD, settings screen, audio cues and desktop/Web exports.
 
@@ -56,7 +57,7 @@ GDScript logic core with the menu, HUD, settings screen, audio cues and desktop/
 | Pause | `P` |
 | Restart after a run | `R` |
 | Return to menu | `Esc` |
-| Toggle debug overlay | `F3` |
+| Toggle debug overlay | `F1` |
 | Open settings from the menu | `S` |
 | Launch from the menu | `Enter` |
 

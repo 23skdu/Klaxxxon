@@ -18,6 +18,7 @@ const ROLE_COLORS: Dictionary = {
 	"mine": Color(0.55, 1.0, 0.65, 1.0),
 	"popup": Color(1.0, 0.95, 0.45, 1.0),
 	"warning": Color(1.0, 0.55, 0.25, 1.0),
+	"shadow": Color(0.0, 0.0, 0.0, 0.35),
 	"enemy_scout": Color(0.95, 0.55, 0.25, 1.0),
 	"enemy_gunner": Color(1.0, 0.30, 0.35, 1.0),
 	"enemy_escort": Color(0.85, 0.45, 1.0, 1.0),

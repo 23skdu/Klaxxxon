@@ -1193,8 +1193,15 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn('session.load_level("level_01")', source)
         self.assertIn('event_type == "space_zone_complete"', source)
         self.assertIn("session.advance_level()", source)
-        self.assertIn("battlefield_view.render(session)", source)
+        self.assertIn("battlefield_view.render(session, visual)", source)
         self.assertIn("battlefield_view.gd", scene)
+        self.assertIn("ship_view.gd", scene)
+        self.assertNotIn("battlefield_view.render(session)\n", source)
+        battlefield = (REPO_ROOT / "scripts" / "presentation" / "battlefield_view.gd").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("_draw_player_shadow()", battlefield)
+        self.assertNotIn("\t\t\t\t_draw_player()", battlefield)
 
     def test_main_game_plays_resolved_sound_cues(self) -> None:
         source = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
@@ -1275,6 +1282,26 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("func set_reduced_motion", battlefield)
         self.assertIn("battlefield_view.add_fireball(", main_game)
         self.assertIn("battlefield_view.set_reduced_motion(", main_game)
+        self.assertIn('"shadow":', palette)
+        self.assertIn("func _draw_shadow", battlefield)
+        self.assertIn("_draw_shadow(world,", battlefield)
+        self.assertIn("_draw_shadow(_player_cell,", battlefield)
+
+    def test_editor_level_validation_plugin_is_registered(self) -> None:
+        project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
+        config = (REPO_ROOT / "addons" / "klaxxxon_level_validation" / "plugin.cfg").read_text(
+            encoding="utf-8"
+        )
+        plugin = (REPO_ROOT / "addons" / "klaxxxon_level_validation" / "plugin.gd").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("res://addons/klaxxxon_level_validation/plugin.cfg", project)
+        self.assertIn('script="plugin.gd"', config)
+        self.assertIn("extends EditorPlugin", plugin)
+        self.assertIn("add_tool_menu_item", plugin)
+        self.assertIn("LevelParserLib.parse", plugin)
+        self.assertIn("func validate_levels", plugin)
 
     def test_settings_store_uses_crash_safe_temp_and_backup(self) -> None:
         source = (REPO_ROOT / "scripts" / "core" / "settings_store.gd").read_text(

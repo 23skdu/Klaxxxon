@@ -1,7 +1,7 @@
 # Klaxxxon - Game and Technical Design Document
 
-**Version:** 0.1 (draft)
-**Status:** Approved; Phases 0-4 implemented, Phase 5 runtime integration and Phase 6 hardening in progress
+**Version:** 0.2
+**Status:** Approved; Phases 0-5, 5R and 6V implemented, with manual Web sign-off and playtest tuning pending
 **Date:** 2026-11-23
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
@@ -48,7 +48,7 @@ Non-targets: narrative campaigns, open-world exploration, and console-first play
 5. Clear the wave for a bonus; combo multipliers reward sustained accuracy.
 6. On death, record the high score and restart; after the last wave, reach VICTORY.
 
-Failure states: shield loss destroys the ship; empty fuel forces a drift; walls cost shield.
+Failure states: shield loss destroys the ship; empty fuel halts forward movement; walls cost shield.
 
 ## 5. Controls
 
@@ -58,10 +58,11 @@ Keyboard is the reference scheme; gamepad actions are equivalent.
 | --- | --- | --- | --- |
 | Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press |
 | Climb / dive | W / S or arrows | Stick up / down or D-pad | One altitude step per press |
-| Fire | Space or J | Right trigger / A | Held for repeated shots |
-| Thrust / brake | Shift or E / Q | B / shoulder | Forward/backward step, fuel cost |
-| Bomb | K | B + A | Screen-clearing secondary (Phase 2) |
-| Pause | Escape or P | Start | Toggle PLAYING and PAUSED |
+| Fire | Space or J | A (button 0) | Held for repeated shots |
+| Thrust / brake | E / Q | Shoulder buttons 10 / 9 | Forward/backward step, fuel cost |
+| Bomb | K | B (button 1) | Screen-clearing secondary |
+| Drop mine | M | Button 3 | Leaves an armed aerial mine |
+| Pause | Escape or P | Start (button 6) | Toggle PLAYING and PAUSED |
 | Resolve / select | Enter | A | Menus, GAME_OVER, VICTORY |
 
 All bindings feed an intent layer; no game rule reads a raw key directly.
@@ -247,8 +248,8 @@ Parsing rules:
   resets it to `x1`.
 - Wave clear and no-damage bonuses are awarded at wave end.
 - Pickups: fuel canister, shield cell, score chip, brief rapid-fire token.
-- `ScoreKeeper` owns score, multiplier, combo timer, and high score; high score is saved
-  to `user://` by a presentation-layer save helper.
+- `ScoreKeeper` owns score, multiplier, combo timer, and high score; the core `SaveDataStore`
+  persists the record through `GameSession` at run end.
 - Events carry computed values so HUD and audio never recompute rules.
 
 ## 17. HUD and UX
@@ -292,11 +293,13 @@ Menus support keyboard and gamepad with a clearly outlined selection.
 ## 20. Accessibility Options
 
 - Remappable keyboard and gamepad bindings, including one-handed presets.
-- Adjustable assist speed and input cooldown; hold-to-fire option.
+- Adjustable assist speed; hold-to-fire is the shipped behavior and the firing cooldown is
+  owned by `GameSession` (a cooldown slider and a tap-to-fire mode remain deferred).
 - Colorblind palettes plus shape coding for hazards and enemy types.
-- Reduced motion: no shake, no flashing, minimal parallax.
+- Reduced motion: no shake, no flashing, no parallax and no phoenix wing animation.
 - Captions and visual indicators for every audio cue.
-- UI scale and font size controls; settings load at MENU and again in the game adapter.
+- UI scale control, which also drives font scaling; settings load at MENU and again in the game
+  adapter. A separate font-size slider remains deferred.
 
 ## 21. Technical Architecture
 
@@ -310,6 +313,8 @@ Klaxxxon/
   docs/
     design.md
     roadmap.md
+    release-notes.md
+    web-verification.md
   scripts/
     core/
       iso_projection.gd       # IsoProjection
@@ -362,16 +367,23 @@ Klaxxxon/
       ship_view.gd            # Interpolated menu-style fighter silhouette
       game_camera.gd          # Follow, lookahead, clamping
       debug_overlay.gd        # Tick, cell, depth and alpha debug info
+      audio_unlock.gd         # Web gesture unlock for the audio context
+      input_bindings.gd       # Persisted remaps and one-handed presets
+      visual_palette.gd       # Shared colorblind palettes and shape coding
     testing/
       gut_orphan_guard.gd     # GUT post-run orphan guard
+    check_leaks.gd            # Scene-churn ObjectDB/orphan/resource gate
+    profile_fixed_tick.gd     # Headless fixed-tick profile and replay hash
     generate_scores.py        # Deterministic per-level WAV generator
     *.py                     # DevOps and verification tooling
   tests/
     unit/test_<script_name>.gd
     fuzz/test_*_fuzz.gd       # Seeded property-based invariants
+    integration/              # Seeded full-run and runtime-reachability tests
     regression/test_determinism.gd
     python/test_scripts.py
   addons/gut/                 # Installed by make deps, gitignored
+  addons/klaxxxon_level_validation/  # Editor Tools-menu level validator
   scenes/
     main_menu.tscn             # Launch scene with raster backdrop
     main.tscn                  # Gameplay scene and views
@@ -424,27 +436,27 @@ adapter is the only layer that reads `Input`, owns the fixed-tick accumulator an
 ### 21.3 Fixed tick loop
 
 ```gdscript
-const TICK_SECONDS := 1.0 / 60.0
-const MAX_STEPS_PER_FRAME := 5
+const FIXED_TICK := 1.0 / 60.0
+const MAX_FRAME_DELTA := 0.25
 
-func _physics_process(delta: float) -> void:
-    accumulator += minf(delta, TICK_SECONDS * MAX_STEPS_PER_FRAME)
-    var steps := 0
-    while accumulator >= TICK_SECONDS and steps < MAX_STEPS_PER_FRAME:
-        input.consume_intents()
-        simulation.step(TICK_SECONDS)
-        accumulator -= TICK_SECONDS
-        steps += 1
-    presentation.render(accumulator / TICK_SECONDS)
+func _process(delta: float) -> void:
+    accumulator += minf(delta, MAX_FRAME_DELTA)
+    while accumulator >= FIXED_TICK:
+        input.sample_once_per_frame()
+        session.step_tick(action, fire_held)
+        accumulator -= FIXED_TICK
+    presentation.render(interpolated_cell(accumulator / FIXED_TICK))
 ```
 
-Simulation advances only in `step`; rendering and camera smoothing interpolate but never
-mutate logic. The step cap prevents spiral-of-death behavior after a stall.
+Simulation advances only in `session.step_tick()`; rendering and camera smoothing interpolate
+but never mutate logic. Clamping a stalled frame to 0.25 seconds bounds catch-up work while
+preserving a full 250 ms stall in the determinism test.
 
 ### 21.4 Determinism rules
 
 - No `randf`, `randi`, or clock calls in core; variation comes from `SeededRng`.
-- No floating-point world position; subcell accumulators use integers or fixed point.
+- Simulation cells and accumulators use integers; visual interpolation and projectile motion
+  use deterministic `Vector3` math under the fixed tick.
 - Entity iteration is stable, with spawn sequence as tie-breaker.
 - Transitions and collisions execute in a documented order.
 - Core has no dependency on frame rate, refresh rate, or resolution.
@@ -453,21 +465,22 @@ mutate logic. The step cap prevents spiral-of-death behavior after a stall.
 
 | From | Event | To | Side effects |
 | --- | --- | --- | --- |
-| BOOT | READY | MENU | Load settings, build title screen |
+| BOOT | START | MENU | Load settings; the app launches directly at the title screen |
 | MENU | START | PLAYING | Reset run, seed RNG, load first wave |
 | MENU | QUIT_TO_MENU | MENU | No-op, uniform handling |
 | PLAYING | PAUSE | PAUSED | Suspend simulation ticks |
 | PLAYING | DIE | GAME_OVER | Persist score, show results |
 | PLAYING | WIN | VICTORY | Persist score, show results |
 | PAUSED | RESUME | PLAYING | Resume simulation ticks |
-| PAUSED | RESTART | PLAYING | Reset run with chosen seed |
 | PAUSED | QUIT_TO_MENU | MENU | Discard run, unload level |
 | GAME_OVER | RESTART | PLAYING | Reset run |
 | GAME_OVER | QUIT_TO_MENU | MENU | Discard run |
 | VICTORY | RESTART | PLAYING | Reset run |
 | VICTORY | QUIT_TO_MENU | MENU | Discard run |
 
-Illegal transitions are rejected and logged in debug builds; state never mutates.
+Illegal transitions are rejected and logged in debug builds; state never mutates. Restart from
+PAUSED or a results screen reloads the gameplay scene in the presentation layer, so the machine
+only accepts `RESTART` from GAME_OVER and VICTORY.
 
 ## 22. Data Formats
 

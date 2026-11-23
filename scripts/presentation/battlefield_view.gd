@@ -210,7 +210,9 @@ func _draw() -> void:
 			"popup":
 				_draw_popup(data)
 			"player":
-				_draw_player()
+				# ShipView draws the interpolated fighter; this node owns only
+				# the contact shadow and the depth-sort anchor.
+				_draw_player_shadow()
 
 
 func _color(role: String) -> Color:
@@ -291,10 +293,12 @@ func _draw_pickup(data: Dictionary) -> void:
 
 
 func _draw_enemy(enemy: Dictionary) -> void:
-	var center: Vector2 = Iso.project(Vector3(enemy.get("cell", Vector3i.ZERO)))
+	var world: Vector3 = Vector3(enemy.get("cell", Vector3i.ZERO))
+	var center: Vector2 = Iso.project(world)
 	var kind: String = str(enemy.get("kind", "scout"))
 	var color: Color = _color("enemy_" + kind)
 	var footprint: int = maxi(int(enemy.get("footprint", 1)), 1)
+	_draw_shadow(world, 0.9 + 0.25 * float(footprint - 1), Vector3i(world).y)
 	_draw_shape(center, Palette.shape(kind), color, 1.0 + 0.25 * float(footprint - 1))
 	if footprint > 1:
 		draw_arc(center, 18.0, 0.0, TAU, 16, color, 1.5)
@@ -351,8 +355,9 @@ func _draw_popup(popup: Dictionary) -> void:
 		"+%d" % int(popup["amount"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 12, color)
 
 
-func _draw_player() -> void:
-	_draw_shape(Iso.project(_player_cell), "ship", _color("player"), 1.15)
+func _draw_player_shadow() -> void:
+	## Ground the player without drawing a second fighter over ShipView.
+	_draw_shadow(_player_cell, 1.05, Vector3i(_player_cell).y)
 
 
 func _draw_tracer(tracer: Dictionary) -> void:
@@ -439,6 +444,22 @@ func _draw_fireball(fireball: Dictionary) -> void:
 	draw_line(tail, position, glow, 5.0)
 	draw_circle(position, 6.0 - 2.0 * t, glow)
 	draw_circle(position, 3.4 - 1.2 * t, core)
+
+
+func _draw_shadow(world: Vector3, size: float = 1.0, altitude: int = 0) -> void:
+	## Ground the ship and enemies with a soft altitude-aware contact shadow.
+	var ground: Vector2 = Iso.project(Vector3(world.x, 0.0, world.z))
+	var color: Color = _color("shadow")
+	var lift: int = clampi(altitude, 0, 3)
+	color.a *= maxf(0.35 - 0.07 * float(lift), 0.12)
+	var scale: float = maxf(size, 0.1) * (1.0 + 0.12 * float(lift))
+	var radius: Vector2 = Vector2(
+		Iso.TILE_HALF_WIDTH * 0.48 * scale, Iso.TILE_HALF_HEIGHT * 0.40 * scale)
+	var points: Array[Vector2] = []
+	for i in range(10):
+		var angle: float = TAU * float(i) / 10.0
+		points.append(Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
+	_polygon(ground, points, color)
 
 
 func _draw_diamond(center: Vector2, color: Color) -> void:
