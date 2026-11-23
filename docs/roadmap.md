@@ -323,7 +323,8 @@ makes movement choices matter.
 - [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner` scales hp,
   fire interval, speed, fuel drain and spawn cadence by wave)
 - [ ] Profile headless and rendered performance; confirm fixed-tick stability
-- [ ] Produce Linux, Windows, and macOS exports with `make` targets
+- [~] Produce Linux, Windows, and macOS exports with `make` targets (Linux export verified;
+  Windows/macOS not yet built)
 - [ ] Attempt Web export with `make build-web` and COOP/COEP serving via `make serve-web`
 - [~] Add crash-safe settings and high score saving (`SaveDataStore` persists high score at
   run end; settings persist via `SettingsStore`)
