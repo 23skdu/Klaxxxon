@@ -22,6 +22,8 @@ const BombDirectorLib = preload("res://scripts/core/bomb_director.gd")
 const MineDirectorLib = preload("res://scripts/core/mine_director.gd")
 const SpaceZoneLib = preload("res://scripts/core/space_zone.gd")
 const PerkDirectorLib = preload("res://scripts/core/perk_director.gd")
+const EnemyArchetypesLib = preload("res://scripts/core/enemy_archetypes.gd")
+const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 
 var grid: LevelGrid
 var movement: GridMovement
@@ -36,6 +38,7 @@ var bombs: BombDirector = BombDirectorLib.new()
 var mines: MineDirector = MineDirectorLib.new()
 var space: SpaceZone = SpaceZoneLib.new()
 var perks: PerkDirector = PerkDirectorLib.new()
+var level_director: LevelDirector = null
 var elapsed: float = 0.0
 var wave_spawns: int = 0
 var tick_counter: int = 0
@@ -102,6 +105,26 @@ func tick(delta: float, action: int) -> Dictionary:
 		var shot: Projectile = projectiles[i]
 		var from: Vector3 = shot.position
 		shot.advance(delta)
+		if shot.active:
+			var shot_cell: Vector3i = Vector3i(shot.position)
+			var target_kind: String = ""
+			for enemy in enemies.enemies:
+				if enemy.alive and enemy.cell == shot_cell:
+					target_kind = enemy.kind
+					break
+			var dmg: Dictionary = enemies.damage_at(shot_cell, shot.damage)
+			if dmg["hit"]:
+				shot.deactivate()
+				events.emit("hit", {"cell": shot_cell, "killed": dmg["killed"]})
+				if dmg["killed"]:
+					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
+					var points: int = arch.score_for(target_kind) if arch.has_archetype(target_kind) else 100
+					score.register_kill(points)
+					if target_kind == "space_bird":
+						var perk: String = str(arch.get_archetype(target_kind).get("perk", "extra_fuel"))
+						perks.award(perk)
+						events.emit("perk", {"perk": perk})
+					events.emit("kill", {"cell": shot_cell, "score": score.score})
 		if shot.active and not wall_boxes.is_empty():
 			var hit: Dictionary = Collision.swept_hit(from, shot.position, wall_boxes)
 			if hit["hit"]:
@@ -123,9 +146,43 @@ func tick(delta: float, action: int) -> Dictionary:
 	var bomb_events: Array[Dictionary] = bombs.update(delta)
 	for bomb_event in bomb_events:
 		events.emit(str(bomb_event.get("type", "bomb_explosion")), bomb_event)
+		var bpos: Vector3 = bomb_event["position"]
+		var brad: float = float(bomb_event["radius"])
+		var bdmg: int = int(bomb_event["damage"])
+		for enemy in enemies.enemies:
+			if not enemy.alive:
+				continue
+			if Vector3(enemy.cell).distance_to(bpos) <= brad:
+				var ekind: String = enemy.kind
+				if enemy.apply_damage(bdmg):
+					var arch: EnemyArchetypes = EnemyArchetypesLib.new()
+					var pts: int = arch.score_for(ekind) if arch.has_archetype(ekind) else 100
+					score.register_kill(pts)
+					if ekind == "space_bird":
+						var perk: String = str(arch.get_archetype(ekind).get("perk", "extra_fuel"))
+						perks.award(perk)
+						events.emit("perk", {"perk": perk})
+					events.emit("kill", {"cell": enemy.cell, "score": score.score})
 	var mine_events: Array[Dictionary] = mines.update(delta, enemy_cells)
 	for mine_event in mine_events:
 		events.emit(str(mine_event.get("type", "mine_detonation")), mine_event)
+		var mpos: Vector3 = mine_event["position"]
+		var mrad: float = float(mine_event["radius"])
+		var mdmg: int = int(mine_event["damage"])
+		for enemy in enemies.enemies:
+			if not enemy.alive:
+				continue
+			if Vector3(enemy.cell).distance_to(mpos) <= mrad:
+				var ekind2: String = enemy.kind
+				if enemy.apply_damage(mdmg):
+					var arch2: EnemyArchetypes = EnemyArchetypesLib.new()
+					var pts2: int = arch2.score_for(ekind2) if arch2.has_archetype(ekind2) else 100
+					score.register_kill(pts2)
+					if ekind2 == "space_bird":
+						var perk2: String = str(arch2.get_archetype(ekind2).get("perk", "extra_fuel"))
+						perks.award(perk2)
+						events.emit("perk", {"perk": perk2})
+					events.emit("kill", {"cell": enemy.cell, "score": score.score})
 	# Space zone.
 	if space.active or not space.completed:
 		var space_events: Array[Dictionary] = space.update(delta)
@@ -202,6 +259,30 @@ func start_space_zone(length: float = 100.0, speed: float = 10.0, interval: floa
 	events.emit("space_zone_start", {"length": length})
 
 
+func at_goal() -> bool:
+	## True when the player stands on the loaded level's goal cell.
+	if level_director == null or level_director.current.is_empty():
+		return false
+	return level_director.is_goal(movement.position)
+
+
+func advance_level() -> bool:
+	## Load the next level (if any) and reset the ship to its spawn.
+	if level_director == null:
+		return false
+	if not level_director.advance():
+		return false
+	var ld: LevelDirector = level_director
+	if ld.current.is_empty():
+		return false
+	grid = LevelGrid.from_ascii(ld.current["layers"])
+	var spawn: Variant = ld.current.get("spawn", [1, 1, 0])
+	movement.position = Vector3i(int(spawn[0]), int(spawn[1]), int(spawn[2]))
+	movement.facing = 1
+	events.emit("level_advance", {"index": ld.level_index})
+	return true
+
+
 func active_projectiles() -> Array:
 	## Snapshot of live shots (safe to iterate while the simulation ticks).
 	return projectiles.duplicate()
@@ -217,9 +298,21 @@ func spawn_wave(config: Dictionary, index: int = 0) -> void:
 
 func kill_enemy(cell: Vector3i) -> bool:
 	## Destroy a live enemy at `cell`, awarding its score through ScoreKeeper.
+	# Find the enemy to determine archetype score and perks before removal.
+	var killed_kind: String = ""
+	for enemy in enemies.enemies:
+		if enemy.alive and enemy.cell == cell:
+			killed_kind = enemy.kind
+			break
 	if not enemies.kill_at(cell):
 		return false
-	score.register_kill(100)
+	var arch: EnemyArchetypes = EnemyArchetypesLib.new()
+	var points: int = arch.score_for(killed_kind) if arch.has_archetype(killed_kind) else 100
+	score.register_kill(points)
+	if killed_kind == "space_bird":
+		var perk: String = str(arch.get_archetype(killed_kind).get("perk", "extra_fuel"))
+		perks.award(perk)
+		events.emit("perk", {"perk": perk})
 	events.emit("kill", {"cell": cell, "score": score.score})
 	return true
 

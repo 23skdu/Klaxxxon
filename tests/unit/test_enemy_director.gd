@@ -84,6 +84,20 @@ func test_kill_at() -> void:
 	assert_eq(director.enemies.size(), 0)
 
 
+func test_damage_at() -> void:
+	var director: EnemyDirector = Director.new()
+	director.spawn({"type": "scout", "lane": 1, "altitude": 2, "hp": 2})
+	var miss: Dictionary = director.damage_at(Vector3i(9, 9, 9), 1)
+	assert_false(miss["hit"])
+	assert_false(miss["killed"])
+	var hit: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
+	assert_true(hit["hit"])
+	assert_false(hit["killed"])
+	var kill: Dictionary = director.damage_at(Vector3i(1, 2, 0), 1)
+	assert_true(kill["hit"])
+	assert_true(kill["killed"])
+
+
 func test_alive_count() -> void:
 	var director: EnemyDirector = Director.new()
 	assert_eq(director.alive_count(), 0)

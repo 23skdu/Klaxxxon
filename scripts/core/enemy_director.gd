@@ -62,6 +62,20 @@ func kill_at(cell: Vector3i) -> bool:
 	return false
 
 
+func damage_at(cell: Vector3i, amount: int) -> Dictionary:
+	## Damage the first live enemy at `cell`; return hit/killed flags.
+	var result: Dictionary = {"hit": false, "killed": false}
+	for enemy in enemies:
+		if not enemy.alive or enemy.cell != cell:
+			continue
+		result["hit"] = true
+		if amount > 0:
+			if enemy.apply_damage(amount):
+				result["killed"] = true
+		return result
+	return result
+
+
 func alive_count() -> int:
 	var count: int = 0
 	for enemy in enemies:
