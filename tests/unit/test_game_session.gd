@@ -183,8 +183,31 @@ func test_fire() -> void:
 		session.fire()
 	assert_eq(session.active_projectiles().size(), Session.MAX_PROJECTILES)
 	assert_null(session.fire())
+	# Expired shots recycle into the internal pool and are reused.
+	session.tick(5.0, Movement.Action.NONE)
+	assert_eq(session.active_projectiles().size(), 0)
+	var reused: Projectile = session.fire()
+	assert_not_null(reused)
+	assert_true(reused.active)
 	var idle: GameSession = Session.new(_level(), Rng.new(1))
 	assert_null(idle.fire())
+
+
+func test_visual_forward_fraction() -> void:
+	var session: GameSession = _playing_session()
+	session.configure_movement_assist(1.0, 0)
+	session.movement.position = Vector3i(1, 0, 0)
+	session.movement.auto_progress = 0
+	assert_almost_eq(session.visual_forward_fraction(), 0.0, 0.0001)
+	session.movement.auto_progress = session.auto_forward_interval >> 1
+	assert_almost_eq(session.visual_forward_fraction(), 0.5, 0.05)
+	# Blocked cell immediately ahead clamps visual progress to 0.0.
+	session.grid.set_blocked(Vector3i(1, 0, 1), true)
+	assert_almost_eq(session.visual_forward_fraction(), 0.0, 0.0001)
+	session.grid.set_blocked(Vector3i(1, 0, 1), false)
+	# Zero fuel prevents forward drift visually too.
+	session.resources.fuel = 0
+	assert_almost_eq(session.visual_forward_fraction(), 0.0, 0.0001)
 
 
 func test_active_projectiles() -> void:

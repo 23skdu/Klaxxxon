@@ -1,9 +1,10 @@
 extends Control
-## Arcade-style main menu.
+## Arcade-style main menu with interactive soundtrack selector.
 ##
 ## The high-resolution SVG logo doubles as a full-screen backdrop: it carries the
 ## chrome lettering, a stylized isometric trench and the Klaxxxon fighter.  The
-## menu only adds a pulsing prompt and hands off to the game scene on input.
+## menu adds a pulsing launch prompt and a clickable / keyboard / gamepad
+## soundtrack picker covering Auto plus all 8 generated scores.
 
 const GAME_SCENE: String = "res://scenes/main.tscn"
 
@@ -19,21 +20,28 @@ const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
 var settings: AccessibilitySettings
 var settings_store: SettingsStore
+var soundtrack: SoundtrackDirector
 var menu_music: AudioStreamPlayer
 
 var _elapsed: float = 0.0
 var _version_label: Label
+var _track_label: Label
+var _prev_button: Button
+var _next_button: Button
 
 
 func _ready() -> void:
 	settings_store = SettingsStoreLib.new()
 	settings = AccessibilityLib.new()
 	settings.load_dict(settings_store.load_settings())
+	soundtrack = SoundtrackLib.new()
 	_apply_settings()
 
 	# The raster backdrop contains the title and art in one texture, so the
 	# lettering is present on the first frame the background is drawn.
-	start_prompt.text = "ENTER  LAUNCH\nS  SETTINGS\nU  SPACEPORT"
+	start_prompt.text = "ENTER  LAUNCH\nS  SETTINGS   |   U  SPACEPORT\nLEFT / RIGHT  SOUNDTRACK"
+
+	_add_soundtrack_selector()
 
 	_version_label = Label.new()
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -43,6 +51,66 @@ func _ready() -> void:
 	_version_label.add_theme_font_size_override("font_size", 10)
 	add_child(_version_label)
 	_version_label.text = _build_info_text()
+	_refresh_soundtrack_ui()
+
+
+func _add_soundtrack_selector() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 100.0
+	panel.offset_right = -100.0
+	panel.offset_top = -64.0
+	panel.offset_bottom = -30.0
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.02, 0.05, 0.14, 0.86)
+	style.border_color = Color(0.25, 0.82, 0.96, 0.85)
+	style.set_border_width_all(1)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	_prev_button = Button.new()
+	_prev_button.text = "<"
+	_prev_button.custom_minimum_size = Vector2(32.0, 0.0)
+	_prev_button.focus_mode = Control.FOCUS_NONE
+	_prev_button.pressed.connect(cycle_soundtrack.bind(-1))
+	row.add_child(_prev_button)
+
+	_track_label = Label.new()
+	_track_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_track_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_track_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_track_label.add_theme_font_size_override("font_size", 12)
+	row.add_child(_track_label)
+
+	_next_button = Button.new()
+	_next_button.text = ">"
+	_next_button.custom_minimum_size = Vector2(32.0, 0.0)
+	_next_button.focus_mode = Control.FOCUS_NONE
+	_next_button.pressed.connect(cycle_soundtrack.bind(1))
+	row.add_child(_next_button)
+
+
+func cycle_soundtrack(step: int = 1) -> void:
+	## Step through Auto + all 8 scores, persist the choice and preview it live.
+	if soundtrack == null or settings == null:
+		return
+	var next_id: String = soundtrack.next_level_id(settings.selected_soundtrack, step)
+	settings.set_soundtrack(next_id)
+	if settings_store != null:
+		settings_store.save_settings(settings.to_dict())
+	_play_selected_music()
+	_refresh_soundtrack_ui()
+
+
+func _refresh_soundtrack_ui() -> void:
+	if _track_label == null or soundtrack == null or settings == null:
+		return
+	var label_text: String = soundtrack.track_label(settings.selected_soundtrack)
+	_track_label.text = "MUSIC: %s  (%d TRACKS)" % [label_text, soundtrack.score_count()]
 
 
 func _build_info_text() -> String:
@@ -74,22 +142,32 @@ func _load_build_info() -> Dictionary:
 func _apply_settings() -> void:
 	## Apply persisted accessibility and audio preferences before menu input.
 	start_prompt.add_theme_font_size_override(
-		"font_size", int(round(16.0 * settings.ui_scale)))
+		"font_size", int(round(14.0 * settings.ui_scale)))
 	get_tree().root.content_scale_factor = settings.ui_scale
 	InputBindings.apply_remappings(settings)
 	if settings.colorblind_palette != "default":
 		background.modulate = Palette.tint(settings.colorblind_palette)
 	menu_music = AudioStreamPlayer.new()
 	add_child(menu_music)
-	var soundtrack: SoundtrackDirector = SoundtrackLib.new()
-	var score_info: Dictionary = soundtrack.score_for("level_01")
-	if score_info.has("track"):
-		var stream: AudioStream = load(str(score_info["track"])) as AudioStream
-		if stream != null:
-			menu_music.stream = stream
-			menu_music.volume_db = _volume_db(
-				settings.music_volume * settings.master_volume)
-			menu_music.play()
+	_play_selected_music()
+
+
+func _play_selected_music() -> void:
+	if menu_music == null or not is_instance_valid(menu_music) or soundtrack == null:
+		return
+	var target_id: String = settings.selected_soundtrack
+	if target_id.is_empty() or not soundtrack.has_score(target_id):
+		target_id = "level_01"
+	var score_info: Dictionary = soundtrack.score_for(target_id)
+	if not score_info.has("track"):
+		return
+	var stream: AudioStream = load(str(score_info["track"])) as AudioStream
+	if stream == null:
+		return
+	menu_music.stop()
+	menu_music.stream = stream
+	menu_music.volume_db = _volume_db(settings.music_volume * settings.master_volume)
+	menu_music.play()
 
 
 func _volume_db(linear: float) -> float:
@@ -99,15 +177,18 @@ func _volume_db(linear: float) -> float:
 
 
 func _exit_tree() -> void:
-	## Release the menu score when leaving for Settings, SpacePort or the game.
+	## Release the menu score and references when leaving for another scene.
 	if menu_music != null and is_instance_valid(menu_music):
 		menu_music.stop()
 		menu_music.stream = null
+	settings = null
+	settings_store = null
+	soundtrack = null
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
-	if settings.reduced_motion:
+	if settings == null or settings.reduced_motion:
 		start_prompt.modulate.a = 1.0
 	else:
 		start_prompt.modulate.a = 0.35 + 0.65 * (0.5 + 0.5 * sin(_elapsed * 4.0))
@@ -115,6 +196,14 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	AudioUnlock.unlock(menu_music)
+	if event.is_action_pressed("move_left") or event.is_action_pressed("brake"):
+		cycle_soundtrack(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("move_right") or event.is_action_pressed("thrust"):
+		cycle_soundtrack(1)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_S:
 			get_tree().change_scene_to_file("res://scenes/settings.tscn")
@@ -124,6 +213,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 			get_viewport().set_input_as_handled()
 			return
+		if event.keycode == KEY_BRACKETLEFT:
+			cycle_soundtrack(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_BRACKETRIGHT or event.keycode == KEY_M:
+			cycle_soundtrack(1)
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("menu_settings"):
+		get_tree().change_scene_to_file("res://scenes/settings.tscn")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("menu_spaceport"):
+		get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("fire"):
 		get_tree().change_scene_to_file(GAME_SCENE)
 		get_viewport().set_input_as_handled()

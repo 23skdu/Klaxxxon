@@ -18,10 +18,21 @@ func _init(
 		speed: float = DEFAULT_SPEED,
 		hit_damage: int = 1,
 		lifetime: float = DEFAULT_TTL) -> void:
+	reset(origin, direction, speed, hit_damage, lifetime)
+
+
+func reset(
+		origin: Vector3 = Vector3.ZERO,
+		direction: Vector3 = Vector3(0, 0, 1),
+		speed: float = DEFAULT_SPEED,
+		hit_damage: int = 1,
+		lifetime: float = DEFAULT_TTL) -> void:
+	## Reinitialize a pooled projectile for steady-state zero-allocation combat.
 	position = origin
 	velocity = direction.normalized() * speed
 	damage = hit_damage
 	ttl = lifetime
+	active = true
 
 
 func advance(delta: float) -> void:

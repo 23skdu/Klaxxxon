@@ -1,5 +1,40 @@
 # Klaxxxon Release Notes
 
+## 0.3.0 (2026-11-25)
+
+Klaxxxon 0.3.0 completes Phase 7 (Performance, Depth-of-Field & Motion Smoothness), introduces
+ground-based upward-firing missile silos, expands the soundtrack roster to 8 selectable scores,
+and hardens memory-leak, deadcode, and GDScript 4.7.2 verification gates.
+
+### 0.3 highlights
+
+- **Depth-of-Field & 3D occlusion:** Fixed `IsoProjection.depth_key()` (`x - z`) to match `+z`
+  up-right travel, rebuilt walls into altitude-faithful towers and elevated `^` overpasses split
+  around `ShipView` (`z_index = 2 / 3 / 4`), added focal-plane DoF haze, smart foreground occlusion
+  fade, airborne altitude drop-lines, far-to-near horizon haze, and full-viewport parallax stars.
+- **Missile silos & smoother wall recovery:** Added ground-level (`y = 0`) `S` missile silos that
+  launch vertical `+y` hazard missiles, widened the first-wall approach corridor, buffered lateral
+  steering across auto-forward ticks, and added pushback recovery on forward wall hits.
+- **8 selectable soundtracks:** Added 4 new deterministic WAV scores (`Nebula Drift`,
+  `Hyper Trench`, `Plasma Storm`, `Void Horizon`) with seamless loop imports and a persisted main
+  menu soundtrack picker (`Left`/`Right`, `[`/`]`, `M`, gamepad shoulders, or clickable `<` / `>`).
+- **Smooth motion & Godot 4.7.2 performance:** Added continuous sub-cell forward glide for ship and
+  enemies without altering integer logic or `ReplayHash`, `CanvasGroup` static trench caching,
+  dirty-flagged HUD/radar rendering, pooled `Projectile` and render dictionaries, and a live
+  rendered P95 frame-time gate (`make profile`, P95 < 16.67 ms).
+- **Zero leaks, zero deadcode & clean diagnostics:** Fixed editor dialog and scene teardown leaks,
+  coalesced per-frame SFX playback, tightened `make check-leaks` under live gameplay churn,
+  enforced symbol-level deadcode checks, and resolved all GDScript compiler warnings.
+- **Verification gates:** 383 GUT tests (100% pass, 0 orphans), 253/253 public core API functions
+  (100%), 37/37 core scripts reached by fuzz tests (100%), 100% Python script line coverage, zero
+  runtime leaks, rendered P95 ~1.0 ms, and Web/Linux/Windows/macOS release exports.
+
+### 0.3 known limitations
+
+- Web audio and input still require the human browser/gamepad sign-off recorded in
+  `docs/web-verification.md`.
+- Extended playtest data is still needed to finalize late-wave difficulty curves and fuel economy.
+
 ## 0.2.0 (2026-11-23)
 
 Klaxxxon 0.2.0 completes the runtime integration pass and the first content pass for the

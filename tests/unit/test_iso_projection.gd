@@ -25,19 +25,21 @@ func test_unproject_ground() -> void:
 
 func test_depth_key() -> void:
 	assert_eq(Iso.depth_key(Vector3.ZERO), 0.0)
-	assert_eq(Iso.depth_key(Vector3(1, 2, 3)), 4002.0)
-	assert_true(Iso.depth_key(Vector3(0, 0, 1)) > Iso.depth_key(Vector3(0, 5, 0)))
+	assert_eq(Iso.depth_key(Vector3(1, 2, 3)), -1998.0)
+	assert_true(Iso.depth_key(Vector3(1, 0, 0)) > Iso.depth_key(Vector3(0, 5, 0)))
+	assert_true(Iso.depth_key(Vector3(0, 0, 1)) < Iso.depth_key(Vector3.ZERO))
 
 
 func test_sort_by_depth() -> void:
 	assert_true(Iso.sort_by_depth(Vector3.ZERO, Vector3(1, 0, 0)))
 	assert_false(Iso.sort_by_depth(Vector3(1, 0, 0), Vector3.ZERO))
+	assert_true(Iso.sort_by_depth(Vector3(0, 0, 1), Vector3.ZERO))
 	var points: Array[Vector3] = [
 		Vector3(1, 0, 0),
 		Vector3(0, 2, 1),
 		Vector3.ZERO,
 	]
 	points.sort_custom(Iso.sort_by_depth)
-	assert_eq(points[0], Vector3.ZERO)
-	assert_eq(points[1], Vector3(1, 0, 0))
-	assert_eq(points[2], Vector3(0, 2, 1))
+	assert_eq(points[0], Vector3(0, 2, 1))
+	assert_eq(points[1], Vector3.ZERO)
+	assert_eq(points[2], Vector3(1, 0, 0))

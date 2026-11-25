@@ -52,7 +52,7 @@ func _descriptors(rng: SeededRng, case: int) -> Array[Dictionary]:
 			period = 0.0
 		descriptors.append({
 			"kind": kind,
-			"cell": Vector3i(i % 4, (i / 4) % 3, case),
+			"cell": Vector3i(i % 4, (i >> 2) % 3, case),
 			"period": period,
 			"phase": float(rng.next_int(0, 20)) / 10.0,
 		})

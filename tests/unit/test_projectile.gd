@@ -35,3 +35,15 @@ func test_deactivate() -> void:
 	shot.advance(1.0)
 	assert_eq(shot.position, before)
 	assert_eq(shot.damage, 1)
+
+
+func test_reset() -> void:
+	var shot: Projectile = Shot.new(Vector3.ZERO, Vector3(0, 0, 1), 10.0, 1, 0.5)
+	shot.deactivate()
+	assert_false(shot.active)
+	shot.reset(Vector3(2, 1, 3), Vector3(0, 1, 0), 8.0, 3, 2.5)
+	assert_true(shot.active)
+	assert_eq(shot.position, Vector3(2, 1, 3))
+	assert_eq(shot.velocity, Vector3(0, 8.0, 0))
+	assert_eq(shot.damage, 3)
+	assert_almost_eq(shot.ttl, 2.5, 0.0001)

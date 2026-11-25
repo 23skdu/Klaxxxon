@@ -9,6 +9,7 @@ const MENU_SCENE: String = "res://scenes/main_menu.tscn"
 const SpacePortLib = preload("res://scripts/core/space_port.gd")
 const AccLib = preload("res://scripts/core/accessibility_settings.gd")
 const StoreLib = preload("res://scripts/core/settings_store.gd")
+const Palette = preload("res://scripts/presentation/visual_palette.gd")
 const LogoTexture = preload("res://assets/ui/klaxxxon_logo.png")
 
 var port: SpacePort
@@ -31,6 +32,13 @@ func _ready() -> void:
 	_refresh()
 	if not _buttons.is_empty():
 		_buttons[0].grab_focus()
+
+
+func _exit_tree() -> void:
+	_buttons.clear()
+	_button_ids.clear()
+	port = null
+	settings = null
 
 
 func _add_background() -> void:
@@ -140,15 +148,7 @@ func _on_buy(id: String) -> void:
 
 
 func _apply_visual_settings() -> void:
-	var tint: Color = Color(1.0, 1.0, 1.0, 1.0)
-	match settings.colorblind_palette:
-		"deuteranopia":
-			tint = Color(1.0, 0.86, 0.72, 1.0)
-		"protanopia":
-			tint = Color(0.80, 0.92, 1.0, 1.0)
-		"tritanopia":
-			tint = Color(1.0, 0.78, 0.92, 1.0)
-	_background.modulate = tint
+	_background.modulate = Palette.tint(settings.colorblind_palette)
 	if get_tree() != null:
 		get_tree().root.content_scale_factor = settings.ui_scale
 

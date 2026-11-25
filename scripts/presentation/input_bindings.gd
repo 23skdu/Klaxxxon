@@ -32,8 +32,6 @@ const PRESETS: Dictionary = {
 	},
 }
 
-const FIRE_KEYS: Array[String] = ["Space", "J", "F", "Enter", "JoyA"]
-
 const KEYCODES: Dictionary = {
 	"LEFT": KEY_LEFT, "RIGHT": KEY_RIGHT, "UP": KEY_UP, "DOWN": KEY_DOWN,
 	"SPACE": KEY_SPACE, "ENTER": KEY_ENTER, "KP_ENTER": KEY_KP_ENTER,
@@ -90,31 +88,15 @@ static func apply_remappings(settings: AccessibilitySettings) -> void:
 		InputMap.action_add_event(action_name, event)
 
 
-static func remap_action(settings: AccessibilitySettings, action: String, key: String) -> bool:
-	## Store one new binding and apply it immediately.
-	if settings == null or not InputMap.has_action(action) or _event_for(key) == null:
-		return false
-	settings.bind_action(action, key)
-	apply_remappings(settings)
-	return true
-
-
-static func next_fire_key(settings: AccessibilitySettings) -> String:
-	## Cycle the fire binding through keyboard and gamepad-friendly options.
-	var current: String = str(settings.remappings.get("fire", "Space"))
-	var index: int = FIRE_KEYS.find(current)
-	return FIRE_KEYS[(index + 1) % FIRE_KEYS.size()]
-
-
 static func _event_for(key: String) -> InputEvent:
 	## Build the InputEvent template for a persisted key string.
 	var token: String = key.strip_edges().to_upper().replace("KEY_", "")
 	if JOY_BUTTONS.has(token):
 		var button: InputEventJoypadButton = InputEventJoypadButton.new()
-		button.button_index = int(JOY_BUTTONS[token])
+		button.button_index = int(JOY_BUTTONS[token]) as JoyButton
 		return button
 	if KEYCODES.has(token):
 		var event: InputEventKey = InputEventKey.new()
-		event.physical_keycode = int(KEYCODES[token])
+		event.physical_keycode = int(KEYCODES[token]) as Key
 		return event
 	return null

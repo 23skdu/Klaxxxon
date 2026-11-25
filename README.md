@@ -10,19 +10,21 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 
 ## Status
 
-Phases 0–5 and the runtime-integration and verification phases are implemented: an
-axonometric arcade shooter with a menu, interpolated movement, swept-shot collision, seeded
-waves with archetype-specific behavior, authored ASCII levels, hazards, pickups, phoenix
-space-birds, a HUD, radar, overlays, settings, music and sound effects. Desktop and Web
-exports are published; automated checks cover determinism, leaks and 100% core API, fuzz-reach
+Phases 0–5R and Phase 7 (Performance, DoF & Motion Smoothness) are implemented: an axonometric
+arcade shooter with a menu, 8 selectable soundtracks, continuous sub-cell interpolated movement,
+swept-shot collision, seeded waves with archetype-specific behavior, authored ASCII levels, ground
+missile silos, hazards, pickups, phoenix space-birds, DoF occlusion, a dirty-flagged HUD/radar,
+overlays, settings, music and sound effects. Desktop and Web exports are published; automated
+checks cover determinism, rendered P95 frame time, leaks, deadcode, and 100% core API, fuzz-reach
 and Python coverage. Manual browser audio/input sign-off and playtest tuning remain; see
 [docs/roadmap.md](docs/roadmap.md) for status and [docs/release-notes.md](docs/release-notes.md)
 for release details.
 
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
-logo, which also appears at the top of this README. Press **Enter** to launch the demo.
+logo, which also appears at the top of this README. Press **Enter** to launch, or use
+`Left`/`Right` (`[`/`]` / `M` / `<` `>`) to pick from 8 soundtracks or Auto (Per-Level).
 The menu footer shows the version and short commit SHA embedded in release builds. See
-[docs/release-notes.md](docs/release-notes.md) for the 0.2.0 release notes and controls.
+[docs/release-notes.md](docs/release-notes.md) for the 0.3.0 release notes and controls.
 
 ## Requirements
 
@@ -82,34 +84,39 @@ The GUT post-run guard in `scripts/testing/gut_orphan_guard.gd` fails any run th
 The optional pre-commit hook (`.githooks/pre-commit`, installed with `make install-hooks`) runs the unit,
 fuzz and regression suites plus all 100% coverage gates before every commit.
 
-## Per-level sound scores
+## Selectable soundtracks
 
-Each of the four planned levels has its own distinct music loop, so the soundtrack changes as the
-player advances:
+Eight distinct loopable chiptune scores ship with Klaxxxon, selectable from the main menu (`Left`/`Right`,
+`[`/`]`, `M`, or clicking `<` / `>`) or left on **Auto (Per-Level)**:
 
-| Level | Score | Tempo | Waveform |
-| --- | --- | --- | --- |
-| 1 | `score_ion_thrust` | 104 BPM | square |
-| 2 | `score_trench_run` | 120 BPM | triangle |
-| 3 | `score_ember_wall` | 136 BPM | saw |
-| 4 | `score_last_stand` | 152 BPM | sine |
+| Track | ID | Title | Tempo | Waveform |
+| --- | --- | --- | --- | --- |
+| 1 | `score_ion_thrust` | Ion Thrust | 104 BPM | square |
+| 2 | `score_trench_run` | Trench Run | 120 BPM | triangle |
+| 3 | `score_ember_wall` | Ember Wall | 136 BPM | saw |
+| 4 | `score_last_stand` | Last Stand | 152 BPM | sine |
+| 5 | `score_nebula_drift` | Nebula Drift | 112 BPM | triangle |
+| 6 | `score_hyper_trench` | Hyper Trench | 144 BPM | square |
+| 7 | `score_plasma_storm` | Plasma Storm | 160 BPM | saw |
+| 8 | `score_void_horizon` | Void Horizon | 96 BPM | sine |
 
 The 16-bit mono WAV loops live in `assets/audio/score/` and are generated deterministically by
 `venv/bin/python scripts/generate_scores.py` (standard library only). `SoundtrackDirector` in
-`scripts/core/soundtrack_director.gd` owns the manifest, exposes `score_for(level_id)`, and
-validates that no two levels share a score identity or track. Presentation code loads the
-returned `track` path as an `AudioStream`; no audio nodes live in the headless core. The tracks
-are intentionally small placeholder chiptunes, not final compositions.
+`scripts/core/soundtrack_director.gd` owns the manifest, exposes `score_for(level_id)`,
+`next_level_id()`, and `track_label()`, and validates that no two scores share an identity or track.
+Presentation code loads the returned `track` path as an `AudioStream`; no audio nodes live in the
+headless core.
 
 ## Project layout
 
 ```text
 .
-├── docs/              # design.md, roadmap.md and release-notes.md
-├── scenes/            # Godot scenes (main.tscn placeholder for Phase 0)
+├── docs/              # design.md, roadmap.md, release-notes.md and web-verification.md
+├── scenes/            # Godot scenes (main_menu, main, settings, spaceport)
 ├── assets/
-│   ├── audio/score/   # four distinct per-level WAV loops
-│   └── sprites/       # art assets (empty in Phase 0)
+│   ├── audio/score/   # eight distinct loopable WAV scores
+│   ├── audio/sfx/     # synthesized combat and UI sound cues
+│   └── ui/            # SVG title logo and UI art
 ├── scripts/
 │   ├── core/          # pure, headless gameplay logic (GDScript)
 │   ├── presentation/  # Node2D views and the thin GameSession adapter

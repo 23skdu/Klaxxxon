@@ -4,6 +4,8 @@ extends RefCounted
 ## All mutators validate and clamp their input so callers can persist or replay
 ## settings without having to re-check bounds.
 
+const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
+
 const PALETTES: Array[String] = ["default", "deuteranopia", "protanopia", "tritanopia"]
 const MIN_SCALE: float = 0.75
 const MAX_SCALE: float = 1.5
@@ -21,22 +23,31 @@ var ui_scale: float = 1.0
 var master_volume: float = 0.8
 var music_volume: float = 0.7
 var sfx_volume: float = 0.9
+var selected_soundtrack: String = ""
 var remappings: Dictionary = {}
 
 
 static func palette_names() -> Array[String]:
 	## Return a deep copy of the supported palette list.
 	var names: Array[String] = []
-	for name in PALETTES:
-		names.append(name)
+	for palette_name in PALETTES:
+		names.append(palette_name)
 	return names
 
 
-func set_palette(name: String) -> bool:
+func set_palette(palette_name: String) -> bool:
 	## Apply a known palette; unknown names leave the current palette untouched.
-	if not PALETTES.has(name):
+	if not PALETTES.has(palette_name):
 		return false
-	colorblind_palette = name
+	colorblind_palette = palette_name
+	return true
+
+
+func set_soundtrack(track_id: String) -> bool:
+	## Select "" (per-level auto) or any shipped soundtrack id.
+	if not track_id.is_empty() and not SoundtrackLib.DEFAULT_MANIFEST.has(track_id):
+		return false
+	selected_soundtrack = track_id
 	return true
 
 
@@ -130,6 +141,7 @@ func to_dict() -> Dictionary:
 		"master_volume": master_volume,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
+		"selected_soundtrack": selected_soundtrack,
 		"remappings": remappings.duplicate(true),
 	}
 
@@ -192,6 +204,12 @@ func load_dict(data: Dictionary) -> bool:
 			all_valid = set_volume("sfx", sfx) and all_valid
 		else:
 			all_valid = false
+	if data.has("selected_soundtrack"):
+		var track: Variant = data["selected_soundtrack"]
+		if track is String:
+			all_valid = set_soundtrack(track) and all_valid
+		else:
+			all_valid = false
 	if data.has("remappings"):
 		var bindings: Variant = data["remappings"]
 		if bindings is Dictionary:
@@ -221,6 +239,7 @@ func reset() -> void:
 	master_volume = 0.8
 	music_volume = 0.7
 	sfx_volume = 0.9
+	selected_soundtrack = ""
 	remappings = {}
 
 

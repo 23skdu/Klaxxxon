@@ -53,6 +53,38 @@ SCORES: dict[str, dict] = {
         ],
         "waveform": "sine",
     },
+    "level_05": {
+        "tempo": 112,
+        "notes": [
+            "G4", "B4", "D5", "G5", "F#5", "D5",
+            "B4", "REST", "A4", "C5", "E5", "REST",
+        ],
+        "waveform": "triangle",
+    },
+    "level_06": {
+        "tempo": 144,
+        "notes": [
+            "C5", "E5", "G5", "C6", "B5", "G5", "E5",
+            "G5", "A4", "C5", "E5", "A5", "G5", "REST",
+        ],
+        "waveform": "square",
+    },
+    "level_07": {
+        "tempo": 160,
+        "notes": [
+            "F4", "A4", "C5", "F5", "E5", "C5", "A4", "F4",
+            "G4", "B4", "D5", "G5", "F5", "D5", "B4", "REST",
+        ],
+        "waveform": "saw",
+    },
+    "level_08": {
+        "tempo": 96,
+        "notes": [
+            "D4", "A4", "F4", "C5", "A4", "E5",
+            "D5", "REST", "C4", "G4", "E4", "REST",
+        ],
+        "waveform": "sine",
+    },
 }
 
 

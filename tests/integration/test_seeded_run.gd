@@ -157,3 +157,18 @@ func test_presentation_helpers_support_result_flow() -> void:
 	assert_eq(Palette.shape("space_bird"), "phoenix")
 	assert_ne(Palette.color("default", "fireball_core"), Palette.color("default", "fireball_glow"))
 	assert_true(Palette.color("default", "shadow").a > 0.0)
+
+
+func test_battlefield_depth_orders_far_z_before_near_z() -> void:
+	## Regression: `+z` projects up-right (farther away), so wall segments and
+	## entities with larger z must sort before nearer cells with smaller z.
+	var session: GameSession = _session()
+	var battlefield: Node2D = load("res://scripts/presentation/battlefield_view.gd").new()
+	battlefield.set_level(session.grid)
+	var visual: Vector3 = Vector3(5.0, 1.0, 2.0)
+	battlefield.render(session, visual)
+	var items: Array[Dictionary] = battlefield.get("_render_items")
+	assert_true(items.size() > 1)
+	for i in range(1, items.size()):
+		assert_true(float(items[i - 1]["depth"]) <= float(items[i]["depth"]))
+	battlefield.free()

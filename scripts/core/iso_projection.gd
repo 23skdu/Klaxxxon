@@ -43,8 +43,9 @@ static func unproject_ground(
 
 
 static func depth_key(world: Vector3) -> float:
-	## Painter's algorithm key.  Lower values are drawn first (farther away).
-	return (world.x + world.z) * DEPTH_STRIDE + world.y
+	## Painter's algorithm key matching `project()`: `+x` moves down-right
+	## (nearer) and `+z` moves up-right (farther).  Lower values paint first.
+	return (world.x - world.z) * DEPTH_STRIDE + world.y
 
 
 static func sort_by_depth(a: Vector3, b: Vector3) -> bool:

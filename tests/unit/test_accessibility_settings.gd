@@ -33,6 +33,19 @@ func test_set_palette() -> void:
 	assert_eq(settings.colorblind_palette, "protanopia")
 
 
+func test_set_soundtrack() -> void:
+	var settings: AccessibilitySettings = _settings()
+	assert_eq(settings.selected_soundtrack, "")
+	assert_true(settings.set_soundtrack("level_05"))
+	assert_eq(settings.selected_soundtrack, "level_05")
+	assert_true(settings.set_soundtrack("level_08"))
+	assert_eq(settings.selected_soundtrack, "level_08")
+	assert_false(settings.set_soundtrack("level_99"))
+	assert_eq(settings.selected_soundtrack, "level_08")
+	assert_true(settings.set_soundtrack(""))
+	assert_eq(settings.selected_soundtrack, "")
+
+
 func test_set_reduced_motion() -> void:
 	var settings: AccessibilitySettings = _settings()
 	assert_false(settings.reduced_motion)
@@ -162,8 +175,9 @@ func test_to_dict() -> void:
 	assert_true(settings.set_palette("tritanopia"))
 	assert_true(settings.set_assist_speed(1.5))
 	assert_true(settings.set_camera_lookahead(7.0))
+	assert_true(settings.set_soundtrack("level_06"))
 	var data: Dictionary = settings.to_dict()
-	assert_eq(data.size(), 10)
+	assert_eq(data.size(), 11)
 	assert_eq(data["colorblind_palette"], "tritanopia")
 	assert_false(data["reduced_motion"])
 	assert_true(data["captions"])
@@ -173,6 +187,7 @@ func test_to_dict() -> void:
 	assert_almost_eq(data["master_volume"], 0.8, 0.0001)
 	assert_almost_eq(data["music_volume"], 0.7, 0.0001)
 	assert_almost_eq(data["sfx_volume"], 0.9, 0.0001)
+	assert_eq(data["selected_soundtrack"], "level_06")
 	assert_eq(data["remappings"], {"fire": "Space"})
 	var nested: Dictionary = data["remappings"]
 	nested["fire"] = "Enter"
@@ -251,6 +266,7 @@ func test_load_dict() -> void:
 		"master_volume": 0.6,
 		"music_volume": 0.3,
 		"sfx_volume": 0.4,
+		"selected_soundtrack": "level_07",
 		"remappings": {"fire": "Mouse0", "pause": "P"},
 	}
 	var expected: Dictionary = valid.duplicate(true)
@@ -259,6 +275,10 @@ func test_load_dict() -> void:
 	valid["master_volume"] = 0.0
 	valid["remappings"]["fire"] = "Changed"
 	assert_eq(settings.to_dict(), expected)
+
+	assert_false(settings.load_dict({"selected_soundtrack": 123}))
+	assert_false(settings.load_dict({"selected_soundtrack": "level_99"}))
+	assert_eq(settings.selected_soundtrack, "level_07")
 
 	var bad_palette: Dictionary = {"colorblind_palette": "unknown", "music_volume": 0.11}
 	assert_false(settings.load_dict(bad_palette))

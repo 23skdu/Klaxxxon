@@ -6,13 +6,17 @@ const Director = preload("res://scripts/core/soundtrack_director.gd")
 
 func test_level_ids() -> void:
 	var director: SoundtrackDirector = Director.new()
-	assert_eq(director.level_ids(), ["level_01", "level_02", "level_03", "level_04"])
+	assert_eq(director.level_ids(), [
+		"level_01", "level_02", "level_03", "level_04",
+		"level_05", "level_06", "level_07", "level_08",
+	])
 
 
 func test_has_score() -> void:
 	var director: SoundtrackDirector = Director.new()
 	assert_true(director.has_score("level_01"))
-	assert_false(director.has_score("level_05"))
+	assert_true(director.has_score("level_08"))
+	assert_false(director.has_score("level_09"))
 
 
 func test_score_for() -> void:
@@ -72,9 +76,26 @@ func test_set_manifest() -> void:
 
 func test_score_count() -> void:
 	var director: SoundtrackDirector = Director.new()
-	assert_eq(director.score_count(), 4)
+	assert_eq(director.score_count(), 8)
 	director.set_manifest({})
 	assert_eq(director.score_count(), 0)
+
+
+func test_next_level_id() -> void:
+	var director: SoundtrackDirector = Director.new()
+	assert_eq(director.next_level_id("", 1), "level_01")
+	assert_eq(director.next_level_id("level_01", 1), "level_02")
+	assert_eq(director.next_level_id("level_08", 1), "")
+	assert_eq(director.next_level_id("", -1), "level_08")
+	assert_eq(director.next_level_id("unknown", 1), "level_01")
+
+
+func test_track_label() -> void:
+	var director: SoundtrackDirector = Director.new()
+	assert_eq(director.track_label(""), "AUTO (PER-LEVEL)")
+	assert_eq(director.track_label("missing"), "AUTO (PER-LEVEL)")
+	assert_eq(director.track_label("level_01"), "1/8 ION THRUST (104 BPM)")
+	assert_eq(director.track_label("level_08"), "8/8 VOID HORIZON (96 BPM)")
 
 
 func test_reset() -> void:
@@ -82,5 +103,5 @@ func test_reset() -> void:
 	director.set_manifest({})
 	assert_eq(director.score_count(), 0)
 	director.reset()
-	assert_eq(director.score_count(), 4)
+	assert_eq(director.score_count(), 8)
 	assert_true(director.validate()["valid"])

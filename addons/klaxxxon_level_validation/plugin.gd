@@ -9,6 +9,8 @@ const MENU_NAME: String = "Validate Klaxxxon Levels"
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 const LevelParserLib = preload("res://scripts/core/level_parser.gd")
 
+var _dialog: AcceptDialog = null
+
 
 func _enter_tree() -> void:
 	add_tool_menu_item(MENU_NAME, validate_levels)
@@ -16,6 +18,13 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	remove_tool_menu_item(MENU_NAME)
+	_release_dialog()
+
+
+func _release_dialog() -> void:
+	if _dialog != null and is_instance_valid(_dialog):
+		_dialog.queue_free()
+	_dialog = null
 
 
 func validate_levels() -> void:
@@ -54,12 +63,15 @@ func validate_levels() -> void:
 		"%d level(s) need attention." % failures)
 	var report: String = summary + "\n\n" + "\n".join(lines)
 	print(report)
-	var dialog: AcceptDialog = AcceptDialog.new()
-	dialog.title = MENU_NAME
-	dialog.dialog_text = report
-	dialog.ok_button_text = "Close"
-	add_child(dialog)
-	dialog.popup_centered()
+	_release_dialog()
+	_dialog = AcceptDialog.new()
+	_dialog.title = MENU_NAME
+	_dialog.dialog_text = report
+	_dialog.ok_button_text = "Close"
+	_dialog.confirmed.connect(_release_dialog)
+	_dialog.canceled.connect(_release_dialog)
+	add_child(_dialog)
+	_dialog.popup_centered()
 
 
 func _as_cell(value: Variant) -> Vector3i:

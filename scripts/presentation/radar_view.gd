@@ -19,10 +19,13 @@ var _player_cell: Vector3i = Vector3i.ZERO
 
 
 func render(blips: Array, player_cell: Vector3i = Vector3i.ZERO) -> void:
-	_blips = []
+	var next_blips: Array[Dictionary] = []
 	for blip in blips:
 		if blip is Dictionary:
-			_blips.append(blip)
+			next_blips.append(blip)
+	if next_blips == _blips and player_cell == _player_cell:
+		return
+	_blips = next_blips
 	_player_cell = player_cell
 	queue_redraw()
 

@@ -45,6 +45,14 @@ func test_enemy_fuzz() -> void:
 			var delta: float = float(rng.next_int(0, 150)) / 100.0
 			var previous_z: int = enemy.cell.z
 			enemy.advance_movement(delta)
+			var cell_before_vis: Vector3i = enemy.cell
+			var vis: Vector3 = enemy.visual_position()
+			if enemy.cell != cell_before_vis:
+				failures.append("case %d step %d: visual_position mutated cell" % [case, step])
+			if not is_equal_approx(vis.x, float(enemy.cell.x)) \
+					or not is_equal_approx(vis.y, float(enemy.cell.y)) \
+					or vis.z < -0.001 or vis.z > float(enemy.cell.z) + 0.001:
+				failures.append("case %d step %d: bad visual_position" % [case, step])
 			if enemy.cell.z > previous_z:
 				failures.append("case %d step %d: enemy moved backward" % [case, step])
 			if enemy.cell.z < 0:

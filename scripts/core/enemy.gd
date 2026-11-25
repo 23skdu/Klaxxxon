@@ -83,7 +83,7 @@ func _apply_movement_mode() -> void:
 		"zigzag":
 			cell.x = _origin.x + (1 if _step_index % 4 < 2 else -1)
 		"sweep":
-			cell.x = _origin.x + (2 if (_step_index / 2) % 2 == 0 else -2)
+			cell.x = _origin.x + (2 if _step_index % 4 < 2 else -2)
 		"swoop":
 			cell.y = maxi(0, _origin.y - (1 if _step_index % 4 != 3 else 0))
 
@@ -104,6 +104,12 @@ func reset_fire_timer(interval: float) -> void:
 	## Arm the timer again, clearing any pending fire report.
 	fire_timer = maxf(interval, 0.0)
 	_fired_since_reset = false
+
+
+func visual_position() -> Vector3:
+	## Read-only sub-cell visual position for smooth rendering along `-z`.
+	var sub_z: float = clampf(_travel, 0.0, 0.999) if speed > 0.0 and cell.z > 0 else 0.0
+	return Vector3(float(cell.x), float(cell.y), maxf(0.0, float(cell.z) - sub_z))
 
 
 func to_dict() -> Dictionary:

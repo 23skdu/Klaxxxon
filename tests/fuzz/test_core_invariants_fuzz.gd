@@ -38,8 +38,10 @@ func test_depth_order_stability() -> void:
 		var b := Vector3(a.x, a.y, a.z)
 		assert_false(Iso.sort_by_depth(a, b))
 		assert_false(Iso.sort_by_depth(b, a))
-		var nearer := Vector3(a.x, a.y, a.z + 1.0)
+		var nearer := Vector3(a.x, a.y, a.z - 1.0)
 		assert_true(Iso.sort_by_depth(a, nearer))
+		var nearer_x := Vector3(a.x + 1.0, a.y, a.z)
+		assert_true(Iso.sort_by_depth(a, nearer_x))
 
 
 func test_movement_never_leaves_bounds() -> void:
@@ -83,6 +85,12 @@ func test_projectile_lifetime() -> void:
 			assert_true(shot.ttl <= 0.0)
 		shot.deactivate()
 		assert_false(shot.active)
+		var next_speed: float = float(rng.next_int(1, 30))
+		var next_ttl: float = float(rng.next_int(1, 4))
+		shot.reset(Vector3(1.0, 2.0, 3.0), Vector3(0.0, 1.0, 0.0), next_speed, 2, next_ttl)
+		assert_true(shot.active)
+		assert_eq(shot.damage, 2)
+		assert_almost_eq(shot.remaining_range(), next_speed * next_ttl, 0.0001)
 
 
 func test_rng_is_repeatable() -> void:
@@ -173,6 +181,8 @@ func test_session_replay_hash_is_stable() -> void:
 	for action in actions:
 		first.tick(1.0 / 60.0, action)
 		second.tick(1.0 / 60.0, action)
+		var frac: float = first.visual_forward_fraction()
+		assert_true(frac >= 0.0 and frac < 1.0)
 	assert_eq(first.hash_state(), second.hash_state())
 
 
@@ -216,9 +226,46 @@ func test_session_level_handoff_clears_transient_state() -> void:
 func test_soundtrack_manifest_stays_unique() -> void:
 	var director: SoundtrackDirector = Soundtracks.new()
 	var rng: SeededRng = _rng(1013)
+	var ids: Array[String] = director.level_ids()
 	for i in range(CASES):
 		assert_true(director.validate()["valid"])
-		var level_id: String = director.level_ids()[rng.next_int(0, director.score_count() - 1)]
+		var level_id: String = ids[rng.next_int(0, director.score_count() - 1)]
 		var score: Dictionary = director.score_for(level_id)
 		assert_false(score.is_empty())
 		assert_eq(score["score_id"], director.score_for(level_id)["score_id"])
+		var label: String = director.track_label(level_id)
+		assert_false(label.is_empty())
+		var step: int = 1 if rng.next_int(0, 1) == 0 else -1
+		var current: String = "" if rng.next_int(0, 4) == 0 else level_id
+		var cursor: String = current
+		for _turn in range(director.score_count() + 1):
+			cursor = director.next_level_id(cursor, step)
+		assert_eq(cursor, current)
+	assert_eq(director.track_label(""), "AUTO (PER-LEVEL)")
+
+
+func test_silo_missile_and_pool_invariants_fuzz() -> void:
+	var rng: SeededRng = _rng(1015)
+	var session: GameSession = SessionClass.new(null, _rng(1015))
+	session.begin_run()
+	assert_true(session.load_level("level_01"))
+	session.spawn_wave({
+		"count": 8, "interval": 1.0, "types": ["scout"],
+		"lanes": [4, 6, 8], "altitudes": [1], "depth": 5,
+		"speed": 2.0, "total_waves": 2,
+	}, 0)
+	session.resources.max_shield = 99
+	session.resources.shield = 99
+	var launches: int = 0
+	for _i in range(CASES):
+		var action: int = rng.next_int(0, 6)
+		session.step_tick(action, rng.next_int(0, 2) == 0)
+		assert_true(session.projectiles.size() <= SessionClass.MAX_PROJECTILES)
+		assert_true(session.enemy_projectiles.size() <= SessionClass.MAX_ENEMY_PROJECTILES)
+		for ev in session.drain_events():
+			if str(ev.get("type", "")) == "silo_launch":
+				launches += 1
+	assert_true(launches > 0)
+	assert_true(session.advance_level())
+	assert_eq(session.projectiles.size(), 0)
+	assert_eq(session.enemy_projectiles.size(), 0)

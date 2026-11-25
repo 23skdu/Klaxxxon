@@ -4,12 +4,14 @@ extends GutTest
 ## leaves zero orphans (also enforced by the GUT post-run orphan guard).
 
 const SettingsLib = preload("res://scripts/core/accessibility_settings.gd")
+const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
 
 const CASE_COUNT: int = 240
 const CHANNELS: Array[String] = ["master", "music", "sfx"]
 const ACTIONS: Array[String] = ["fire", "pause", "move_left", "move_right", ""]
 const KEYS: Array[String] = ["Space", "Escape", "W", "Mouse0", ""]
+const TRACKS: Array[String] = ["", "level_01", "level_05", "level_08", "bogus"]
 
 
 func _rng(seed_value: int) -> SeededRng:
@@ -18,6 +20,8 @@ func _rng(seed_value: int) -> SeededRng:
 
 func _assert_valid(settings: AccessibilitySettings) -> void:
 	assert_true(SettingsLib.PALETTES.has(settings.colorblind_palette))
+	assert_true(settings.selected_soundtrack.is_empty()
+		or SoundtrackLib.DEFAULT_MANIFEST.has(settings.selected_soundtrack))
 	assert_true(settings.assist_speed >= SettingsLib.MIN_ASSIST)
 	assert_true(settings.assist_speed <= SettingsLib.MAX_ASSIST)
 	assert_true(settings.ui_scale >= SettingsLib.MIN_SCALE)
@@ -72,6 +76,10 @@ func _random_payload(rng: SeededRng) -> Dictionary:
 	elif rng.next_int(0, 5) == 0:
 		payload["remappings"] = "not a dictionary"
 	if rng.next_int(0, 3) == 0:
+		payload["selected_soundtrack"] = String(rng.pick(TRACKS))
+	elif rng.next_int(0, 8) == 0:
+		payload["selected_soundtrack"] = 42
+	if rng.next_int(0, 3) == 0:
 		payload["unknown"] = rng.next_int(0, 100)
 	return payload
 
@@ -82,6 +90,14 @@ func _expected_valid(payload: Dictionary) -> bool:
 		var palette: Variant = payload["colorblind_palette"]
 		if not (palette is String) or not SettingsLib.PALETTES.has(palette):
 			valid = false
+	if payload.has("selected_soundtrack"):
+		var track: Variant = payload["selected_soundtrack"]
+		if not (track is String):
+			valid = false
+		else:
+			var track_id: String = track
+			if not track_id.is_empty() and not SoundtrackLib.DEFAULT_MANIFEST.has(track_id):
+				valid = false
 	if payload.has("reduced_motion") and not (payload["reduced_motion"] is bool):
 		valid = false
 	if payload.has("captions") and not (payload["captions"] is bool):
@@ -122,7 +138,7 @@ func _random_op(settings: AccessibilitySettings, rng: SeededRng) -> void:
 	var channel: String = ""
 	var action: String = ""
 	var key: String = ""
-	match rng.next_int(0, 9):
+	match rng.next_int(0, 10):
 		0:
 			channel = String(rng.pick(SettingsLib.PALETTES))
 			if rng.next_int(0, 3) == 0:
@@ -166,6 +182,11 @@ func _random_op(settings: AccessibilitySettings, rng: SeededRng) -> void:
 			var payload: Dictionary = _random_payload(rng)
 			accepted = settings.load_dict(payload)
 			assert_eq(accepted, _expected_valid(payload))
+		10:
+			var track_id: String = String(rng.pick(TRACKS))
+			accepted = settings.set_soundtrack(track_id)
+			assert_eq(accepted, track_id.is_empty()
+				or SoundtrackLib.DEFAULT_MANIFEST.has(track_id))
 
 
 func test_random_operations_preserve_invariants() -> void:

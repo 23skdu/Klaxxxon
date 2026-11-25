@@ -936,6 +936,44 @@ class CheckDeadcodeTests(ScriptTestCase):
         self.assertEqual(status, 0)
         self.assertIn("all 0 GDScript", output.getvalue())
 
+    def test_find_unused_symbols_detects_dead_presentation_funcs_and_consts(self) -> None:
+        pres = self.root / "scripts" / "presentation" / "view.gd"
+        self._write(
+            pres,
+            "const USED_CONST := 1\n"
+            "const DEAD_CONST := 2\n"
+            "func _ready() -> void:\n\tused_func()\n"
+            "func used_func() -> int:\n\treturn USED_CONST\n"
+            "func dead_func() -> void:\n\tpass\n",
+        )
+        core = self.root / "scripts" / "core" / "pure.gd"
+        self._write(core, "func core_only() -> void:\n\tpass\n")
+        unreadable = self.root / "scripts" / "presentation" / "unreadable.gd"
+        self._write(unreadable, "func ghost() -> void:\n\tpass\n")
+        original = Path.read_text
+
+        def fail_unreadable(path: Path, *args: Any, **kwargs: Any) -> str:
+            if path.name == "unreadable.gd":
+                raise OSError("simulated permission error")
+            return original(path, *args, **kwargs)
+
+        references = check_deadcode.collect_references(self.root)
+        with patch.object(Path, "read_text", autospec=True, side_effect=fail_unreadable):
+            unused = check_deadcode.find_unused_symbols([pres, core, unreadable], references)
+
+        self.assertEqual(unused, [f"{pres}:DEAD_CONST", f"{pres}:dead_func"])
+
+    def test_main_fails_on_unused_presentation_symbols(self) -> None:
+        pres = self.root / "scripts" / "presentation" / "view.gd"
+        self._write(pres, "func unused_helper() -> void:\n\tpass\n")
+        self._write(self.root / "README.md", "references view.gd\n")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = check_deadcode.main(["--root", str(self.root)])
+        self.assertEqual(status, 1)
+        self.assertIn("unused presentation symbol", output.getvalue())
+        self.assertIn("unused_helper", output.getvalue())
+
     def test_command_line_entry_point_returns_deadcode_gate_status(self) -> None:
         self.assertEqual(self.run_entry_point("check_deadcode.py", "--root", str(self.root)), 0)
         self._write(self.root / "scripts" / "lonely.gd")
@@ -943,19 +981,23 @@ class CheckDeadcodeTests(ScriptTestCase):
 
 
 class GenerateScoresTests(ScriptTestCase):
-    def test_scores_defines_four_distinct_levels(self) -> None:
+    def test_scores_defines_eight_distinct_levels(self) -> None:
         scores = generate_scores.SCORES
 
         self.assertEqual(
-            set(scores), {"level_01", "level_02", "level_03", "level_04"}
+            set(scores),
+            {
+                "level_01", "level_02", "level_03", "level_04",
+                "level_05", "level_06", "level_07", "level_08",
+            },
         )
-        self.assertEqual(len({score["tempo"] for score in scores.values()}), 4)
+        self.assertEqual(len({score["tempo"] for score in scores.values()}), 8)
         self.assertEqual(
             {score["waveform"] for score in scores.values()},
             set(generate_scores.WAVEFORMS),
         )
         self.assertEqual(
-            len({tuple(score["notes"]) for score in scores.values()}), 4
+            len({tuple(score["notes"]) for score in scores.values()}), 8
         )
         for level, score in scores.items():
             with self.subTest(level=level):
@@ -1065,7 +1107,7 @@ class GenerateScoresTests(ScriptTestCase):
                     self.assertTrue(4 <= audio.getnframes() / 22050 <= 10)
                     frames[path.name] = audio.readframes(audio.getnframes())
                 self.assertGreater(len(frames[path.name]), 44)
-        self.assertEqual(len(set(frames.values())), 4)
+        self.assertEqual(len(set(frames.values())), 8)
 
     def test_generate_all_uses_each_scores_settings(self) -> None:
         with patch.object(
@@ -1073,7 +1115,7 @@ class GenerateScoresTests(ScriptTestCase):
         ) as render:
             generate_scores.generate_all(self.root / "scores")
 
-        self.assertEqual(render.call_count, 4)
+        self.assertEqual(render.call_count, 8)
         for level, score in generate_scores.SCORES.items():
             with self.subTest(level=level):
                 render.assert_any_call(
@@ -1092,8 +1134,8 @@ class GenerateScoresTests(ScriptTestCase):
         self.assertEqual(status, 0)
         for level in generate_scores.SCORES:
             self.assertIn(str(output_dir / f"{level}_score.wav"), output.getvalue())
-        self.assertIn("Generated 4 score loop(s)", output.getvalue())
-        self.assertEqual(len(list(output_dir.glob("*.wav"))), 4)
+        self.assertIn("Generated 8 score loop(s)", output.getvalue())
+        self.assertEqual(len(list(output_dir.glob("*.wav"))), 8)
 
     def test_main_uses_default_output_directory(self) -> None:
         with patch.object(
@@ -1146,12 +1188,16 @@ class ReleaseConfigurationTests(unittest.TestCase):
     def test_release_notes_document_version_and_controls(self) -> None:
         notes = (REPO_ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
 
+        self.assertIn("## 0.3.0", notes)
         self.assertIn("## 0.2.0", notes)
         self.assertIn("## 0.1.0", notes)
         self.assertIn("### Controls", notes)
         self.assertIn("`Space`", notes)
         project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
-        self.assertIn('config/version="0.2.0"', project)
+        self.assertIn('config/version="0.3.0"', project)
+        presets = (REPO_ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+        self.assertIn('application/short_version="0.3.0"', presets)
+        self.assertIn('application/version="0.3.0"', presets)
 
     def test_readme_links_release_notes_and_pages_workflow(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -1263,6 +1309,8 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("AudioUnlock.unlock(music_player)", main_game)
         self.assertIn("event.is_action_pressed(\"ui_accept\")", main_game)
         self.assertIn("_play_level_music", main_game)
+        self.assertIn("cycle_soundtrack", menu)
+        self.assertIn("soundtrack.next_level_id", menu)
 
     def test_phoenix_bird_presentation_is_wired(self) -> None:
         palette = (REPO_ROOT / "scripts" / "presentation" / "visual_palette.gd").read_text(

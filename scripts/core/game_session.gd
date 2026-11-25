@@ -59,6 +59,7 @@ var enemies: EnemyDirector
 var events: GameplayEvents
 var projectiles: Array[Projectile] = []
 var enemy_projectiles: Array[Projectile] = []
+var _projectile_pool: Array[Projectile] = []
 var bombs: BombDirector = BombDirectorLib.new()
 var mines: MineDirector = MineDirectorLib.new()
 var space: SpaceZone = SpaceZoneLib.new()
@@ -178,7 +179,9 @@ func tick(delta: float, action: int) -> Dictionary:
 		if not shot.active:
 			expired.append(i)
 	for i in range(expired.size() - 1, -1, -1):
+		var done: Projectile = projectiles[expired[i]]
 		projectiles.remove_at(expired[i])
+		_release_projectile(done)
 
 	# Hazards, pickups and incoming enemy fire share the same fixed tick.
 	var hazard_events: Array[Dictionary] = hazards.update(delta)
@@ -312,12 +315,24 @@ func step_intent(intent: int, delta: float = DEFAULT_DELTA) -> Dictionary:
 	return report
 
 
+func visual_forward_fraction() -> float:
+	## Read-only normalized auto-forward progress [0, 1) for continuous visual glide.
+	## Returns 0.0 when blocked ahead, out of bounds, or out of fuel.
+	if auto_forward_interval <= 0 or resources.fuel <= 0:
+		return 0.0
+	var next_cell: Vector3i = movement.position + Vector3i(0, 0, 1)
+	var dims: Vector3i = grid.dimensions()
+	if next_cell.z >= dims.z or grid.is_blocked(next_cell):
+		return 0.0
+	return clampf(float(movement.auto_progress) / float(auto_forward_interval), 0.0, 0.999)
+
+
 func fire() -> Projectile:
 	## Spawn a forward shot, or null when firing is unavailable.
 	if not state.is_playing() or projectiles.size() >= MAX_PROJECTILES:
 		return null
 	var origin: Vector3 = Vector3(movement.position) + Vector3(0, 0, 1)
-	var shot: Projectile = Projectile.new(
+	var shot: Projectile = _acquire_projectile(
 		origin, Vector3(0, 0, 1), SHOT_SPEED, shot_damage, SHOT_TTL)
 	projectiles.append(shot)
 	events.emit("fire", {"cell": Vector3i(origin)})
@@ -398,8 +413,7 @@ func _apply_current_level(event_type: String) -> void:
 	movement.reset(spawn)
 	movement.auto_progress = 0
 	enemies.clear()
-	projectiles.clear()
-	enemy_projectiles.clear()
+	_recycle_all_projectiles()
 	bombs.clear()
 	mines.clear()
 	score_popups.clear()
@@ -662,12 +676,43 @@ func _apply_pickup(kind: String, collected: Dictionary) -> void:
 	collected["effect"] = kind
 
 
+func _acquire_projectile(
+		origin: Vector3,
+		direction: Vector3,
+		speed: float,
+		hit_damage: int,
+		lifetime: float) -> Projectile:
+	## Reuse a pooled Projectile when available to avoid steady-state GC churn.
+	if not _projectile_pool.is_empty():
+		var reused: Projectile = _projectile_pool.pop_back()
+		reused.reset(origin, direction, speed, hit_damage, lifetime)
+		return reused
+	return Projectile.new(origin, direction, speed, hit_damage, lifetime)
+
+
+func _release_projectile(shot: Projectile) -> void:
+	if shot == null:
+		return
+	shot.deactivate()
+	if _projectile_pool.size() < MAX_PROJECTILES + MAX_ENEMY_PROJECTILES:
+		_projectile_pool.append(shot)
+
+
+func _recycle_all_projectiles() -> void:
+	for shot in projectiles:
+		_release_projectile(shot)
+	projectiles.clear()
+	for shot in enemy_projectiles:
+		_release_projectile(shot)
+	enemy_projectiles.clear()
+
+
 func _spawn_silo_missile(silo_cell: Vector3i) -> void:
 	## Launch a vertical hazard missile straight up (+y) from a ground silo.
 	if enemy_projectiles.size() >= MAX_ENEMY_PROJECTILES:
 		return
-	var origin: Vector3 = Vector3(float(silo_cell.x), 0.0, float(silo_cell.z))
-	var missile: Projectile = Projectile.new(
+	var origin: Vector3 = Vector3(float(silo_cell.x), float(silo_cell.y), float(silo_cell.z))
+	var missile: Projectile = _acquire_projectile(
 		origin, Vector3(0.0, 1.0, 0.0), SILO_MISSILE_SPEED, 1, SILO_MISSILE_TTL)
 	enemy_projectiles.append(missile)
 	events.emit("silo_launch", {"cell": silo_cell})
@@ -697,7 +742,7 @@ func _spawn_enemy_shots(fire_events: Array[Dictionary]) -> void:
 			if enemy_projectiles.size() >= MAX_ENEMY_PROJECTILES:
 				return
 			var direction: Vector3 = (base + offset).normalized()
-			var shot: Projectile = Projectile.new(
+			var shot: Projectile = _acquire_projectile(
 				origin, direction, ENEMY_SHOT_SPEED, 1, ENEMY_SHOT_TTL)
 			enemy_projectiles.append(shot)
 
@@ -718,7 +763,9 @@ func _update_enemy_projectiles(delta: float, report: Dictionary) -> void:
 		if not shot.active:
 			expired.append(i)
 	for i in range(expired.size() - 1, -1, -1):
+		var done: Projectile = enemy_projectiles[expired[i]]
 		enemy_projectiles.remove_at(expired[i])
+		_release_projectile(done)
 
 
 func _wall_boxes() -> Array[AABB]:

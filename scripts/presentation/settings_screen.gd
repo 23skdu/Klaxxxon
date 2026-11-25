@@ -43,6 +43,12 @@ func _ready() -> void:
 	_captions_button.grab_focus()
 
 
+func _exit_tree() -> void:
+	_slider_values.clear()
+	store = null
+	settings = null
+
+
 func _add_background() -> void:
 	_background = TextureRect.new()
 	_background.texture = LogoTexture

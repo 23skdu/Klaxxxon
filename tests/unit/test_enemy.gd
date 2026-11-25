@@ -130,6 +130,20 @@ func test_reset_fire_timer() -> void:
 	assert_true(enemy.advance(0.2))
 
 
+func test_visual_position() -> void:
+	var enemy: Enemy = EnemyScript.new("scout", Vector3i(3, 1, 5), 1, "single", 1, 2.0)
+	assert_eq(enemy.visual_position(), Vector3(3.0, 1.0, 5.0))
+	enemy.advance_movement(0.25)
+	var mid: Vector3 = enemy.visual_position()
+	assert_almost_eq(mid.x, 3.0, 0.0001)
+	assert_almost_eq(mid.y, 1.0, 0.0001)
+	assert_almost_eq(mid.z, 4.5, 0.0001)
+	enemy.advance_movement(3.0)
+	assert_eq(enemy.visual_position(), Vector3(3.0, 1.0, 0.0))
+	var stationary: Enemy = EnemyScript.new("gunner", Vector3i(2, 2, 4), 2, "single", 1, 0.0)
+	assert_eq(stationary.visual_position(), Vector3(2.0, 2.0, 4.0))
+
+
 func test_to_dict() -> void:
 	var enemy: Enemy = EnemyScript.new("escort", Vector3i(3, 4, 5), 2)
 	enemy.reset_fire_timer(1.25)
