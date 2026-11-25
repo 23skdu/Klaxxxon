@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
 **Version:** 0.5
-**Status:** Living plan, updated 2026-11-25 for v0.3.0 release (DoF, leak/deadcode hardening, 8 soundtracks, Phase 7)
+**Status:** Living plan, updated 2026-11-25 after publishing v0.3.0 (commit `80fa7b4`, tag `v0.3.0`)
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -87,8 +87,9 @@ Individual tasks for Phases 0, 1, 2, 3, 4, 5, 5R, and 7 have been verified as co
 - [-] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
   wired into `spawn_wave()`; further tuning awaits extended human playtest telemetry)
 
-*(All other Phase 6 tasks — desktop/Web exports, crash-safe `SaveDataStore` / `SettingsStore`, release
-notes, and cold-clone CI verification — are verified complete and removed.)*
+*(All other Phase 6 tasks — desktop/Web exports for `v0.3.0` (`linux-x86_64`, `macos-universal`,
+`web`, `windows-x86_64`, and `SHA256SUMS`), crash-safe `SaveDataStore` / `SettingsStore`, release
+notes, GitHub Pages deployment, and cold-clone CI verification — are verified complete and removed.)*
 
 ### Phase 6 acceptance criteria
 
@@ -147,10 +148,15 @@ notes, and cold-clone CI verification — are verified complete and removed.)*
   - Added `level_05` (`Nebula Drift`), `level_06` (`Hyper Trench`), `level_07` (`Plasma Storm`), and
     `level_08` (`Void Horizon`) to `generate_scores.py`, `SoundtrackDirector`, and `assets/audio/score/`
     with seamless WAV loop import flags and an interactive persisted main-menu soundtrack selector.
-- **Phase 7 completion (7.4–7.8):**
+- **Phase 7 completion (7.4–7.8) & `v0.3.0` release publication:**
   - Shipped continuous sub-cell forward glide for ship and enemies, dirty-flagged HUD/Radar updates,
     `CanvasGroup` static trench caching, `Projectile` and render-dictionary pooling, and the live
-    rendered frame-time P95 gate in `make profile`.
+    rendered frame-time P95 gate in `make profile` (`median 0.502 ms`, `P95 0.978 ms` < `16.67 ms`).
+  - Expanded property-based fuzz tests for `set_soundtrack()`, `next_level_id()`, `track_label()`,
+    `Projectile.reset()`, `Enemy.visual_position()`, `GameSession.visual_forward_fraction()`, and
+    silo pooling (`383/383` GUT tests, `65,890` assertions, `253/253` core APIs, `37/37` core scripts).
+  - Published `v0.3.0` (commit `80fa7b4`, tag `v0.3.0`) with all 4 platform archives, `SHA256SUMS`,
+    and live GitHub Pages deployment.
 
 ### Still open
 
@@ -184,6 +190,7 @@ notes, and cold-clone CI verification — are verified complete and removed.)*
 | 2026-11-25 | Sort painter order with `(x - z) * 1000 + y` and split `BattlefieldView` around `ShipView` | Matches `+z` up-right projection so walls and entities accurately occlude the fighter |
 | 2026-11-25 | Cache static floor/skyline in `TrenchView` `CanvasGroup` and pool projectiles/render dicts | Eliminates per-frame static tessellation and steady-state GC churn |
 | 2026-11-25 | Expand soundtrack roster to 8 selectable scores persisted in `AccessibilitySettings` | Lets players preview and lock any score or leave per-level auto from the main menu |
+| 2026-11-25 | Publish `v0.3.0` (tag `v0.3.0`, commit `80fa7b4`) with 4 platform builds and checksums | Ships Phase 7 smoothness, DoF occlusion, missile silos, 8 soundtracks, and tightened gates |
 
 ## Risk Register
 

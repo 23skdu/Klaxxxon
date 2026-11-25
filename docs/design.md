@@ -1,8 +1,8 @@
 # Klaxxxon - Game and Technical Design Document
 
-**Version:** 0.2
-**Status:** Approved; Phases 0-5, 5R and 6V implemented, with manual Web sign-off and playtest tuning pending
-**Date:** 2026-11-23
+**Version:** 0.3
+**Status:** Shipped v0.3.0; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
+**Date:** 2026-11-25
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
 
@@ -11,14 +11,16 @@
 Klaxxxon is a wave-based arcade shooter in the tradition of Zaxxon. The player pilots a
 ship down an axonometric space trench, strafing and changing altitude while forward
 motion is automatic. Success comes from reading depth, threading gaps in armored walls,
-shooting waves of defenders, and managing a finite fuel and shield budget.
+dodging vertical silo missiles, shooting waves of defenders, and managing a finite fuel
+and shield budget.
 
 The project separates a deterministic pure-logic core from Godot presentation. All rules
 live in `scripts/core/` as `RefCounted` or static GDScript classes with `class_name`.
 Scenes, sprites, sound, and input only translate intentions into logic calls and state
-back into visuals. Fast headless GUT 9.7.1 tests carry a 100% public API coverage gate.
+back into visuals. Fast headless GUT 9.7.1 tests enforce 100% public API coverage, 100%
+fuzz-script reach, zero orphans/leaks, zero deadcode, and a rendered P95 frame budget.
 
-Phase 0 is complete; the tested foundation now supports a playable systems demo.
+Phases 0-5R and Phase 7 are complete and shipped in `v0.3.0` across desktop and Web.
 
 ## 2. Design Pillars
 
@@ -56,14 +58,16 @@ Keyboard is the reference scheme; gamepad actions are equivalent.
 
 | Action | Keyboard | Gamepad | Notes |
 | --- | --- | --- | --- |
-| Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press |
+| Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press; buffered across auto-forward ticks |
 | Climb / dive | W / S or arrows | Stick up / down or D-pad | One altitude step per press |
 | Fire | Space or J | A (button 0) | Held for repeated shots |
 | Thrust / brake | E / Q | Shoulder buttons 10 / 9 | Forward/backward step, fuel cost |
 | Bomb | K | B (button 1) | Screen-clearing secondary |
 | Drop mine | M | Button 3 | Leaves an armed aerial mine |
 | Pause | Escape or P | Start (button 6) | Toggle PLAYING and PAUSED |
-| Resolve / select | Enter | A | Menus, GAME_OVER, VICTORY |
+| Restart / debug | R / F1 | Button 4 / Button 5 | Restart results overlay; toggle debug overlay |
+| Menu soundtrack | Left / Right, `[` / `]`, M | D-pad / shoulders | Cycles Auto + 8 scores on the main menu (persisted) |
+| Menu screens | Enter, S, U | A, Y, X | Launch, Settings, SpacePort |
 
 All bindings feed an intent layer; no game rule reads a raw key directly.
 
@@ -130,37 +134,49 @@ Scene nodes hold references to logic objects but never own authoritative state.
 
 | Entity | Key fields | Owner |
 | --- | --- | --- |
-| Player | `cell`, `prev_cell`, `speed`, `shield`, `fuel`, `invuln_ticks` | `GameStateMachine` |
-| Enemy | `kind`, `cell`, `behavior`, `hp`, `fire_timer`, `score_value` | `WaveDirector` |
-| Projectile | `cell`, `velocity`, `team`, `damage`, `ttl_ticks` | Presentation pool, logic data |
-| Hazard | `kind`, `cell`, `active_ticks`, `phase` | `LevelGrid` / wave config |
-| Pickup | `kind`, `cell`, `value`, `ttl_ticks` | `WaveDirector` |
-| Wall cell | Blocking flag, armor class | `LevelGrid` |
+| Player | `position`, `pending_steer`, `auto_progress`, `shield`, `fuel`, `invulnerable_ticks` | `GameSession` (`GridMovement`, `ShipResources`) |
+| Enemy | `kind`, `cell`, `movement`, `hp`, `fire_timer`, `pattern`, `visual_position()` | `EnemyDirector` (spawned by `WaveDirector` / `SpaceZone`) |
+| Projectile | `position`, `velocity`, `damage`, `ttl`, `active`, `reset()` | `GameSession` (pooled `_projectile_pool`) |
+| Hazard | `kind`, `cell`, `period`, `phase` (mines, timed gates, missile silos) | `HazardDirector` |
+| Pickup | `kind`, `cell`, `ttl` | `PickupDirector` |
+| Bomb / AerialMine | `position`, `radius`, `damage`, `fuse` / `ttl` | `BombDirector` / `MineDirector` |
+| Wall cell | Blocking flag, altitude segment (`#`, `/`, `^`) | `LevelGrid` |
 
 Lifecycle: spawn at a validated cell, simulate one tick, resolve collisions in fixed
-order, then remove when dead, behind the player, or expired. Pooling avoids allocation
-spikes, but pooled objects reset from logic data on every reuse.
+order, then recycle or remove when dead, behind the player, or expired. Both `GameSession`
+(`_projectile_pool`) and `BattlefieldView` (render-item and entity descriptor pools) reuse
+allocated instances across steady-state frames, resetting all fields on reuse.
 
 ## 9. Movement Rules
 
-- One simulation tick is a fixed `1/60` second step; movement is expressed in cells.
-- Forward `z` uses a subcell accumulator: whole units promote the ship one `z` cell.
-- Lateral and altitude moves are discrete requests consumed once per tick with a
-  cooldown, so a held key cannot teleport the ship.
-- A move commits only if the destination cell is not blocked by `LevelGrid`.
-- Boost multiplies the forward accumulator and fuel drain for a limited duration.
-- Reaching the level end triggers wave-clear handling instead of clamping the ship.
-- Visual position is `lerp(prev_cell, cell, alpha)`; logic never uses that value.
+- One simulation tick is a fixed `1/60` second step; movement is expressed in integer cells.
+- Forward `z` uses an integer tick accumulator (`auto_progress` vs. `auto_forward_interval`);
+  reaching the threshold advances the ship one `z` cell automatically.
+- Lateral and altitude moves are discrete requests consumed once per tick; if a steering input
+  arrives on an auto-forward tick, `GridMovement.pending_steer` buffers it for the next tick so
+  inputs are never dropped.
+- A move commits only if the destination cell is not blocked by `LevelGrid`. Forward wall hits
+  reset `auto_progress` and push the ship back one `z` cell when clear so the fighter can steer
+  out smoothly.
+- Boost/thrust advances forward along `+z` with a fuel cost; reaching the level goal launches the
+  between-level `SpaceZone` and hands off to the next authored level.
+- Visual position combines `GameSession.visual_forward_fraction()` with fixed-tick alpha
+  interpolation and frame-rate-independent exponential smoothing (`Interpolation.exponential_alpha()`),
+  bypassed in reduced-motion mode; logic never reads visual coordinates.
 
 ## 10. Combat and Projectiles
 
-- The player fires along `+z` from the current `x` and `y`.
-- `Projectile` holds team, damage, cells-per-tick velocity, and TTL in ticks; both teams
-  share one shape so resolution stays symmetric.
-- Scouts die in one hit; armored enemies need two or more.
-- Enemy shots aim at the player's cell when fired, then follow a fixed vector. No homing.
-- Fire rate uses a tick cooldown, so it is frame-rate independent.
-- Projectiles vanish on hit, TTL expiry, or leaving level bounds.
+- The player fires along `+z` from the current `x` and `y`, plus bombs (`BombDirector`) and
+  aerial mines (`MineDirector`).
+- `Projectile` holds `position`, `velocity`, `damage`, `ttl`, and `active`, and supports
+  in-place `reset()` for pooling across player shots, aimed enemy fire, and vertical `+y`
+  missile-silo hazards.
+- Scouts die in one hit; armored enemies and space-birds need two or more.
+- Enemy shots aim at the player's cell when fired (single, burst, spread, sweep, dive) and then
+  follow a fixed vector; silo missiles launch straight up along `+y` from ground silos (`y = 0`).
+- Fire rate uses a deterministic tick cooldown (`FIRE_COOLDOWN_TICKS`, or `RAPID_FIRE_COOLDOWN_TICKS`
+  while rapid-fire is active), keeping cadence frame-rate independent.
+- Projectiles recycle to `_projectile_pool` on hit, TTL expiry, or level handoff.
 - No friendly fire between enemies; player shots cannot hit the player.
 
 ## 11. Collision Model
@@ -193,8 +209,9 @@ spikes, but pooled objects reset from logic data on every reuse.
 | --- | --- | --- | --- | --- |
 | Scout | Holds lane, drifts slowly | Rare single shot | 100 | One hit |
 | Gunner | Holds position, aims | Timed aimed shot | 200 | Teaches evasion |
-| Escort | Weaves between lanes | Two-shot burst | 300 | Needs route planning |
-| Boss placeholder | Multi-cell, slow | Telegraph then spread | 2000 | Single pattern in v1 |
+| Escort | Weaves between lanes (`zigzag`) | Two-shot burst | 300 | Needs route planning |
+| Space-bird (Phoenix) | Swoops in `SpaceZone` (`swoop`) | Arcing dive fireballs | 400 | Awards `extra_fuel` perk |
+| Boss placeholder | Multi-cell, slow (`sweep`) | Telegraph then spread | 2000 | Single pattern in v1 |
 
 Speed, hp, fire interval, score, and allowed lanes and altitudes are wave config data,
 not branching simulation code. The boss placeholder validates sorting and multi-cell
@@ -261,15 +278,17 @@ Parsing rules:
 | State | Screen | Primary actions |
 | --- | --- | --- |
 | BOOT | Core-only initial state; no splash scene | `begin_run()` moves straight to PLAYING |
-| MENU | Launch scene with title and options | Start, settings, SpacePort, quit |
-| PLAYING | Game HUD | Fire, move, boost, pause |
+| MENU | Launch scene with title, soundtrack picker, and options | Start, soundtrack, settings, SpacePort |
+| PLAYING | Game HUD | Fire, move, boost, bomb, mine, pause |
 | PAUSED | Overlay | Resume, restart, quit to menu |
 | GAME_OVER | Results | Restart, quit to menu |
 | VICTORY | Results | Restart, quit to menu |
 
-HUD shows score and multiplier, high score, shield, fuel, wave number, enemies left, and
-a compact lane/altitude radar. Callouts are short and never obscure the trench center.
-Menus support keyboard and gamepad with a clearly outlined selection.
+HUD shows score and multiplier, high score, shield, fuel, wave number, enemies left, event
+captions, and a compact lane/altitude radar. `HudView` and `RadarView` use dirty flags and
+`HudModel` formatters (`score_text()`, `combo_text()`, `wave_text()`) to skip redundant label
+and draw updates on steady frames. Callouts are short and never obscure the trench center.
+Menus support keyboard, mouse, and gamepad with clearly outlined controls.
 
 ## 18. Audio Direction
 
@@ -284,9 +303,11 @@ Menus support keyboard and gamepad with a clearly outlined selection.
   or any of the eight soundtracks directly from the main menu, persisted in
   `AccessibilitySettings.selected_soundtrack`. The WAV loops live under
   `res://assets/audio/score/` and are regenerated deterministically by `scripts/generate_scores.py`.
-- Distinct cues: fire, hit, shield break, pickup, scrape, wave clear, death, victory.
-- Panning follows projected `x`; no free-form 3D audio is required.
-- Separate music and SFX volume controls; Web audio unlocks on a menu user gesture.
+- Distinct cues: fire, hit, shield break, pickup, scrape, silo launch, wave clear, death, victory.
+  `main_game.gd` coalesces SFX dispatch to at most one cue per frame so `AudioStreamPlayer` never
+  thrashes mid-frame while `SoundCueDirector` still records every caption. All 8 score `.wav.import`
+  files enable seamless looping (`edit/loop_mode=1`).
+- Separate master, music, and SFX volume controls; Web audio unlocks on a menu user gesture.
 - Original or freely licensed material only; no third-party tracks in v1.
 
 ## 19. Visual Art Direction
@@ -339,16 +360,16 @@ Klaxxxon/
       game_state_machine.gd   # GameStateMachine
       level_grid.gd           # LevelGrid
       game_session.gd         # GameSession (core-loop orchestration)
-      soundtrack_director.gd  # SoundtrackDirector (per-level score manifest)
+      soundtrack_director.gd  # SoundtrackDirector (8-track manifest, cycling & labels)
       input_intent.gd         # InputIntent (raw action -> intent)
-      interpolation.gd        # Interpolation (tick alpha, camera focus)
+      interpolation.gd        # Interpolation (tick alpha, exponential smoothing, camera)
       gameplay_events.gd      # GameplayEvents (typed presentation events)
-      enemy.gd                # Enemy (pure enemy state)
+      enemy.gd                # Enemy (pure enemy state + read-only visual_position())
       enemy_director.gd       # EnemyDirector (live enemy roster)
       replay_hash.gd          # ReplayHash (deterministic state hashing)
       level_parser.gd         # LevelParser (ASCII legend, validation, parse errors)
       level_director.gd       # LevelDirector (authored levels and handoff)
-      hazard_director.gd      # HazardDirector (mines and timed gates)
+      hazard_director.gd      # HazardDirector (mines, timed gates, missile silos)
       pickup_director.gd      # PickupDirector (spawn validation, TTL, collection)
       hud_model.gd            # HudModel (HUD formatting, ratios, radar blips)
       settings_store.gd       # SettingsStore (persist/load settings, defaults merge)
@@ -362,20 +383,20 @@ Klaxxxon/
       space_zone.gd           # SpaceZone (between-level space area with birds)
       perk_director.gd        # PerkDirector (special perks earned)
       score_popup_director.gd # ScorePopupDirector (floating score popups)
-      accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, remap)
+      accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, track, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
       space_port.gd           # SpacePort (persistent credits and upgrade levels)
     presentation/
-      main_menu.gd            # Raster title menu, settings and SpacePort shortcuts
-      main_game.gd            # Thin GameSession adapter, fixed tick loop
+      main_menu.gd            # Raster title menu, 8-track soundtrack picker, shortcuts
+      main_game.gd            # Thin GameSession adapter, fixed tick loop, coalesced SFX
       settings_screen.gd      # Visible, persisted accessibility controls
       spaceport_screen.gd     # Upgrade shop wired to SpacePort
-      hud_view.gd             # Read-only HUD labels, gauges and captions
-      radar_view.gd           # Compact lane/altitude/depth radar
+      hud_view.gd             # Dirty-flagged read-only HUD labels, gauges and captions
+      radar_view.gd           # Dirty-flagged compact lane/altitude/depth radar
       screen_overlay.gd       # PAUSED / GAME_OVER / VICTORY overlays
-      trench_view.gd          # Floor diamonds and varied city buildings from LevelGrid
-      battlefield_view.gd     # Enemies, shots, bombs, mines and effect snapshots
-      ship_view.gd            # Interpolated menu-style fighter silhouette
+      trench_view.gd          # CanvasGroup static floor/skyline + full-envelope parallax stars
+      battlefield_view.gd     # Unified depth-sorted walls/entities, DoF haze, split occlusion
+      ship_view.gd            # Interpolated fighter silhouette at z_index = 3
       game_camera.gd          # Follow, lookahead, clamping
       debug_overlay.gd        # Tick, cell, depth and alpha debug info
       audio_unlock.gd         # Web gesture unlock for the audio context
@@ -383,10 +404,10 @@ Klaxxxon/
       visual_palette.gd       # Shared colorblind palettes and shape coding
     testing/
       gut_orphan_guard.gd     # GUT post-run orphan guard
-    check_leaks.gd            # Scene-churn ObjectDB/orphan/resource gate
-    profile_fixed_tick.gd     # Headless fixed-tick profile and replay hash
-    generate_scores.py        # Deterministic per-level WAV generator
-    *.py                     # DevOps and verification tooling
+    check_leaks.gd            # Live-churn ObjectDB/orphan/resource gate
+    profile_fixed_tick.gd     # Fixed-tick 250 ms stall + rendered frame P95 gate
+    generate_scores.py        # Deterministic 8-track WAV score generator
+    *.py                      # DevOps, coverage, fuzz-reach and symbol deadcode tooling
   tests/
     unit/test_<script_name>.gd
     fuzz/test_*_fuzz.gd       # Seeded property-based invariants
@@ -394,17 +415,17 @@ Klaxxxon/
     regression/test_determinism.gd
     python/test_scripts.py
   addons/gut/                 # Installed by make deps, gitignored
-  addons/klaxxxon_level_validation/  # Editor Tools-menu level validator
+  addons/klaxxxon_level_validation/  # Editor Tools-menu level validator (leak-safe)
   scenes/
-    main_menu.tscn             # Launch scene with raster backdrop
-    main.tscn                  # Gameplay scene and views
+    main_menu.tscn             # Launch scene with raster backdrop and soundtrack bar
+    main.tscn                  # Gameplay scene and views (Trench -1, Battlefield 2/4, Ship 3)
     settings.tscn              # Accessibility and audio settings
     spaceport.tscn             # Persistent upgrade shop
   assets/
     ui/klaxxxon_logo.svg       # Source artwork for the raster title backdrop
     ui/klaxxxon_logo.png       # Baked title + fighter used by the menu
-    audio/score/               # Per-level WAV score loops
-    audio/sfx/                 # Deterministic WAV effect placeholders
+    audio/score/               # Eight loopable WAV scores (level_01..level_08)
+    audio/sfx/                 # Eleven deterministic WAV sound effects
 ```
 
 Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` with
@@ -414,32 +435,40 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 
 | Component | Responsibility |
 | --- | --- |
-| `IsoProjection` | Projection, inverse projection, depth keys |
-| `GridMovement` | Cell stepping, bounds checks, facing, Manhattan distance |
+| `IsoProjection` | Projection, inverse projection, `(x - z) * 1000 + y` depth keys |
+| `GridMovement` | Cell stepping, bounds checks, steering buffer (`pending_steer`), facing |
 | `ShipResources` | Fuel, shield, invulnerability, resource events |
 | `Collision` | AABB overlap, point tests, swept segment sampling, ordered hit resolution |
-| `Projectile` | Projectile state, integration, TTL |
+| `Projectile` | Pooled projectile state (`reset()`), integration, TTL |
 | `SeededRng` | Reproducible draws from a seed |
-| `WaveDirector` | Config parsing, spawn scheduling, wave state |
-| `ScoreKeeper` | Score, combo, multiplier, high score |
+| `WaveDirector` | Config parsing, spawn-mask filtering, spawn scheduling, wave state |
+| `ScoreKeeper` | Score, combo window, multiplier, high score |
 | `GameStateMachine` | States, legal transitions, event dispatch |
 | `LevelGrid` | Blocked cells and grid dimensions |
-| `GameSession` | Owns the other core objects, exposes `tick`/`fire`/`end_run`/`step_intent` |
-| `SoundtrackDirector` | Per-level score manifest, lookup and duplicate validation |
-| `InputIntent` | Maps input-map action names to movement/fire/pause intents |
-| `Interpolation` | Clamps tick alpha and interpolates cells and camera focus |
+| `GameSession` | Owns core subsystems, exposes `tick`/`step_tick`/`fire`/`visual_forward_fraction`/`end_run` |
+| `SoundtrackDirector` | 8-track manifest, lookup, cycling (`next_level_id`), labels (`track_label`), validation |
+| `InputIntent` | Maps input-map action names to movement/fire/bomb/mine/pause intents |
+| `Interpolation` | Tick alpha clamping, exponential smoothing, camera focus |
 | `GameplayEvents` | Buffered typed events consumed by presentation and audio |
-| `Enemy` / `EnemyDirector` | Pure enemy state and deterministic live roster |
+| `Enemy` / `EnemyDirector` | Pure enemy state, sub-cell `visual_position()`, deterministic live roster |
+| `EnemyArchetypes` | Data-driven stats, movement patterns, fire patterns, and phoenix perks |
+| `DifficultyTuner` | Wave/level scaling for enemy HP, speed, cadence, fire interval, fuel drain |
 | `ReplayHash` | Stable state hashing for seeded replay comparisons |
-| `LevelParser` | Authored glyph legend, deterministic validation and structured parse errors |
-| `LevelDirector` | Two authored levels with alternate routes and level handoff |
-| `HazardDirector` | Mines and deterministic timed gates |
+| `LevelParser` | Authored glyph legend (incl. `S` silos), deterministic validation, parse errors |
+| `LevelDirector` | Two authored multi-route levels (`level_01`, `level_02`) and level handoff |
+| `HazardDirector` | Deterministic mines, timed gates, and upward-firing ground missile silos |
 | `PickupDirector` | Pickup spawn validation, TTL expiry and collection |
-| `HudModel` | Read-only HUD formatting, resource ratios, status flags and radar blips |
-| `AccessibilitySettings` | Palettes, reduced motion, captions, UI scaling, volumes and remapping |
+| `Bomb` / `BombDirector` | Dropped bomb fuses, blast radii, and area detonation events |
+| `AerialMine` / `MineDirector` | Armed aerial mines, proximity triggers, and detonations |
+| `SpaceZone` / `PerkDirector` | Between-level phoenix encounters and earned run perks |
+| `ScorePopupDirector` | Floating score callout lifetimes and positions |
+| `HudModel` | Read-only HUD formatting (`score_text`, `combo_text`, `wave_text`), ratios, radar blips |
+| `AccessibilitySettings` | Palettes, reduced motion, captions, UI scaling, volumes, `selected_soundtrack`, remaps |
+| `SettingsStore` / `SaveDataStore` | Crash-safe temp-and-backup JSON/CFG persistence for settings, scores, SpacePort |
+| `SpacePort` | Persistent run credits and ship/weapon/thruster upgrade shop |
 | `SoundCueDirector` | Gameplay event to cue/caption mapping with clamped volume channels |
-| Presentation views | Menu backdrop, HUD, state overlays, input adapter, trench/ship rendering, camera, debug overlay |
-| Python tooling | Coverage, fuzz-reach, dead-code, asset and build verification |
+| Presentation views | Menu + soundtrack bar, dirty-flagged HUD/radar, `CanvasGroup` trench, DoF battlefield, ship, camera |
+| Python tooling | Coverage (API, fuzz, Python), symbol-level deadcode, asset alpha, score generation |
 
 Dependencies point inward: core never references scenes, nodes, or rendering. The presentation
 adapter is the only layer that reads `Input`, owns the fixed-tick accumulator and calls views.
@@ -544,36 +573,41 @@ layer 1
 
 ### 22.3 Interpolation
 
-Tick alpha drives only `visual_cell = lerp(prev_cell, cell, alpha)`; depth keys use the
-discrete cell.
+Presentation projects continuous sub-cell forward glide (`GameSession.visual_forward_fraction()`
+for the fighter and `Enemy.visual_position()` for enemies), interpolates across fixed-tick
+snapshots with `alpha = accumulator / FIXED_TICK`, and applies frame-rate-independent exponential
+smoothing (`Interpolation.exponential_alpha()`) unless reduced motion is enabled. All simulation
+rules, collisions, and `ReplayHash` values remain strictly driven by integer grid cells.
 
 ## 23. Testing Strategy
 
-- GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps`.
+- GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps` (383 tests / 65,890 asserts
+  in `v0.3.0`).
 - Unit tests live in `tests/unit/` as `test_<script_name>.gd`, with one
   `test_<function_name>` method per public function and extra edge-case methods.
 - Fuzz tests live in `tests/fuzz/`, are driven by fixed seeds, and assert invariants rather
-  than fixed values. Every core script must be exercised by at least one fuzz test.
+  than fixed values. Every core script (37/37) is exercised by seeded fuzz tests.
 - Regression tests in `tests/regression/` replay a seed and input script and compare final
   state hashes computed by `ReplayHash`.
-- `make check-unit-coverage` is the dedicated unit-test coverage gate: every public function in
-  `scripts/core/` must have a matching `test_<function>` method in `tests/unit/`.
-- `make check-fuzz-coverage` is the dedicated fuzz-reach gate for every core module.
+- `make check-unit-coverage` enforces 100% public API unit coverage (`253/253` functions).
+- `make check-fuzz-coverage` enforces 100% fuzz-reach across every core module (`37/37` scripts).
 - `make check-coverage` aggregates both gates plus the 100% Python line coverage gate.
-- Python DevOps scripts use `unittest` in `tests/python/test_scripts.py` and a 100%
-  `coverage.py` gate.
+- `make deadcode` verifies both zero unreferenced GDScript files and zero unused presentation
+  functions or constants (`scripts/check_deadcode.py`).
 - `scripts/testing/gut_orphan_guard.gd` runs as the GUT post-run guard and fails on any orphan.
-- `make check` aggregates lint, dead-code, script layout, coverage, assets, Python tests, and
-  orphan-guarded GUT tests (unit, fuzz and regression); GitHub Actions mirrors it.
-- `.githooks/pre-commit`, installed with `make install-hooks`, explicitly gates commits on the
-  unit suite, `make check-unit-coverage`, the fuzz and regression suites,
-  `make check-fuzz-coverage`, the combined coverage gate, and finally `make check`. The hook
-  also refuses empty test-suite directories, so a deleted or renamed suite cannot silently
-  disable coverage.
+- `make check-leaks` exercises live scene churn (gameplay + soundtrack cycling) and fails on
+  orphan growth, ObjectDB/resource growth, or engine exit leaks (`KLAXXXON_LEAK_SELFTEST=1`
+  verifies the failure path).
+- `make profile` runs Stage 1 fixed-tick 250 ms stall determinism plus Stage 2 live rendered
+  frame profiling gated at P95 < 16.67 ms.
+- `make check` aggregates lint, docs lint, dead-code, script layout, coverage, assets, Python
+  tests, orphan-guarded GUT tests, and memory-leak verification; GitHub Actions mirrors it.
+- `.githooks/pre-commit`, installed with `make install-hooks`, gates commits on unit, fuzz,
+  regression, coverage, and `make check`, and refuses empty test-suite directories.
 - Key commands: `make test-unit`, `make test-fuzz`, `make test-regression`, `make test`,
   `make test-python`, `make check-unit-coverage`, `make check-fuzz-coverage`,
-  `make check-coverage`, `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`,
-  `make build-web`.
+  `make check-coverage`, `make check-leaks`, `make profile`, `make deadcode`,
+  `make check-assets`, `make lint`, `make lint-docs`, `make build-all`.
 
 ## 24. Non-Goals and Out of Scope
 
@@ -589,12 +623,13 @@ discrete cell.
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Depth reads ambiguously | Unfair play | Shading, shadows, keys, playtest tuning |
-| Fixed-tick drift on slow hardware | Non-determinism | Capped steps, integer subcells |
-| Coverage gate slows work | Schedule pressure | Tests alongside each function |
+| Depth reads ambiguously | Unfair play | `(x - z)` depth keys, split foreground occlusion, DoF haze, drop-lines |
+| Fixed-tick drift or frame jitter | Non-determinism / stutter | Capped steps, sub-cell glide, `CanvasGroup` caching, pooling, `make profile` |
+| Runtime memory leaks or deadcode | Regressions | `make check-leaks` (live churn), `make deadcode` (file + symbol gate) |
+| Coverage gate slows work | Schedule pressure | Tests alongside each function (`253/253` API, `37/37` fuzz, 100% Python) |
 | GUT missing in fresh clone | Tests cannot run | `make deps`, documented gitignore |
-| Web export quirks | Stretch goal slips | Isolate Web; verify late with `make build-web` |
-| Core/presentation coupling | Testability lost | Inward dependencies, review, dead-code scan |
+| Web export quirks | Stretch goal slips | Isolate Web; verify exports with `make build-web` and manual checklist |
+| Core/presentation coupling | Testability lost | Inward dependencies, `test_runtime_reachability.gd`, review |
 | ASCII format changes mid-production | Rework | Freeze parser and legend in Phase 4 tests |
 
 ## 26. Definition of Done
