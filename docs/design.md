@@ -1,7 +1,7 @@
 # Klaxxxon - Game and Technical Design Document
 
 **Version:** 0.5
-**Status:** Shipped v0.4.1; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
+**Status:** Shipped v0.4.2; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
 **Date:** 2026-11-26
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal

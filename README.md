@@ -28,7 +28,7 @@ to choose a starting sector (`Ion Thrust`, `Trench Run`, or `Magma Rift [Volcano
 `Left`/`Right` (`[`/`]` / `M` / `<` `>`) to pick from 8 soundtracks or Auto (Per-Level), and
 `F12` at any time to capture a PNG screenshot (`user://screenshots/` on desktop or browser
 download on Web). The menu footer shows the version and short commit SHA embedded in release
-builds. See [docs/release-notes.md](docs/release-notes.md) for the 0.4.1 release notes and
+builds. See [docs/release-notes.md](docs/release-notes.md) for the 0.4.2 release notes and
 controls.
 
 ## Requirements

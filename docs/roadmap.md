@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
 **Version:** 0.7
-**Status:** Living plan, updated 2026-11-26 for v0.4.1 (exact DoF depth, height readouts, steering cadence, wider corridors)
+**Status:** Living plan, updated 2026-11-26 for v0.4.2 (release hardening: CI, Web verification, desktop smoke, tuning telemetry)
 **Owner:** TBD
 **Related document:** `docs/design.md`
 

@@ -1,5 +1,42 @@
 # Klaxxxon Release Notes
 
+## 0.4.2 (2026-11-26)
+
+Klaxxxon 0.4.2 is a release-hardening cut: CI is green again, the desktop build now
+launches and the Web build is verified on the deployed Pages artifact, and the tuning
+loop has real data behind it.
+
+### 0.4.2 highlights
+
+- **CI repaired:** the workflow had been disabled since 2026-11-23 and every run failed on
+  an invalid `env` context in a job name. CI now runs `make check` on every push/PR and
+  passes; `actionlint` is wired into `make lint` (and `make check`) so this class of
+  breakage is caught locally.
+- **Desktop smoke gate:** `make smoke-linux` exports the Linux build and runs it headless
+  for 120 frames, failing on non-zero exit or `SCRIPT ERROR`.
+- **Automated Web verification:** `make verify-web` (headless Chrome over the DevTools
+  protocol) serves the export with COOP/COEP headers, drives a full keyboard session, and
+  fingerprints `settings.cfg` across a reload — 9/9 checks, 0 console errors, both locally
+  and against `https://23skdu.github.io/Klaxxxon/`.
+- **Input-order fix:** all eight transition handlers now mark the event handled *before*
+  `change_scene_to_file()`, eliminating `!is_inside_tree()` on every Web scene change
+  (found by the new harness).
+- **Store robustness:** `SaveDataStore` and `SettingsStore` create their parent directory on
+  save, so crash-safe writes work on a fresh machine (CI's `/tmp/opencode` was missing).
+- **Tooling robustness:** `remove_bg.py` accepts `--color -1,0,0` on Python < 3.15.
+- **Tuning passes 1–2:** wave progression bug fixed; fuel recovery 6 → 2/s, enemy shot speed
+  10 → 7 cells/s, wave drift 3.0 → 1.2 cells/s, plus predictive bot dodging — combat
+  profile 0/36 → 33/36 victories. Fuel remains non-binding (floor 95–97/100), so the next
+  lever is thrust cost/recovery and needs human playtest data.
+- **Seeded playtest tooling:** `make playtest` drives deterministic rush/combat bots through
+  all three levels and reports victory rate, fuel floor/end, damage causes and wave clears.
+
+### 0.4.2 known limitations
+
+- Web audio unlock, gamepad, result-overlay restart and visual accessibility still need the
+  human sign-off recorded in `docs/web-verification.md`.
+- Extended human playtest is still needed to finalize fuel economy and late-wave difficulty.
+
 ## 0.4.1 (2026-11-26)
 
 Klaxxxon 0.4.1 closes the gaps found by a fresh design-vs-build gap analysis: exact
