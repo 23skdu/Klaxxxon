@@ -267,8 +267,8 @@ func _on_assist_speed(value: float) -> void:
 
 func _back() -> void:
 	store.save_settings(settings.to_dict())
-	get_tree().change_scene_to_file(MENU_SCENE)
 	get_viewport().set_input_as_handled()
+	get_tree().change_scene_to_file(MENU_SCENE)
 
 
 func _unhandled_input(event: InputEvent) -> void:

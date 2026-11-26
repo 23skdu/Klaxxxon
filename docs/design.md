@@ -74,7 +74,9 @@ All bindings feed an intent layer; no game rule reads a raw key directly. Steeri
 presentation-only: the first press steps immediately, held keys repeat every `MOVE_REPEAT_TICKS`
 (6) ticks, sub-frame taps are buffered (3 slots) so they never drop, and holding two axes
 alternates them round-robin for diagonal steering. The simulation still consumes exactly one
-integer action per tick.
+integer action per tick. Screen transitions mark the event handled *before* calling
+`change_scene_to_file()`: swapping first left the viewport out of the tree and logged
+`!is_inside_tree()` on every transition (regressed and now guarded by `make verify-web`).
 
 ## 6. Coordinate System and Projection
 
@@ -640,14 +642,21 @@ rules, collisions, and `ReplayHash` values remain strictly driven by integer gri
   verifies the failure path).
 - `make profile` runs Stage 1 fixed-tick 250 ms stall determinism plus Stage 2 live rendered
   frame profiling gated at P95 < 16.67 ms.
+- `make playtest` runs `scripts/playtest_telemetry.gd`: seeded rush/combat bots across all three
+  levels for difficulty and fuel-economy tuning data.
+- `make verify-web` runs `scripts/web_verify.mjs`: serves the Web export with COOP/COEP headers,
+  boots it in headless Chrome over the DevTools protocol, drives a real keyboard session, and
+  asserts first-frame title art, a clean console, and `settings.cfg` persistence across reload
+  (9 checks; screenshots + JSON report land in the output directory).
 - `make check` aggregates lint, docs lint, dead-code, script layout, coverage, assets, Python
   tests, orphan-guarded GUT tests, and memory-leak verification; GitHub Actions mirrors it.
 - `.githooks/pre-commit`, installed with `make install-hooks`, gates commits on unit, fuzz,
   regression, coverage, and `make check`, and refuses empty test-suite directories.
 - Key commands: `make test-unit`, `make test-fuzz`, `make test-regression`, `make test`,
   `make test-python`, `make check-unit-coverage`, `make check-fuzz-coverage`,
-  `make check-coverage`, `make check-leaks`, `make profile`, `make deadcode`,
-  `make check-assets`, `make lint`, `make lint-docs`, `make build-all`.
+  `make check-coverage`, `make check-leaks`, `make profile`, `make playtest`,
+  `make verify-web`, `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`,
+  `make build-all`.
 
 ## 24. Non-Goals and Out of Scope
 

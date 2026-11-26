@@ -44,7 +44,7 @@ GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile playtest \
 	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
-	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
+	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web verify-web \
 	clean clean-all
 
 # Default target
@@ -109,6 +109,7 @@ help:
 	@echo "  build-ios         Export iOS IPA release build"
 	@echo "  build-all         Export Web, Linux, Windows, and macOS builds"
 	@echo "  serve-web         Serve $(WEB_DIR) locally with COOP/COEP headers on :8080"
+	@echo "  verify-web        Headless Chrome smoke test of the Web build (scripts/web_verify.mjs)"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean             Remove exported build artifacts ($(BUILD_DIR)/ and builds/)"
@@ -392,6 +393,10 @@ serve-web:
 	@test -f "$(WEB_DIR)/index.html" || { echo "Run 'make build-web' first."; exit 1; }
 	@echo "Serving $(WEB_DIR) at http://127.0.0.1:8080 (with COOP/COEP headers)..."
 	@WEB_DIR="$(WEB_DIR)" "$(PYTHON)" -c 'import functools, http.server, os; Base = http.server.SimpleHTTPRequestHandler; H = type("COIHandler", (Base,), {"end_headers": lambda self: (self.send_header("Cross-Origin-Opener-Policy", "same-origin"), self.send_header("Cross-Origin-Embedder-Policy", "require-corp"), Base.end_headers(self))[2]}); http.server.test(HandlerClass=functools.partial(H, directory=os.environ["WEB_DIR"]), port=8080, bind="127.0.0.1")'
+
+verify-web:
+	@test -f "$(WEB_DIR)/index.html" || { echo "Run 'make build-web' first."; exit 1; }
+	node scripts/web_verify.mjs --dir "$(WEB_DIR)"
 
 # ==============================================================================
 # Cleanup

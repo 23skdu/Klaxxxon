@@ -297,12 +297,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_S:
-			get_tree().change_scene_to_file("res://scenes/settings.tscn")
 			get_viewport().set_input_as_handled()
+			get_tree().change_scene_to_file("res://scenes/settings.tscn")
 			return
 		if event.keycode == KEY_U:
-			get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 			get_viewport().set_input_as_handled()
+			get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 			return
 		if event.keycode == KEY_BRACKETLEFT:
 			cycle_soundtrack(-1)
@@ -313,15 +313,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("menu_settings"):
-		get_tree().change_scene_to_file("res://scenes/settings.tscn")
 		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/settings.tscn")
 		return
 	if event.is_action_pressed("menu_spaceport"):
-		get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file("res://scenes/spaceport.tscn")
 		return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("fire"):
 		if get_tree() != null:
 			get_tree().root.set_meta("klaxxxon_start_level", _selected_level_id)
-		get_tree().change_scene_to_file(GAME_SCENE)
 		get_viewport().set_input_as_handled()
+		get_tree().change_scene_to_file(GAME_SCENE)

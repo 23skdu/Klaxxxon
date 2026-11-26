@@ -117,8 +117,12 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 
 ### Phase 6V active tasks
 
-- [ ] Complete manual Web audio, keyboard and gamepad verification in the target browser
-  (checklist in `docs/web-verification.md`)
+- [~] Complete manual Web audio, keyboard and gamepad verification in the target browser
+  (checklist in `docs/web-verification.md`). The automated slice — `make verify-web` driving
+  headless Chrome through build/serve headers, first-frame title art, a full keyboard session,
+  settings persistence across reload, and a clean console — passed 9/9 on 2026-11-26 and is
+  re-runnable on every export; still human-only: audio unlock, gamepad, result-overlay restart,
+  visual accessibility states
 
 *(All automated Phase 6V tasks — `DifficultyTuner` runtime wiring, `test_session_hash_state_trace_is_deterministic`,
 `make profile` fixed-tick + rendered frame-time gate, `test_runtime_reachability.gd`, and tightened
@@ -236,10 +240,27 @@ live build; all five are fixed in v0.4.1 and verified by tests plus live Godot c
 - **Results overlay never appeared on natural death/victory:** `run_end` only awarded credits;
   `show_for()` was called on pause/handoff but not on core-driven `end_run()`. The GAME_OVER /
   VICTORY overlay now surfaces from the `run_end` event (verified by live capture).
+- **Every Web scene transition logged `!is_inside_tree()` (new `make verify-web` find):**
+  `change_scene_to_file()` ran *before* `get_viewport().set_input_as_handled()` in eight input
+  handlers, so the viewport was already out of the tree when the event was marked consumed —
+  one engine error per Enter / Esc / S / U. Handlers now mark the event handled first, then
+  swap scenes; the harness reports 0 console errors.
+
+### Web verification automation (P0 slice)
+
+`make verify-web` (`scripts/web_verify.mjs`) serves `build/web` with the COOP/COEP headers,
+boots it in headless Chrome over the DevTools protocol, and drives a real keyboard session
+(Enter, arrows, WASD, E/Q, Space/J/K/M, P, Esc, U, S, C) while capturing screenshots and an
+IndexedDB fingerprint of `settings.cfg`. Result on 2026-11-26: **9/9 checks, 0 console errors** —
+first-frame title art, animated title, settings toggle → reload → round-trip persistence, and a
+clean console across boot, input and reload. Audio unlock, gamepad, result-overlay restart and
+visual accessibility states remain human-only (see `docs/web-verification.md`).
 
 ### Still open after v0.4.1
 
-- Manual Web audio, keyboard and gamepad sign-off in `docs/web-verification.md` (P0).
+- Manual Web audio, gamepad, result-overlay restart and visual accessibility sign-off in
+  `docs/web-verification.md` (P0; the build/serve, console, keyboard and settings-persistence
+  slices are now machine-verified by `make verify-web`).
 - Extended playtest tuning for `DifficultyTuner` and fuel economy (P1).
 
 ## Decision Log
@@ -277,6 +298,8 @@ live build; all five are fixed in v0.4.1 and verified by tests plus live Godot c
 | 2026-11-26 | Per-tick steering with 6-tick repeat, dual-axis round-robin, 3-slot tap buffer | 60 cells/s held movement and single-axis sampling made the trench unnavigable |
 | 2026-11-26 | Trim level rims to 2 columns (12 usable lanes), keep spawn/goal/internal cells | Wider field is easier to navigate without rewriting authored routes or replay geometry |
 | 2026-11-26 | Show results overlay from the `run_end` event | Natural death/victory previously left a frozen trench with no GAME_OVER/VICTORY screen |
+| 2026-11-26 | Mark input handled before `change_scene_to_file()` in all eight transition handlers | Swapping scenes first left the viewport out of the tree, logging `!is_inside_tree()` on every Web transition |
+| 2026-11-26 | Automate the Web checklist with `make verify-web` (headless Chrome CDP harness) | Audio/gamepad still need a human, but build/serve, console, keyboard and settings persistence are machine-checkable on every export |
 
 ## Risk Register
 
@@ -295,6 +318,8 @@ live build; all five are fixed in v0.4.1 and verified by tests plus live Godot c
 
 ## Next Actions
 
-1. (P0) Complete the human Web audio, keyboard and gamepad checklist in `docs/web-verification.md`,
-   then remove the final Phase 6V task.
+1. (P0) Run the human slice of `docs/web-verification.md` — audio unlock, gamepad, result-overlay
+   restart and visual accessibility — then record sign-off and tick the final Phase 6V box. The
+   build/serve, console, keyboard and settings-persistence slices are already machine-verified
+   (`make verify-web`, 9/9).
 2. (P1) Tune difficulty curves and fuel economy once real playtest data exists.

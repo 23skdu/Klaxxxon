@@ -155,8 +155,8 @@ func _apply_visual_settings() -> void:
 
 
 func _back() -> void:
-	get_tree().change_scene_to_file(MENU_SCENE)
 	get_viewport().set_input_as_handled()
+	get_tree().change_scene_to_file(MENU_SCENE)
 
 
 func _move_focus(delta: int) -> void:

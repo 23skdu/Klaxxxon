@@ -175,8 +175,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Escape is also bound to `pause`, so cancel must win before the pause branch.
 	if event.is_action_pressed("ui_cancel"):
 		if session != null and session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
-			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 			get_viewport().set_input_as_handled()
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		return
 	if event.is_action_pressed("pause"):
 		var event_type: int = GameStateMachine.Event.PAUSE if session.state.is_playing() \

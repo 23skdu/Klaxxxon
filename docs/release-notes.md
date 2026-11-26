@@ -25,7 +25,7 @@ steering, a wider navigable field, and the missing end-of-run results overlay.
   guides widened to match.
 - **Results overlay fix:** natural death and victory now surface the GAME_OVER / VICTORY
   overlay from the `run_end` event instead of leaving a frozen trench.
-- **Verification:** full GUT suite green (390 tests), 100% core API / fuzz-reach / Python
+- **Verification:** full GUT suite green (391 tests), 100% core API / fuzz-reach / Python
   coverage, zero orphans, zero leaks, zero deadcode, and live Godot captures inspected for
   cruise, high-altitude, cutaway, and game-over states.
 - **Seeded playtest telemetry & first tuning pass:** added `make playtest`
@@ -33,11 +33,18 @@ steering, a wider navigable field, and the missing end-of-run results overlay.
   levels. Telemetry exposed and locked a wave-progression bug (clear bonus re-awarded every
   tick, waves never advanced) and drove the first tuning pass: fuel recovery 6 → 2/s,
   enemy shot speed 10 → 7 cells/s, wave drift 3.0 → 1.2 cells/s.
+- **Automated Web verification:** added `make verify-web` (`scripts/web_verify.mjs`), a
+  headless-Chrome DevTools harness that serves the export with COOP/COEP headers, drives a real
+  keyboard session, and fingerprints `settings.cfg` across a reload — 9/9 checks, 0 console
+  errors. It caught (and now guards) a real bug: all eight transition handlers called
+  `change_scene_to_file()` before `set_input_as_handled()`, logging `!is_inside_tree()` on every
+  Web scene change.
 
 ### 0.4.1 known limitations
 
-- Web audio and input still require the human browser/gamepad sign-off recorded in
-  `docs/web-verification.md`.
+- Web audio unlock, gamepad, result-overlay restart and visual accessibility still need the
+  human sign-off recorded in `docs/web-verification.md`; build/serve, console, keyboard and
+  settings persistence are machine-verified by `make verify-web`.
 - Extended playtest data is still needed to finalize late-wave difficulty curves and fuel economy.
 
 ## 0.4.0 (2026-11-25)
