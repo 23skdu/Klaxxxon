@@ -354,6 +354,7 @@ build-web: check-godot templates prep-build import
 	@if ! grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html"; then \
 		sed -i 's|<head>|<head><script src="coi-serviceworker.js"></script>|g' "$(WEB_DIR)/index.html"; \
 	fi
+	cp favicon.ico "$(WEB_DIR)/favicon.ico"
 	@echo "Web build exported to $(WEB_DIR)/"
 
 build-linux: check-godot templates prep-build import

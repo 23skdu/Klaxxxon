@@ -1218,6 +1218,26 @@ class ReleaseConfigurationTests(unittest.TestCase):
 
         self.assertEqual(presets.count('include_filter="build_info.json"'), 4)
 
+    def test_cosmic_favicon_and_app_icon_are_wired(self) -> None:
+        favicon_path = REPO_ROOT / "favicon.ico"
+        icon_path = REPO_ROOT / "assets" / "ui" / "klaxxxon_icon.png"
+        self.assertTrue(favicon_path.is_file())
+        self.assertTrue(icon_path.is_file())
+        with Image.open(favicon_path) as ico:
+            self.assertEqual(ico.format, "ICO")
+            sizes = set(ico.info.get("sizes", set()))
+            for expected in ((16, 16), (32, 32), (48, 48), (256, 256)):
+                self.assertIn(expected, sizes)
+        with Image.open(icon_path) as icon:
+            self.assertEqual(icon.format, "PNG")
+            self.assertEqual(icon.mode, "RGBA")
+        project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('config/icon="res://assets/ui/klaxxxon_icon.png"', project)
+        presets = (REPO_ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+        self.assertIn("favicon.ico", presets)
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn('cp favicon.ico "$(WEB_DIR)/favicon.ico"', makefile)
+
 
 class GameplayWiringTests(unittest.TestCase):
     """Guard the presentation-to-core call that keeps waves and enemies alive."""
