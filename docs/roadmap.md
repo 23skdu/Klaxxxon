@@ -307,6 +307,7 @@ visual accessibility states remain human-only (see `docs/web-verification.md`).
 | 2026-11-26 | Show results overlay from the `run_end` event | Natural death/victory previously left a frozen trench with no GAME_OVER/VICTORY screen |
 | 2026-11-26 | Mark input handled before `change_scene_to_file()` in all eight transition handlers | Swapping scenes first left the viewport out of the tree, logging `!is_inside_tree()` on every Web transition |
 | 2026-11-26 | Automate the Web checklist with `make verify-web` (headless Chrome CDP harness) | Audio/gamepad still need a human, but build/serve, console, keyboard and settings persistence are machine-checkable on every export |
+| 2026-11-26 | Re-enable CI, add `workflow_dispatch`, and lint workflows with `actionlint` in `make lint` | CI had been `disabled_manually` since 11-23 and every run failed on `env` in a job name, so pushes only ran the Pages deploy while Phase 6 acceptance required green CI |
 
 ## Risk Register
 

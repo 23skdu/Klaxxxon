@@ -651,15 +651,16 @@ rules, collisions, and `ReplayHash` values remain strictly driven by integer gri
   boots it in headless Chrome over the DevTools protocol, drives a real keyboard session, and
   asserts first-frame title art, a clean console, and `settings.cfg` persistence across reload
   (9 checks; screenshots + JSON report land in the output directory).
-- `make check` aggregates lint, docs lint, dead-code, script layout, coverage, assets, Python
-  tests, orphan-guarded GUT tests, and memory-leak verification; GitHub Actions mirrors it.
+- `make check` aggregates lint (Python, GDScript and GitHub Actions workflows), docs lint,
+  dead-code, script layout, coverage, assets, Python tests, orphan-guarded GUT tests, and
+  memory-leak verification; GitHub Actions mirrors it.
 - `.githooks/pre-commit`, installed with `make install-hooks`, gates commits on unit, fuzz,
   regression, coverage, and `make check`, and refuses empty test-suite directories.
 - Key commands: `make test-unit`, `make test-fuzz`, `make test-regression`, `make test`,
   `make test-python`, `make check-unit-coverage`, `make check-fuzz-coverage`,
   `make check-coverage`, `make check-leaks`, `make profile`, `make playtest`,
   `make verify-web`, `make deadcode`, `make check-assets`, `make lint`, `make lint-docs`,
-  `make build-all`.
+  `make lint-workflows`, `make build-all`.
 
 ## 24. Non-Goals and Out of Scope
 

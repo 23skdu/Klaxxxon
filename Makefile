@@ -10,6 +10,7 @@ UNZIP        ?= $(shell command -v unzip 2>/dev/null || echo unzip)
 GDLINT       ?= $(shell command -v gdlint 2>/dev/null || true)
 GDFORMAT     ?= $(shell command -v gdformat 2>/dev/null || true)
 MARKDOWNLINT ?= $(shell command -v markdownlint 2>/dev/null || true)
+ACTIONLINT   ?= $(shell command -v actionlint 2>/dev/null || true)
 
 GODOT_VERSION ?= 4.7.2
 LSP_PORT      ?= 6005
@@ -43,7 +44,7 @@ GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile playtest \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
+	lint lint-gd lint-python lint-docs lint-workflows fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web verify-web \
 	clean clean-all
 
@@ -92,10 +93,11 @@ help:
 	@echo "  check-assets      Verify enemy sprite alpha channels via scripts/check_bg.py"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
 	@echo "  install-hooks     Install git pre-commit hook (.githooks/pre-commit)"
-	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint"
+	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint/actionlint"
 	@echo "  lint-gd           Run gdlint on scripts/ and tests/ (if installed)"
 	@echo "  lint-python       Byte-compile Python utility scripts under scripts/"
 	@echo "  lint-docs         Lint Markdown docs with markdownlint (if installed)"
+	@echo "  lint-workflows    Lint GitHub Actions workflows with actionlint (if installed)"
 	@echo "  fmt               Format GDScript files with gdformat (if installed)"
 	@echo "  fmt-check         Check GDScript formatting with gdformat --check (if installed)"
 	@echo ""
@@ -241,7 +243,7 @@ playtest: check-godot
 # Linting & Verification
 # ==============================================================================
 
-lint: lint-python lint-gd
+lint: lint-python lint-gd lint-workflows
 
 lint-python:
 	@echo "Checking Python scripts..."
@@ -261,6 +263,14 @@ lint-docs:
 		$(MARKDOWNLINT) README.md docs/*.md; \
 	else \
 		echo "markdownlint not found; skipping Markdown lint."; \
+	fi
+
+lint-workflows:
+	@if [ -n "$(ACTIONLINT)" ]; then \
+		echo "Running actionlint..."; \
+		$(ACTIONLINT) .github/workflows/*.yml; \
+	else \
+		echo "actionlint not found; skipping GitHub Actions lint."; \
 	fi
 
 fmt:

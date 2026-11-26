@@ -18,7 +18,7 @@ env:
 
 jobs:
   verify:
-    name: Verify (Godot ${{ env.GODOT_VERSION }})
+    name: Verify
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

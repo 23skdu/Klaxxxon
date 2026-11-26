@@ -1316,6 +1316,23 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("OBJECT_COUNT", checker)
         self.assertIn("KLAXXXON_LEAK_SELFTEST", checker)
 
+    def test_workflow_lint_is_wired(self) -> None:
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+        workflows = sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+        self.assertTrue(workflows)
+        self.assertIn("lint-workflows:", makefile)
+        self.assertIn("lint-workflows", next(
+            line for line in makefile.splitlines() if line.startswith("lint: ")))
+        self.assertIn("actionlint", makefile)
+        ci = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
+        # `env` is not a valid context in jobs.<job_id>.name; that mistake
+        # failed every CI run until actionlint caught it.
+        self.assertNotIn("${{ env.", ci)
+        self.assertIn("workflow_dispatch:", ci)
+        self.assertIn("run: make check", ci)
+
     def test_phase5_runtime_helpers_are_referenced(self) -> None:
         main_game = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
             encoding="utf-8"
