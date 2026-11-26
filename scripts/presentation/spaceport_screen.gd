@@ -11,6 +11,7 @@ const AccLib = preload("res://scripts/core/accessibility_settings.gd")
 const StoreLib = preload("res://scripts/core/settings_store.gd")
 const Palette = preload("res://scripts/presentation/visual_palette.gd")
 const LogoTexture = preload("res://assets/ui/klaxxxon_logo.png")
+const ScreenshotCapture = preload("res://scripts/presentation/screenshot_capture.gd")
 
 var port: SpacePort
 var settings: AccessibilitySettings
@@ -168,6 +169,12 @@ func _move_focus(delta: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("screenshot"):
+		var shot_result: Dictionary = ScreenshotCapture.capture(get_viewport())
+		if _message_label != null and bool(shot_result.get("ok", false)):
+			_message_label.text = "Screenshot saved: %s" % str(shot_result["filename"])
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if event.is_action_pressed("ui_cancel"):

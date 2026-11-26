@@ -1,12 +1,13 @@
 extends Node2D
-## Unified depth-sorted 3D canvas for walls, hazards, pickups, combat, and shadows.
+## Unified per-voxel depth-sorted 3D canvas for walls, hazards, pickups, combat,
+## rockets, volcano lava spouts, and shadows.
 ##
-## Every gameplay-visible entity and altitude-accurate wall segment is placed in
-## one render list, ordered far-to-near with `IsoProjection.depth_key` and a
-## stable insertion-order tie-break.  Items behind (and including) the player
-## paint on this node (`z_index = 2`), `ShipView` paints at `z_index = 3`, and a
-## managed `_foreground` child node (`z_index = 4`) paints everything strictly in
-## front of the player with smart foreground DoF occlusion fade.
+## Every gameplay-visible entity and individual `(x, y, z)` wall voxel is sorted
+## far-to-near using exact 3D camera-ray depth (`IsoProjection.depth_key`).
+## Items behind (and including) the player paint on this node (`z_index = 2`),
+## `ShipView` paints at `z_index = 3`, and `_foreground` (`z_index = 4`) paints
+## strictly nearer occluders with deep X-ray glass cutaway so the fighter is
+## never obscured.
 
 const Iso = preload("res://scripts/core/iso_projection.gd")
 const Palette = preload("res://scripts/presentation/visual_palette.gd")
@@ -16,40 +17,60 @@ const TRACER_LIFETIME: float = 0.35
 const MAX_FIREBALLS: int = 32
 const FIREBALL_LIFETIME: float = 0.55
 const PHOENIX_FLAP_SPEED: float = 12.0
-const DOF_FOG_COLOR := Color(0.05, 0.11, 0.24, 1.0)
-const WALL_EDGE_COLOR := Color(0.45, 0.93, 1.0, 0.85)
-const WINDOW_COLOR := Color(1.0, 0.78, 0.32, 0.9)
-const FOREGROUND_FADE_RADIUS: float = 76.0
+const DOF_FOG_COLOR := Color(0.04, 0.08, 0.20, 1.0)
+const VOLCANIC_FOG_COLOR := Color(0.22, 0.06, 0.03, 1.0)
+const WALL_EDGE_COLOR := Color(0.42, 0.88, 0.98, 0.80)
+const VOLCANIC_EDGE_COLOR := Color(1.0, 0.42, 0.14, 0.82)
+const WINDOW_COLOR := Color(1.0, 0.78, 0.32, 0.88)
+const FOREGROUND_FADE_RADIUS: float = 84.0
+const PLAYER_OCCLUDE_RADIUS: float = 48.0
 
 const STYLE_FACE: Array[Color] = [
-	Color(0.10, 0.34, 0.48, 1.0),
 	Color(0.09, 0.26, 0.40, 1.0),
-	Color(0.12, 0.38, 0.50, 1.0),
-	Color(0.08, 0.30, 0.46, 1.0),
-	Color(0.11, 0.33, 0.44, 1.0),
+	Color(0.08, 0.22, 0.35, 1.0),
+	Color(0.11, 0.30, 0.43, 1.0),
+	Color(0.07, 0.24, 0.38, 1.0),
+	Color(0.10, 0.27, 0.38, 1.0),
 ]
 const STYLE_SIDE: Array[Color] = [
-	Color(0.05, 0.18, 0.30, 1.0),
-	Color(0.04, 0.14, 0.26, 1.0),
-	Color(0.06, 0.22, 0.32, 1.0),
-	Color(0.04, 0.17, 0.29, 1.0),
-	Color(0.05, 0.19, 0.28, 1.0),
+	Color(0.04, 0.14, 0.24, 1.0),
+	Color(0.04, 0.11, 0.21, 1.0),
+	Color(0.05, 0.17, 0.26, 1.0),
+	Color(0.04, 0.13, 0.23, 1.0),
+	Color(0.05, 0.15, 0.22, 1.0),
 ]
 const STYLE_TOP: Array[Color] = [
-	Color(0.34, 0.78, 0.92, 1.0),
-	Color(0.26, 0.62, 0.78, 1.0),
-	Color(0.40, 0.84, 0.94, 1.0),
-	Color(0.30, 0.74, 0.88, 1.0),
-	Color(0.36, 0.80, 0.90, 1.0),
+	Color(0.22, 0.52, 0.68, 1.0),
+	Color(0.18, 0.44, 0.58, 1.0),
+	Color(0.26, 0.58, 0.72, 1.0),
+	Color(0.20, 0.48, 0.64, 1.0),
+	Color(0.24, 0.54, 0.66, 1.0),
+]
+
+const VOLCANIC_FACE: Array[Color] = [
+	Color(0.24, 0.11, 0.09, 1.0),
+	Color(0.20, 0.09, 0.08, 1.0),
+	Color(0.28, 0.13, 0.10, 1.0),
+]
+const VOLCANIC_SIDE: Array[Color] = [
+	Color(0.13, 0.05, 0.05, 1.0),
+	Color(0.11, 0.04, 0.04, 1.0),
+	Color(0.15, 0.06, 0.05, 1.0),
+]
+const VOLCANIC_TOP: Array[Color] = [
+	Color(0.38, 0.18, 0.13, 1.0),
+	Color(0.32, 0.15, 0.11, 1.0),
+	Color(0.42, 0.20, 0.14, 1.0),
 ]
 
 var _palette: String = "default"
+var _theme: String = "trench"
 var _reduced_motion: bool = false
 var _flap_time: float = 0.0
 var fireballs: Array[Dictionary] = []
 var tracers: Array[Dictionary] = []
 
-var _wall_segments: Array[Dictionary] = []
+var _wall_voxels: Array[Dictionary] = []
 var _enemies: Array[Dictionary] = []
 var _shots: Array[Dictionary] = []
 var _enemy_shots: Array[Dictionary] = []
@@ -74,6 +95,7 @@ var _player_marker_data: Dictionary = {"facing": 1}
 var _foreground: Node2D = null
 var _canvas: CanvasItem = null
 var _drawing_foreground: bool = false
+var _foreground_overlapped_player: bool = false
 
 
 func _ready() -> void:
@@ -91,7 +113,7 @@ func _exit_tree() -> void:
 			_foreground.draw.disconnect(_draw_foreground)
 	_foreground = null
 	_canvas = null
-	_wall_segments.clear()
+	_wall_voxels.clear()
 	_enemies.clear()
 	_shots.clear()
 	_enemy_shots.clear()
@@ -111,47 +133,38 @@ func _exit_tree() -> void:
 
 
 func set_level(grid: LevelGrid) -> void:
-	## Precompute contiguous vertical wall segments once per level so altitude
-	## gaps (such as passable tunnels under high `^` walls) remain clearly open.
-	_wall_segments.clear()
+	## Precompute individual `(x, y, z)` wall voxels once per level so every
+	## altitude layer sorts accurately around the airborne fighter.
+	_wall_voxels.clear()
 	if grid == null:
 		return
-	var by_column: Dictionary = {}
-	for cell in grid.wall_cells():
-		var col: Vector2i = Vector2i(cell.x, cell.z)
-		if not by_column.has(col):
-			var ys: Array[int] = [cell.y]
-			by_column[col] = ys
-		else:
-			(by_column[col] as Array[int]).append(cell.y)
-	for col_key in by_column.keys():
-		var col: Vector2i = col_key
-		var ys: Array[int] = by_column[col]
-		ys.sort()
-		var run_start: int = ys[0]
-		var run_end: int = ys[0]
-		for i in range(1, ys.size()):
-			if ys[i] == run_end + 1:
-				run_end = ys[i]
-			else:
-				_append_wall_segment(col.x, col.y, run_start, run_end)
-				run_start = ys[i]
-				run_end = ys[i]
-		_append_wall_segment(col.x, col.y, run_start, run_end)
+	var occupied: Dictionary = {}
+	var walls: Array[Vector3i] = grid.wall_cells()
+	for cell in walls:
+		occupied[cell] = true
+	for cell in walls:
+		var above: bool = occupied.has(Vector3i(cell.x, cell.y + 1, cell.z))
+		var below: bool = occupied.has(Vector3i(cell.x, cell.y - 1, cell.z))
+		var style: int = absi(cell.x * 13 + cell.z * 7 + cell.x * cell.z) % STYLE_FACE.size()
+		var world := Vector3(float(cell.x), float(cell.y), float(cell.z))
+		_wall_voxels.append({
+			"cell": cell,
+			"world": world,
+			"depth": Iso.depth_key(world),
+			"style": style,
+			"has_above": above,
+			"has_below": below,
+		})
 	_queue_both_redraws()
 
 
-func _append_wall_segment(x: int, z: int, y_start: int, y_end: int) -> void:
-	var style: int = absi(x * 13 + z * 7 + x * z) % STYLE_FACE.size()
-	_wall_segments.append({
-		"x": x,
-		"z": z,
-		"y_start": y_start,
-		"y_end": y_end,
-		"style": style,
-		"world": Vector3(float(x), float(y_start), float(z)),
-		"depth": Iso.depth_key(Vector3(float(x), float(y_start), float(z))),
-	})
+func set_theme(theme_name: String) -> void:
+	## Switch wall and atmospheric DoF theme ("trench" or "volcanic").
+	var normalized: String = "volcanic" if theme_name == "volcanic" else "trench"
+	if _theme == normalized:
+		return
+	_theme = normalized
+	_queue_both_redraws()
 
 
 func set_palette(palette_name: String) -> void:
@@ -197,6 +210,7 @@ func render(session: GameSession, player: Vector3 = Vector3.ZERO) -> void:
 			entry["position"] = shot.position
 			entry["velocity"] = shot.velocity
 			entry["ttl"] = shot.ttl
+			entry["kind"] = shot.kind
 			_shots.append(entry)
 			shot_idx += 1
 
@@ -208,6 +222,7 @@ func render(session: GameSession, player: Vector3 = Vector3.ZERO) -> void:
 			entry["position"] = shot.position
 			entry["velocity"] = shot.velocity
 			entry["ttl"] = shot.ttl
+			entry["kind"] = shot.kind
 			_enemy_shots.append(entry)
 			enemy_shot_idx += 1
 
@@ -261,13 +276,13 @@ func add_fireball(from_cell: Vector3i, target: Vector3, shots: int = 1) -> void:
 
 
 func update_effects(delta: float) -> void:
-	## Age transient effects in place and flap phoenix wings without mutating core state.
+	## Age transient effects in place and drive phoenix/rocket/lava animation.
 	if delta <= 0.0:
 		return
 	var changed: bool = false
 	if not _reduced_motion:
 		_flap_time += delta * PHOENIX_FLAP_SPEED
-		if not _enemies.is_empty():
+		if not _enemies.is_empty() or not _enemy_shots.is_empty() or not _hazards.is_empty():
 			changed = true
 	for i in range(tracers.size() - 1, -1, -1):
 		var age: float = float(tracers[i]["age"]) + delta
@@ -300,10 +315,10 @@ func _pooled_dict(pool: Array[Dictionary], index: int) -> Dictionary:
 
 
 func _build_render_list() -> void:
-	## Collect walls and dynamic entities into one pooled, depth-sorted list.
+	## Collect wall voxels and dynamic entities into one pooled, depth-sorted list.
 	_render_items.clear()
-	for seg in _wall_segments:
-		_add_item("wall", seg["world"], seg, float(seg["depth"]))
+	for voxel in _wall_voxels:
+		_add_item("wall", voxel["world"], voxel, float(voxel["depth"]))
 	for hazard in _hazards:
 		var hworld: Vector3 = Vector3(hazard.get("cell", Vector3i.ZERO))
 		_add_item("hazard", hworld, hazard, Iso.depth_key(hworld))
@@ -327,7 +342,7 @@ func _build_render_list() -> void:
 		_add_item("mine", mworld, mine, Iso.depth_key(mworld))
 	for popup in _popups:
 		var popworld: Vector3 = Vector3(popup.get("cell", Vector3i.ZERO))
-		_add_item("popup", popworld, popup, Iso.depth_key(popworld) + 50.0)
+		_add_item("popup", popworld, popup, Iso.depth_key(popworld) + 20.0)
 	_add_item("player", _player_cell, _player_marker_data, Iso.depth_key(_player_cell))
 
 	_render_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -374,8 +389,15 @@ func _draw_foreground() -> void:
 		return
 	_canvas = _foreground
 	_drawing_foreground = true
+	_foreground_overlapped_player = false
 	for i in range(_player_sort_index + 1, _render_items.size()):
 		_draw_item(_render_items[i])
+	if _foreground_overlapped_player:
+		# Subtle tactical locator ring ensures the pilot never loses ship position
+		# when flying directly under an overpass or behind a near-rim tower.
+		var ring: Color = _color("player")
+		ring.a = 0.78
+		_canvas.draw_arc(_player_screen, 22.0, 0.0, TAU, 24, ring, 1.5)
 
 
 func _draw_item(item: Dictionary) -> void:
@@ -383,7 +405,7 @@ func _draw_item(item: Dictionary) -> void:
 	var data: Dictionary = item["data"]
 	match kind:
 		"wall":
-			_draw_wall_segment(data)
+			_draw_wall_voxel(data)
 		"hazard":
 			_draw_hazard(data)
 		"pickup":
@@ -411,116 +433,94 @@ func _color(role: String) -> Color:
 
 
 func _dof_color(base: Color, world_z: float) -> Color:
-	## Subtle focal-plane Depth-of-Field shading: far objects blend smoothly into
-	## horizon haze while entities near the player's depth plane stay crisp.
+	## Focal-plane Depth-of-Field shading: far geometry blends progressively into
+	## horizon haze while the player's active focal plane stays crisp and vibrant.
+	var fog_base: Color = VOLCANIC_FOG_COLOR if _theme == "volcanic" else DOF_FOG_COLOR
 	var dz: float = world_z - _player_cell.z
-	if dz > 1.5:
-		var fog_t: float = clampf((dz - 1.5) * 0.085, 0.0, 0.42)
-		var fog := Color(DOF_FOG_COLOR.r, DOF_FOG_COLOR.g, DOF_FOG_COLOR.b, base.a)
+	if dz > 1.0:
+		var fog_t: float = clampf((dz - 1.0) * 0.11, 0.0, 0.52)
+		var fog := Color(fog_base.r, fog_base.g, fog_base.b, base.a)
 		return base.lerp(fog, fog_t)
-	if dz < -1.0:
-		var near_t: float = clampf((-1.0 - dz) * 0.06, 0.0, 0.20)
+	if dz < -0.5:
+		var near_t: float = clampf((-0.5 - dz) * 0.09, 0.0, 0.28)
 		return base.darkened(near_t)
 	return base
 
 
-func _draw_wall_segment(seg: Dictionary) -> void:
-	var x: int = int(seg["x"])
-	var z: int = int(seg["z"])
-	var y_start: int = int(seg["y_start"])
-	var y_end: int = int(seg["y_end"])
-	var style: int = int(seg["style"])
-	var cell := Vector3i(x, y_end, z)
-	var base: Vector2 = Iso.project(Vector3(float(x), float(y_start), float(z)))
-	var span: float = float(y_end - y_start + 1)
+func _draw_wall_voxel(voxel: Dictionary) -> void:
+	var cell: Vector3i = voxel["cell"]
+	var style: int = int(voxel["style"])
+	var has_above: bool = bool(voxel["has_above"])
+	var has_below: bool = bool(voxel["has_below"])
+	var base: Vector2 = Iso.project(Vector3(float(cell.x), float(cell.y), float(cell.z)))
 
-	# Smart foreground occlusion fade: keep foreground towers readable without
-	# hiding the player fighter when it passes directly behind them.
-	var alpha: float = 1.0
+	# Deep X-ray glass cutaway for foreground walls near the fighter so even
+	# multiple overlapping foreground voxels never hide the ship silhouette.
+	var fill_alpha: float = 1.0
+	var edge_alpha: float = 1.0
 	if _drawing_foreground:
-		var mid_screen: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * span * 0.5)
+		var mid_screen: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * 0.5)
 		var dist: float = mid_screen.distance_to(_player_screen)
+		if dist < PLAYER_OCCLUDE_RADIUS:
+			_foreground_overlapped_player = true
 		if dist < FOREGROUND_FADE_RADIUS:
-			alpha = lerpf(0.50, 1.0, clampf(dist / FOREGROUND_FADE_RADIUS, 0.0, 1.0))
+			var t: float = clampf(dist / FOREGROUND_FADE_RADIUS, 0.0, 1.0)
+			fill_alpha = lerpf(0.08, 0.88, t * t)
+			edge_alpha = lerpf(0.36, 0.92, t)
 
 	var tint: Color = Palette.tint(_palette)
-	var face: Color = _dof_color(STYLE_FACE[style] * tint, float(z))
-	var side: Color = _dof_color(STYLE_SIDE[style] * tint, float(z))
-	var roof: Color = _dof_color(STYLE_TOP[style] * tint, float(z))
-	var edge: Color = _dof_color(WALL_EDGE_COLOR * tint, float(z))
-	face.a *= alpha
-	side.a *= alpha
-	roof.a *= alpha
-	edge.a *= alpha
+	var volcanic: bool = _theme == "volcanic"
+	var face_raw: Color = VOLCANIC_FACE[style % VOLCANIC_FACE.size()] if volcanic else STYLE_FACE[style]
+	var side_raw: Color = VOLCANIC_SIDE[style % VOLCANIC_SIDE.size()] if volcanic else STYLE_SIDE[style]
+	var roof_raw: Color = VOLCANIC_TOP[style % VOLCANIC_TOP.size()] if volcanic else STYLE_TOP[style]
+	var edge_raw: Color = VOLCANIC_EDGE_COLOR if volcanic else WALL_EDGE_COLOR
 
-	if y_start > 0:
-		# Elevated overpass / high wall (`^`) with open flight corridor beneath.
-		var ground: Vector2 = Iso.project(Vector3(float(x), 0.0, float(z)))
+	var face: Color = _dof_color(face_raw * tint, float(cell.z))
+	var side: Color = _dof_color(side_raw * tint, float(cell.z))
+	var roof: Color = _dof_color(roof_raw * tint, float(cell.z))
+	var edge: Color = _dof_color(edge_raw * tint, float(cell.z))
+	face.a *= fill_alpha
+	side.a *= fill_alpha
+	roof.a *= fill_alpha
+	edge.a *= edge_alpha
+
+	# Elevated overpass block (`y > 0` with open flight space beneath).
+	if cell.y > 0 and not has_below:
+		var ground: Vector2 = Iso.project(Vector3(float(cell.x), 0.0, float(cell.z)))
 		var hw: float = Iso.TILE_HALF_WIDTH * 0.92
-		var pylon_color: Color = side
-		pylon_color.a *= 0.55
-		_canvas.draw_line(ground + Vector2(-hw * 0.85, 0.0),
-			base + Vector2(-hw * 0.85, 0.0), pylon_color, 2.0)
-		_canvas.draw_line(ground + Vector2(hw * 0.85, 0.0),
-			base + Vector2(hw * 0.85, 0.0), pylon_color, 2.0)
-		_draw_prism(base, span, 0.94, face, side, roof, edge, cell, int(span), alpha)
+		var pylon: Color = side
+		pylon.a *= 0.35
+		_canvas.draw_line(ground + Vector2(-hw * 0.82, 0.0),
+			base + Vector2(-hw * 0.82, 0.0), pylon, 1.5)
+		_canvas.draw_line(ground + Vector2(hw * 0.82, 0.0),
+			base + Vector2(hw * 0.82, 0.0), pylon, 1.5)
+		_draw_cube(base, 0.92, face, side, roof, edge, cell, not has_above, fill_alpha)
 		var clearance: Color = _color("hazard_gate")
-		clearance.a = 0.55 * alpha
-		_canvas.draw_line(base + Vector2(-hw * 0.65, 4.0),
-			base + Vector2(hw * 0.65, 4.0), clearance, 2.0)
+		clearance.a = 0.50 * edge_alpha
+		_canvas.draw_line(base + Vector2(-hw * 0.62, 3.0),
+			base + Vector2(hw * 0.62, 3.0), clearance, 1.8)
 		return
 
-	# Ground-rooted buildings with collision-faithful top height (`y_end + 1`).
-	match style:
-		0:
-			var top: Vector2 = _draw_prism(
-				base, span, 0.72, face, side, roof, edge, cell, int(span), alpha)
-			_canvas.draw_line(top, top + Vector2(0.0, -8.0), edge, 1.5)
-			var beacon: Color = Color(1.0, 0.35, 0.30, 0.90 * alpha)
-			_canvas.draw_circle(top + Vector2(0.0, -9.0), 2.0, beacon)
-		1:
-			var top: Vector2 = _draw_prism(
-				base, span, 0.96, face, side, roof, edge, cell, int(span), alpha)
-			_canvas.draw_rect(Rect2(top + Vector2(-9.0, -5.0), Vector2(8.0, 4.0)),
-				roof.darkened(0.25), true)
-		2:
-			var lower_h: float = maxf(span * 0.65, 0.5)
-			var mid: Vector2 = _draw_prism(
-				base, lower_h, 0.94, face, side, roof, edge, cell, 1, alpha)
-			_draw_prism(mid, span - lower_h, 0.60,
-				face.lightened(0.08), side, roof, edge, cell, 1, alpha)
-		3:
-			_draw_prism(base + Vector2(-10.0, 0.0), span, 0.46,
-				face, side, roof, edge, cell, int(span), alpha)
-			_draw_prism(base + Vector2(10.0, 0.0), maxf(span - 0.35, 0.5), 0.46,
-				face.darkened(0.08), side, roof, edge, cell, maxi(int(span) - 1, 1), alpha)
-		_:
-			var top: Vector2 = _draw_prism(
-				base, maxf(span - 0.25, 0.55), 0.88, face, side, roof, edge, cell, int(span), alpha)
-			var radius: float = Iso.TILE_HALF_WIDTH * 0.52
-			var dome := PackedVector2Array([top + Vector2(-radius, 0.0)])
-			for i in range(9):
-				var angle: float = PI + PI * float(i) / 8.0
-				dome.append(top + Vector2(cos(angle) * radius, sin(angle) * radius * 0.55))
-			dome.append(top + Vector2(radius, 0.0))
-			_canvas.draw_colored_polygon(dome, roof.darkened(0.15))
-			_canvas.draw_polyline(dome, edge, 1.0, true)
+	var width_scale: float = 0.88 if (style == 0 and not has_above) else 0.96
+	var top: Vector2 = _draw_cube(
+		base, width_scale, face, side, roof, edge, cell, not has_above, fill_alpha)
+	if not has_above and fill_alpha > 0.35:
+		_draw_roof_detail(top, style, roof, edge, fill_alpha, volcanic)
 
 
-func _draw_prism(
+func _draw_cube(
 		base: Vector2,
-		height: float,
 		width_scale: float,
 		face: Color,
 		side: Color,
 		roof: Color,
 		edge: Color,
 		cell: Vector3i,
-		rows: int,
-		alpha: float) -> Vector2:
+		draw_top: bool,
+		fill_alpha: float) -> Vector2:
 	var hw: float = Iso.TILE_HALF_WIDTH * width_scale
 	var hh: float = Iso.TILE_HALF_HEIGHT * width_scale
-	var top: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * height)
+	var top: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL)
 	var left := PackedVector2Array([
 		base + Vector2(-hw, 0.0), base + Vector2(0.0, hh),
 		top + Vector2(0.0, hh), top + Vector2(-hw, 0.0),
@@ -529,34 +529,72 @@ func _draw_prism(
 		base + Vector2(0.0, hh), base + Vector2(hw, 0.0),
 		top + Vector2(hw, 0.0), top + Vector2(0.0, hh),
 	])
-	var top_diamond := PackedVector2Array([
-		top + Vector2(0.0, -hh), top + Vector2(hw, 0.0),
-		top + Vector2(0.0, hh), top + Vector2(-hw, 0.0),
-	])
 	_canvas.draw_colored_polygon(left, face)
 	_canvas.draw_colored_polygon(right, side)
 	_canvas.draw_polyline(left, edge, 1.0, true)
-	_canvas.draw_polyline(right, edge.darkened(0.3), 1.0, true)
-	_canvas.draw_colored_polygon(top_diamond, roof)
-	var win: Color = _dof_color(WINDOW_COLOR, float(cell.z))
-	win.a *= alpha
-	for row in range(maxi(rows, 0)):
-		var t: float = (float(row) + 0.55) / float(maxi(rows, 1))
-		var left_a: Vector2 = top.lerp(base + Vector2(-hw, 0.0), t)
-		var left_b: Vector2 = (top + Vector2(0.0, hh)).lerp(base + Vector2(0.0, hh), t)
-		var right_a: Vector2 = (top + Vector2(0.0, hh)).lerp(base + Vector2(0.0, hh), t)
-		var right_b: Vector2 = (top + Vector2(hw, 0.0)).lerp(base + Vector2(hw, 0.0), t)
+	_canvas.draw_polyline(right, edge.darkened(0.28), 1.0, true)
+	if draw_top:
+		var top_diamond := PackedVector2Array([
+			top + Vector2(0.0, -hh), top + Vector2(hw, 0.0),
+			top + Vector2(0.0, hh), top + Vector2(-hw, 0.0),
+		])
+		_canvas.draw_colored_polygon(top_diamond, roof)
+		_canvas.draw_polyline(top_diamond, edge, 1.0, true)
+	if fill_alpha > 0.30:
+		var accent_base: Color = _color("lava_glow") if _theme == "volcanic" else WINDOW_COLOR
+		var win: Color = _dof_color(accent_base, float(cell.z))
+		win.a *= fill_alpha * 0.85
+		var left_a: Vector2 = top.lerp(base + Vector2(-hw, 0.0), 0.52)
+		var left_b: Vector2 = (top + Vector2(0.0, hh)).lerp(base + Vector2(0.0, hh), 0.52)
+		var right_a: Vector2 = (top + Vector2(0.0, hh)).lerp(base + Vector2(0.0, hh), 0.52)
+		var right_b: Vector2 = (top + Vector2(hw, 0.0)).lerp(base + Vector2(hw, 0.0), 0.52)
 		for col in range(3):
 			var u: float = 0.22 + float(col) * 0.28
 			var lit: bool = sin(float(cell.x) * 4.1 + float(cell.z) * 9.7
-				+ float(row) * 2.3 + float(col) * 5.9) > -0.1
+				+ float(cell.y) * 2.3 + float(col) * 5.9) > 0.0
 			if not lit:
 				continue
 			var lp: Vector2 = left_a.lerp(left_b, u)
 			var rp: Vector2 = right_a.lerp(right_b, u)
-			_canvas.draw_line(lp, lp + Vector2(4.0, 0.0), win, 2.0)
-			_canvas.draw_line(rp, rp + Vector2(-4.0, 0.0), win.darkened(0.15), 2.0)
+			if _theme == "volcanic":
+				_canvas.draw_line(lp, lp + Vector2(3.0, 5.0), win, 1.8)
+				_canvas.draw_line(rp, rp + Vector2(-3.0, 4.0), win.darkened(0.2), 1.6)
+			else:
+				_canvas.draw_line(lp, lp + Vector2(4.0, 0.0), win, 1.8)
+				_canvas.draw_line(rp, rp + Vector2(-4.0, 0.0), win.darkened(0.18), 1.8)
 	return top
+
+
+func _draw_roof_detail(
+		top: Vector2,
+		style: int,
+		roof: Color,
+		edge: Color,
+		alpha: float,
+		volcanic: bool) -> void:
+	if volcanic:
+		if style % 2 == 0:
+			var crack: Color = _color("lava_core")
+			crack.a = 0.55 * alpha
+			_canvas.draw_line(top + Vector2(-8.0, 0.0), top + Vector2(5.0, -3.0), crack, 1.5)
+		return
+	match style:
+		0:
+			_canvas.draw_line(top, top + Vector2(0.0, -7.0), edge, 1.4)
+			var beacon := Color(1.0, 0.35, 0.30, 0.85 * alpha)
+			_canvas.draw_circle(top + Vector2(0.0, -8.0), 1.8, beacon)
+		1:
+			_canvas.draw_rect(Rect2(top + Vector2(-7.0, -4.0), Vector2(7.0, 3.5)),
+				roof.darkened(0.25), true)
+		4:
+			var radius: float = Iso.TILE_HALF_WIDTH * 0.42
+			var dome := PackedVector2Array([top + Vector2(-radius, 0.0)])
+			for i in range(9):
+				var angle: float = PI + PI * float(i) / 8.0
+				dome.append(top + Vector2(cos(angle) * radius, sin(angle) * radius * 0.52))
+			dome.append(top + Vector2(radius, 0.0))
+			_canvas.draw_colored_polygon(dome, roof.darkened(0.14))
+			_canvas.draw_polyline(dome, edge, 1.0, true)
 
 
 func _draw_hazard(data: Dictionary) -> void:
@@ -568,12 +606,14 @@ func _draw_hazard(data: Dictionary) -> void:
 	var color: Color = _dof_color(_color("hazard_" + kind), world.z)
 	if not active:
 		color.a *= 0.30
-	if world.y > 0.05 and kind != "silo":
+	if world.y > 0.05 and kind != "silo" and kind != "volcano":
 		_draw_shadow(world, 0.65, cell.y)
 	if kind == "gate":
 		_draw_shape(center, "bar", color, 1.25)
 	elif kind == "silo":
-		_draw_shape(center, "silo", color, 1.0)
+		_draw_silo_hatch(center, color)
+	elif kind == "volcano":
+		_draw_volcano_cone(center, color)
 	else:
 		_draw_shape(center, "ring", color, 1.0)
 		if active:
@@ -581,6 +621,56 @@ func _draw_hazard(data: Dictionary) -> void:
 				var angle: float = TAU * float(i) / 8.0
 				var from: Vector2 = center + Vector2(cos(angle), sin(angle)) * 7.0
 				_canvas.draw_line(from, from + Vector2(cos(angle), sin(angle)) * 5.0, color, 1.5)
+
+
+func _draw_silo_hatch(center: Vector2, color: Color) -> void:
+	## Armored cylindrical missile launch pad recessed into the trench floor.
+	var pad := PackedVector2Array([
+		center + Vector2(0.0, -10.0), center + Vector2(18.0, 0.0),
+		center + Vector2(0.0, 10.0), center + Vector2(-18.0, 0.0),
+	])
+	_canvas.draw_colored_polygon(pad, Color(0.14, 0.18, 0.24, 0.96))
+	_canvas.draw_polyline(pad, color, 2.0, true)
+	_canvas.draw_circle(center, 7.0, Color(0.03, 0.05, 0.09, 0.98))
+	_canvas.draw_arc(center, 7.5, 0.0, TAU, 16, color, 1.8)
+	# Ready missile warhead peeking out of the launch tube.
+	var tip := PackedVector2Array([
+		center + Vector2(0.0, -9.0), center + Vector2(3.5, -2.0), center + Vector2(-3.5, -2.0),
+	])
+	_canvas.draw_colored_polygon(tip, Color(0.95, 0.24, 0.18, 0.95))
+
+
+func _draw_volcano_cone(center: Vector2, color: Color) -> void:
+	## Conical basalt volcano with glowing magma veins and bubbling caldera.
+	var pulse: float = 0.5 + 0.5 * (0.0 if _reduced_motion else sin(_flap_time * 0.7))
+	var cone := PackedVector2Array([
+		center + Vector2(-24.0, 8.0),
+		center + Vector2(-11.0, -14.0),
+		center + Vector2(11.0, -14.0),
+		center + Vector2(24.0, 8.0),
+		center + Vector2(0.0, 14.0),
+	])
+	_canvas.draw_colored_polygon(cone, Color(0.18, 0.08, 0.07, 0.98))
+	var shade := PackedVector2Array([
+		center + Vector2(0.0, 14.0),
+		center + Vector2(24.0, 8.0),
+		center + Vector2(11.0, -14.0),
+		center + Vector2(2.0, -12.0),
+	])
+	_canvas.draw_colored_polygon(shade, Color(0.10, 0.04, 0.04, 0.95))
+	_canvas.draw_polyline(cone, Color(0.45, 0.18, 0.12, 0.85), 1.4, true)
+	# Glowing lava veins down the slope.
+	var vein: Color = _color("lava_glow")
+	vein.a = 0.65 + 0.25 * pulse
+	_canvas.draw_line(center + Vector2(-5.0, -11.0), center + Vector2(-12.0, 6.0), vein, 2.0)
+	_canvas.draw_line(center + Vector2(4.0, -11.0), center + Vector2(10.0, 5.0), vein, 1.8)
+	# Bubbling crater rim & molten caldera core.
+	var caldera := PackedVector2Array([
+		center + Vector2(-10.0, -13.0), center + Vector2(0.0, -17.0),
+		center + Vector2(10.0, -13.0), center + Vector2(0.0, -9.0),
+	])
+	_canvas.draw_colored_polygon(caldera, color)
+	_canvas.draw_circle(center + Vector2(0.0, -13.0), 4.2 + pulse * 1.4, _color("lava_core"))
 
 
 func _draw_pickup(data: Dictionary) -> void:
@@ -633,20 +723,120 @@ func _draw_shot(shot: Dictionary) -> void:
 func _draw_enemy_shot(shot: Dictionary) -> void:
 	var shot_pos: Vector3 = shot["position"]
 	var velocity: Vector3 = shot.get("velocity", Vector3.ZERO)
+	var shot_kind: String = str(shot.get("kind", "enemy_shot"))
 	var center: Vector2 = Iso.project(shot_pos)
-	if velocity.y > 0.5:
-		var missile_tail: Vector2 = Iso.project(shot_pos - Vector3(0.0, 0.5, 0.0))
-		var plume: Color = _color("fireball_glow")
-		var body: Color = _color("hazard_silo")
-		if shot_pos.y > 0.1:
-			_draw_shadow(shot_pos, 0.55, int(round(shot_pos.y)))
-		_canvas.draw_line(missile_tail, center, plume, 3.0)
-		_draw_shape(center, "arrow", body, 0.65)
-		_canvas.draw_circle(missile_tail, 3.0, _color("fireball_core"))
+	if shot_kind == "lava_spout":
+		_draw_lava_spout(shot_pos, center)
+		return
+	if shot_kind == "silo_missile" or velocity.y > 0.5:
+		_draw_vertical_missile(shot_pos, center)
 		return
 	var tail: Vector2 = Iso.project(shot_pos + Vector3(0, 0, 0.6))
 	_canvas.draw_line(tail, center, _color("enemy_shot"), 2.5)
 	_draw_shape(center, "square", _color("enemy_shot"), 0.45)
+
+
+func _draw_vertical_missile(shot_pos: Vector3, center: Vector2) -> void:
+	## Detailed vertical rocket: red warhead nosecone, metallic white fuselage,
+	## dark steel tail fins, hazard band, and animated exhaust flame + smoke trail.
+	if shot_pos.y > 0.1:
+		_draw_shadow(shot_pos, 0.55, int(round(shot_pos.y)))
+	var flicker: float = 0.0 if _reduced_motion else sin(_flap_time * 2.4 + shot_pos.x * 3.0) * 3.5
+	var nozzle: Vector2 = center + Vector2(0.0, 11.0)
+	var ground: Vector2 = Iso.project(Vector3(shot_pos.x, 0.0, shot_pos.z))
+	# Faint smoke puffs trailing from launch silo to nozzle.
+	for i in range(1, 4):
+		var t: float = float(i) * 0.24
+		var puff_pos: Vector2 = nozzle.lerp(ground, t)
+		var puff_alpha: float = maxf(0.10, 0.36 - t * 0.32)
+		_canvas.draw_circle(puff_pos, 3.0 + float(i) * 1.4,
+			Color(0.75, 0.80, 0.88, puff_alpha))
+	# Outer orange and inner yellow-white rocket thruster flame.
+	var outer_flame := PackedVector2Array([
+		nozzle + Vector2(-4.5, 0.0),
+		nozzle + Vector2(0.0, 16.0 + flicker),
+		nozzle + Vector2(4.5, 0.0),
+	])
+	var inner_flame := PackedVector2Array([
+		nozzle + Vector2(-2.5, 0.0),
+		nozzle + Vector2(0.0, 10.0 + flicker * 0.6),
+		nozzle + Vector2(2.5, 0.0),
+	])
+	_canvas.draw_colored_polygon(outer_flame, _color("fireball_glow"))
+	_canvas.draw_colored_polygon(inner_flame, _color("fireball_core"))
+	# Swept dark-steel stabilizer fins.
+	var left_fin := PackedVector2Array([
+		center + Vector2(-4.0, 3.0), center + Vector2(-10.0, 12.0), center + Vector2(-3.5, 11.0),
+	])
+	var right_fin := PackedVector2Array([
+		center + Vector2(4.0, 3.0), center + Vector2(10.0, 12.0), center + Vector2(3.5, 11.0),
+	])
+	var fin_color := Color(0.24, 0.30, 0.38, 1.0)
+	_canvas.draw_colored_polygon(left_fin, fin_color)
+	_canvas.draw_colored_polygon(right_fin, fin_color)
+	_canvas.draw_polyline(left_fin, Color(0.08, 0.12, 0.18, 1.0), 1.0, true)
+	_canvas.draw_polyline(right_fin, Color(0.08, 0.12, 0.18, 1.0), 1.0, true)
+	# Metallic white cylindrical rocket body with shaded right half & red band.
+	var body := PackedVector2Array([
+		center + Vector2(-4.2, -9.0), center + Vector2(4.2, -9.0),
+		center + Vector2(4.2, 11.0), center + Vector2(-4.2, 11.0),
+	])
+	var body_shade := PackedVector2Array([
+		center + Vector2(0.5, -9.0), center + Vector2(4.2, -9.0),
+		center + Vector2(4.2, 11.0), center + Vector2(0.5, 11.0),
+	])
+	_canvas.draw_colored_polygon(body, Color(0.92, 0.95, 0.98, 1.0))
+	_canvas.draw_colored_polygon(body_shade, Color(0.68, 0.74, 0.82, 1.0))
+	_canvas.draw_rect(Rect2(center + Vector2(-4.2, -2.5), Vector2(8.4, 3.2)),
+		Color(0.92, 0.22, 0.16, 1.0), true)
+	_canvas.draw_polyline(body, Color(0.10, 0.14, 0.22, 1.0), 1.0, true)
+	# Sharp crimson nosecone tip.
+	var nose := PackedVector2Array([
+		center + Vector2(0.0, -21.0),
+		center + Vector2(4.4, -9.0),
+		center + Vector2(-4.4, -9.0),
+	])
+	_canvas.draw_colored_polygon(nose, Color(0.95, 0.20, 0.15, 1.0))
+	_canvas.draw_polyline(nose, Color(0.15, 0.05, 0.05, 1.0), 1.0, true)
+	# Center fin & nozzle bell.
+	_canvas.draw_line(center + Vector2(0.0, 5.0), center + Vector2(0.0, 12.0), fin_color, 2.0)
+
+
+func _draw_lava_spout(shot_pos: Vector3, center: Vector2) -> void:
+	## Erupting molten lava geyser surging upward from a ground volcano crater.
+	var crater: Vector2 = Iso.project(Vector3(shot_pos.x, 0.0, shot_pos.z)) + Vector2(0.0, -12.0)
+	var crest := Vector2(center.x, minf(center.y, crater.y - 8.0))
+	var wobble: float = 0.0 if _reduced_motion else sin(_flap_time * 2.0 + shot_pos.x * 2.1) * 2.8
+	var glow: Color = _color("lava_glow")
+	var core: Color = _color("lava_core")
+	var rim: Color = _color("hazard_volcano")
+	if shot_pos.y > 0.15:
+		_draw_shadow(shot_pos, 0.72, int(round(shot_pos.y)))
+	# Surging outer molten magma column connecting crater up to the spout crest.
+	var column := PackedVector2Array([
+		crater + Vector2(-7.0, 2.0),
+		crater + Vector2(7.0, 2.0),
+		crest + Vector2(5.0 + wobble * 0.4, 4.0),
+		crest + Vector2(-5.0 + wobble * 0.4, 4.0),
+	])
+	var inner_col := PackedVector2Array([
+		crater + Vector2(-3.2, 1.0),
+		crater + Vector2(3.2, 1.0),
+		crest + Vector2(2.6 + wobble * 0.3, 2.0),
+		crest + Vector2(-2.6 + wobble * 0.3, 2.0),
+	])
+	_canvas.draw_colored_polygon(column, glow)
+	_canvas.draw_colored_polygon(inner_col, core)
+	# Bubbling incandescent magma head & splashing lava droplets.
+	_canvas.draw_circle(crest + Vector2(wobble * 0.3, -2.0), 9.5, rim)
+	_canvas.draw_circle(crest + Vector2(wobble * 0.2, -3.5), 6.2, glow)
+	_canvas.draw_circle(crest + Vector2(0.0, -4.5), 3.6, core)
+	for i in range(4):
+		var side_sign: float = -1.0 if i % 2 == 0 else 1.0
+		var spread: float = 7.5 + float(i) * 2.8
+		var drop_y: float = -7.0 + float(i) * 4.5 + wobble * side_sign * 0.6
+		var drop_pos: Vector2 = crest + Vector2(side_sign * spread, drop_y)
+		_canvas.draw_circle(drop_pos, 2.6 - float(i) * 0.3, core if i < 2 else glow)
 
 
 func _draw_bomb(bomb: Dictionary) -> void:
@@ -825,11 +1015,9 @@ func _draw_shape(center: Vector2, shape: String, color: Color, shape_scale: floa
 		"bar":
 			_canvas.draw_rect(Rect2(center - Vector2(14 * s, 4 * s), Vector2(28 * s, 8 * s)), color)
 		"silo":
-			_canvas.draw_arc(center, 10.0 * s, 0.0, TAU, 16, color, 2.5)
-			_canvas.draw_circle(center, 5.5 * s, Color(0.04, 0.07, 0.12, 0.92))
-			_polygon(center, [
-				Vector2(0, -13) * s, Vector2(4, -3) * s, Vector2(-4, -3) * s,
-			], _color("fireball_core"))
+			_draw_silo_hatch(center, color)
+		"volcano":
+			_draw_volcano_cone(center, color)
 		"ring":
 			_canvas.draw_arc(center, 7.0 * s, 0.0, TAU, 16, color, 2.5)
 		"droplet":

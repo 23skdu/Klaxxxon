@@ -1,7 +1,7 @@
 # Klaxxxon - Game and Technical Design Document
 
-**Version:** 0.3
-**Status:** Shipped v0.3.0; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
+**Version:** 0.4
+**Status:** Shipped v0.4.0; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
 **Date:** 2026-11-25
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
@@ -11,8 +11,8 @@
 Klaxxxon is a wave-based arcade shooter in the tradition of Zaxxon. The player pilots a
 ship down an axonometric space trench, strafing and changing altitude while forward
 motion is automatic. Success comes from reading depth, threading gaps in armored walls,
-dodging vertical silo missiles, shooting waves of defenders, and managing a finite fuel
-and shield budget.
+dodging vertical silo missiles and erupting volcano lava spouts, shooting waves of
+defenders, and managing a finite fuel and shield budget.
 
 The project separates a deterministic pure-logic core from Godot presentation. All rules
 live in `scripts/core/` as `RefCounted` or static GDScript classes with `class_name`.
@@ -20,7 +20,7 @@ Scenes, sprites, sound, and input only translate intentions into logic calls and
 back into visuals. Fast headless GUT 9.7.1 tests enforce 100% public API coverage, 100%
 fuzz-script reach, zero orphans/leaks, zero deadcode, and a rendered P95 frame budget.
 
-Phases 0-5R and Phase 7 are complete and shipped in `v0.3.0` across desktop and Web.
+Phases 0-5R and Phase 7 are complete and shipped in `v0.4.0` across desktop and Web.
 
 ## 2. Design Pillars
 
@@ -66,7 +66,8 @@ Keyboard is the reference scheme; gamepad actions are equivalent.
 | Drop mine | M | Button 3 | Leaves an armed aerial mine |
 | Pause | Escape or P | Start (button 6) | Toggle PLAYING and PAUSED |
 | Restart / debug | R / F1 | Button 4 / Button 5 | Restart results overlay; toggle debug overlay |
-| Menu soundtrack | Left / Right, `[` / `]`, M | D-pad / shoulders | Cycles Auto + 8 scores on the main menu (persisted) |
+| Screenshot | F12 or Print | — | Saves PNG (`user://screenshots/` or Web download) |
+| Menu sector / music | L; Left / Right, `[` / `]`, M | D-pad / shoulders | Pick sector (1–3) and soundtrack (Auto + 8 scores) |
 | Menu screens | Enter, S, U | A, Y, X | Launch, Settings, SpacePort |
 
 All bindings feed an intent layer; no game rule reads a raw key directly.
@@ -104,19 +105,21 @@ projects to `(96, -40)`: `x = (1+2)*32`, `y = (1-2)*16 - 24`.
 
 ### 6.3 Depth sorting
 
-Painter order uses one integer key matching `project()`, sorted ascending (far to near):
+Painter order uses exact isometric voxel depth matching `project()`, sorted ascending (far to near):
 
 ```gdscript
 static func depth_key(cell: Vector3) -> float:
-    return (cell.x - cell.z) * 1000.0 + cell.y
+    return (cell.x - cell.z) * 1.0 + cell.y * 1.0
 ```
 
-Because `+z` moves up-right (farther away) and `+x` moves down-right (nearer), the `x - z` term
-gives exact ground screen depth while `y` breaks ties so higher objects paint after lower ones at
-the same `(x, z)` column. `BattlefieldView` sorts wall segments, hazards, pickups, enemies,
-projectiles, and the player anchor in one list, painting everything up to the player at
-`z_index = 2`, letting `ShipView` paint at `z_index = 3`, and painting nearer foreground occluders
-at `z_index = 4` with smart foreground occlusion fade. Sorting is stable when keys match.
+Because `+z` moves up-right (farther away), `+x` moves down-right (nearer), and `+y` rises toward
+the camera, `(x - z) + y` strictly orders every topological 3D voxel overlap without letting lower
+ground blocks or far-left wall blocks jump in front of a higher airborne fighter. `BattlefieldView`
+sorts individual `(x, y, z)` wall voxels, hazards, pickups, enemies, projectiles, and the player
+anchor in one list, painting everything up to the player at `z_index = 2`, letting `ShipView` paint
+at `z_index = 3`, and painting strictly nearer foreground occluders at `z_index = 4` with deep
+X-ray glass cutaway (`0.08` fill alpha) and a tactical locator ring when overlapped. Sorting is
+stable when keys match.
 
 ## 7. Camera Behavior
 
@@ -200,8 +203,9 @@ allocated instances across steady-state frames, resetting all fields on reuse.
 - Shield absorbs damage; each unblocked hit removes points, and zero emits `DIE`.
 - After a hit, an invulnerability window measured in ticks is handled entirely in logic.
 - Hazards: static walls, destructible armor, mines, timed energy gates that toggle
-  on a deterministic phase, and ground missile silos that fire vertical missiles straight
-  up along `+y` on a deterministic cycle.
+  on a deterministic phase, ground missile silos (`S`) that launch detailed vertical rockets
+  straight up along `+y`, and ground volcanoes (`V`) in volcanic sectors that erupt vertical
+  spouts of molten lava along `+y` on a deterministic cycle.
 
 ## 13. Enemy Archetypes
 
@@ -242,7 +246,8 @@ altitude occupancy. The table below is the frozen legend implemented by `LevelPa
 | `^` | High wall, altitudes 2 and 3 |
 | `M` | Mine hazard |
 | `X` | Timed gate |
-| `S` | Missile silo (periodically fires upward missiles) |
+| `S` | Missile silo (periodically launches vertical rockets) |
+| `V` | Volcano (periodically erupts vertical lava spouts) |
 | `G` | Goal marker |
 | `P` | Player spawn |
 
@@ -312,15 +317,24 @@ Menus support keyboard, mouse, and gamepad with clearly outlined controls.
 
 ## 19. Visual Art Direction
 
-- Palette: navy void, cyan trench lights, amber hazards, magenta enemies, white shots.
-- Cached static floor diamonds and far-to-near atmospheric skyline bands in `TrenchView` (`CanvasGroup`),
-  with altitude-faithful ground towers and elevated overpass lintels depth-sorted in `BattlefieldView`.
-- Focal-plane Depth-of-Field shading softens distant skyline and far-field geometry into horizon haze,
-  while foreground occluders fade smoothly when crossing directly over the player fighter.
+- Deep-space clear color (`Color(0.02, 0.03, 0.08, 1)`) and full-envelope atmospheric backdrop in
+  `TrenchView` eliminate grey viewport margins; volcanic sectors shift to obsidian-soot void,
+  molten magma floor fissures, crimson horizon glow, and distant mountain peaks.
+- High-contrast hero fighter (`ShipView`): bright pearl-white fuselage, warm amber-gold wing trim,
+  glowing cyan canopy, and twin orange-white thruster plumes stand out crisply against both cyber
+  navy trench walls and obsidian volcanic rock.
+- Cached static floor diamonds and compact far-horizon isometric skyline spires in `TrenchView`
+  (`CanvasGroup`), with individual `(x, y, z)` wall voxels depth-sorted in `BattlefieldView`.
+- Focal-plane Depth-of-Field shading softens distant skyline and far-field geometry into horizon
+  haze, while foreground occluders cut away to translucent wireframe glass (`0.08` fill alpha)
+  with a subtle tactical locator ring whenever crossing the fighter.
+- Detailed vertical rockets (`silo_missile`) feature red nosecones, white bodies, steel fins, and
+  animated flame/smoke trails; volcano eruptions (`lava_spout`) surge as glowing crimson-gold
+  magma jets from conical ground craters.
 - Compact silhouettes, altitude-dependent contact shadows, and subtle vertical altitude drop-lines
   make `(x, y, z)` coordinates readable at a glance.
-- Multi-plane parallax stars and dust span the full camera envelope without changing coordinates.
-- Effects are short and geometric; hazards telegraph at least one tick ahead.
+- Multi-plane parallax stars (or glowing embers in volcanic sectors) span the full camera envelope
+  without changing gameplay coordinates.
 
 ## 20. Accessibility Options
 
@@ -386,11 +400,13 @@ Klaxxxon/
       accessibility_settings.gd  # AccessibilitySettings (palettes, motion, volumes, track, remap)
       sound_cue_director.gd   # SoundCueDirector (event -> cue/caption/volume)
       space_port.gd           # SpacePort (persistent credits and upgrade levels)
+      screenshot_namer.gd     # ScreenshotNamer (deterministic sanitized PNG names/paths)
     presentation/
-      main_menu.gd            # Raster title menu, 8-track soundtrack picker, shortcuts
-      main_game.gd            # Thin GameSession adapter, fixed tick loop, coalesced SFX
-      settings_screen.gd      # Visible, persisted accessibility controls
-      spaceport_screen.gd     # Upgrade shop wired to SpacePort
+      main_menu.gd            # Raster title menu, sector & 8-track picker, F12 screenshot
+      main_game.gd            # Thin GameSession adapter, fixed tick loop, F12 screenshot
+      settings_screen.gd      # Visible, persisted accessibility controls, F12 screenshot
+      spaceport_screen.gd     # Upgrade shop wired to SpacePort, F12 screenshot
+      screenshot_capture.gd   # Viewport PNG capture (desktop file save + Web download)
       hud_view.gd             # Dirty-flagged read-only HUD labels, gauges and captions
       radar_view.gd           # Dirty-flagged compact lane/altitude/depth radar
       screen_overlay.gd       # PAUSED / GAME_OVER / VICTORY overlays
@@ -435,11 +451,11 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 
 | Component | Responsibility |
 | --- | --- |
-| `IsoProjection` | Projection, inverse projection, `(x - z) * 1000 + y` depth keys |
+| `IsoProjection` | Projection, inverse projection, exact isometric `(x - z) + y` depth keys |
 | `GridMovement` | Cell stepping, bounds checks, steering buffer (`pending_steer`), facing |
 | `ShipResources` | Fuel, shield, invulnerability, resource events |
 | `Collision` | AABB overlap, point tests, swept segment sampling, ordered hit resolution |
-| `Projectile` | Pooled projectile state (`reset()`), integration, TTL |
+| `Projectile` | Pooled projectile state (`reset()`, `kind` for lasers/rockets/lava spouts), TTL |
 | `SeededRng` | Reproducible draws from a seed |
 | `WaveDirector` | Config parsing, spawn-mask filtering, spawn scheduling, wave state |
 | `ScoreKeeper` | Score, combo window, multiplier, high score |
@@ -454,9 +470,9 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `EnemyArchetypes` | Data-driven stats, movement patterns, fire patterns, and phoenix perks |
 | `DifficultyTuner` | Wave/level scaling for enemy HP, speed, cadence, fire interval, fuel drain |
 | `ReplayHash` | Stable state hashing for seeded replay comparisons |
-| `LevelParser` | Authored glyph legend (incl. `S` silos), deterministic validation, parse errors |
-| `LevelDirector` | Two authored multi-route levels (`level_01`, `level_02`) and level handoff |
-| `HazardDirector` | Deterministic mines, timed gates, and upward-firing ground missile silos |
+| `LevelParser` | Authored glyph legend (incl. `S` silos and `V` volcanoes), validation, parse errors |
+| `LevelDirector` | Three authored levels (`level_01`, `level_02`, volcanic `level_03`), themes & handoff |
+| `HazardDirector` | Deterministic mines, timed gates, ground missile silos, and erupting volcanoes |
 | `PickupDirector` | Pickup spawn validation, TTL expiry and collection |
 | `Bomb` / `BombDirector` | Dropped bomb fuses, blast radii, and area detonation events |
 | `AerialMine` / `MineDirector` | Armed aerial mines, proximity triggers, and detonations |
@@ -467,7 +483,8 @@ Core files use snake_case `class_name` forms; tests use `test_<script_name>.gd` 
 | `SettingsStore` / `SaveDataStore` | Crash-safe temp-and-backup JSON/CFG persistence for settings, scores, SpacePort |
 | `SpacePort` | Persistent run credits and ship/weapon/thruster upgrade shop |
 | `SoundCueDirector` | Gameplay event to cue/caption mapping with clamped volume channels |
-| Presentation views | Menu + soundtrack bar, dirty-flagged HUD/radar, `CanvasGroup` trench, DoF battlefield, ship, camera |
+| `ScreenshotNamer` | Deterministic sanitized `.png` screenshot filename and path helper |
+| Presentation views | Menu + sector/music bars, `ScreenshotCapture`, HUD/radar, themed trench & DoF battlefield |
 | Python tooling | Coverage (API, fuzz, Python), symbol-level deadcode, asset alpha, score generation |
 
 Dependencies point inward: core never references scenes, nodes, or rendering. The presentation
@@ -581,16 +598,16 @@ rules, collisions, and `ReplayHash` values remain strictly driven by integer gri
 
 ## 23. Testing Strategy
 
-- GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps` (383 tests / 65,890 asserts
-  in `v0.3.0`).
+- GUT 9.7.1 is installed into gitignored `addons/gut/` by `make deps` (390 tests / 69,234 asserts
+  in `v0.4.0`).
 - Unit tests live in `tests/unit/` as `test_<script_name>.gd`, with one
   `test_<function_name>` method per public function and extra edge-case methods.
 - Fuzz tests live in `tests/fuzz/`, are driven by fixed seeds, and assert invariants rather
-  than fixed values. Every core script (37/37) is exercised by seeded fuzz tests.
+  than fixed values. Every core script (38/38) is exercised by seeded fuzz tests.
 - Regression tests in `tests/regression/` replay a seed and input script and compare final
   state hashes computed by `ReplayHash`.
-- `make check-unit-coverage` enforces 100% public API unit coverage (`253/253` functions).
-- `make check-fuzz-coverage` enforces 100% fuzz-reach across every core module (`37/37` scripts).
+- `make check-unit-coverage` enforces 100% public API unit coverage (`257/257` functions).
+- `make check-fuzz-coverage` enforces 100% fuzz-reach across every core module (`38/38` scripts).
 - `make check-coverage` aggregates both gates plus the 100% Python line coverage gate.
 - `make deadcode` verifies both zero unreferenced GDScript files and zero unused presentation
   functions or constants (`scripts/check_deadcode.py`).
@@ -626,7 +643,7 @@ rules, collisions, and `ReplayHash` values remain strictly driven by integer gri
 | Depth reads ambiguously | Unfair play | `(x - z)` depth keys, split foreground occlusion, DoF haze, drop-lines |
 | Fixed-tick drift or frame jitter | Non-determinism / stutter | Capped steps, sub-cell glide, `CanvasGroup` caching, pooling, `make profile` |
 | Runtime memory leaks or deadcode | Regressions | `make check-leaks` (live churn), `make deadcode` (file + symbol gate) |
-| Coverage gate slows work | Schedule pressure | Tests alongside each function (`253/253` API, `37/37` fuzz, 100% Python) |
+| Coverage gate slows work | Schedule pressure | Tests alongside each function (`257/257` API, `38/38` fuzz, 100% Python) |
 | GUT missing in fresh clone | Tests cannot run | `make deps`, documented gitignore |
 | Web export quirks | Stretch goal slips | Isolate Web; verify exports with `make build-web` and manual checklist |
 | Core/presentation coupling | Testability lost | Inward dependencies, `test_runtime_reachability.gd`, review |

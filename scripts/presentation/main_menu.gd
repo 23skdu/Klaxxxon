@@ -11,9 +11,11 @@ const GAME_SCENE: String = "res://scenes/main.tscn"
 const AccessibilityLib = preload("res://scripts/core/accessibility_settings.gd")
 const SettingsStoreLib = preload("res://scripts/core/settings_store.gd")
 const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
+const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
 const AudioUnlock = preload("res://scripts/presentation/audio_unlock.gd")
 const Palette = preload("res://scripts/presentation/visual_palette.gd")
+const ScreenshotCapture = preload("res://scripts/presentation/screenshot_capture.gd")
 
 @onready var background: TextureRect = $Background
 @onready var start_prompt: Label = $StartPrompt
@@ -21,10 +23,13 @@ const Palette = preload("res://scripts/presentation/visual_palette.gd")
 var settings: AccessibilitySettings
 var settings_store: SettingsStore
 var soundtrack: SoundtrackDirector
+var level_director: LevelDirector
 var menu_music: AudioStreamPlayer
 
 var _elapsed: float = 0.0
+var _selected_level_id: String = "level_01"
 var _version_label: Label
+var _level_label: Label
 var _track_label: Label
 var _prev_button: Button
 var _next_button: Button
@@ -35,23 +40,98 @@ func _ready() -> void:
 	settings = AccessibilityLib.new()
 	settings.load_dict(settings_store.load_settings())
 	soundtrack = SoundtrackLib.new()
+	level_director = LevelDirectorLib.new()
+	if get_tree() != null and get_tree().root.has_meta("klaxxxon_start_level"):
+		var prev_level: String = str(get_tree().root.get_meta("klaxxxon_start_level"))
+		if level_director.level_ids().has(prev_level):
+			_selected_level_id = prev_level
 	_apply_settings()
 
 	# The raster backdrop contains the title and art in one texture, so the
 	# lettering is present on the first frame the background is drawn.
-	start_prompt.text = "ENTER  LAUNCH\nS  SETTINGS   |   U  SPACEPORT\nLEFT / RIGHT  SOUNDTRACK"
+	start_prompt.text = "ENTER  LAUNCH   |   F12  SCREENSHOT\nS  SETTINGS   |   U  SPACEPORT   |   L  SECTOR\nLEFT / RIGHT  SOUNDTRACK"
 
+	_add_level_selector()
 	_add_soundtrack_selector()
 
 	_version_label = Label.new()
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_version_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_version_label.offset_top = -24.0
+	_version_label.offset_top = -22.0
 	_version_label.offset_bottom = 0.0
 	_version_label.add_theme_font_size_override("font_size", 10)
 	add_child(_version_label)
 	_version_label.text = _build_info_text()
+	_refresh_level_ui()
 	_refresh_soundtrack_ui()
+
+
+func _add_level_selector() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 100.0
+	panel.offset_right = -100.0
+	panel.offset_top = -98.0
+	panel.offset_bottom = -68.0
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.03, 0.12, 0.86)
+	style.border_color = Color(1.0, 0.52, 0.22, 0.85)
+	style.set_border_width_all(1)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	var prev_lvl: Button = Button.new()
+	prev_lvl.text = "<"
+	prev_lvl.custom_minimum_size = Vector2(32.0, 0.0)
+	prev_lvl.focus_mode = Control.FOCUS_NONE
+	prev_lvl.pressed.connect(cycle_level.bind(-1))
+	row.add_child(prev_lvl)
+
+	_level_label = Label.new()
+	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_level_label.add_theme_font_size_override("font_size", 11)
+	row.add_child(_level_label)
+
+	var next_lvl: Button = Button.new()
+	next_lvl.text = ">"
+	next_lvl.custom_minimum_size = Vector2(32.0, 0.0)
+	next_lvl.focus_mode = Control.FOCUS_NONE
+	next_lvl.pressed.connect(cycle_level.bind(1))
+	row.add_child(next_lvl)
+
+
+func cycle_level(step: int = 1) -> void:
+	## Step through authored sectors (including level_03 Magma Rift / Volcanoes).
+	if level_director == null:
+		return
+	var ids: Array[String] = level_director.level_ids()
+	if ids.is_empty():
+		return
+	var idx: int = ids.find(_selected_level_id)
+	if idx < 0:
+		idx = 0
+	var next_idx: int = posmod(idx + step, ids.size())
+	_selected_level_id = ids[next_idx]
+	if get_tree() != null:
+		get_tree().root.set_meta("klaxxxon_start_level", _selected_level_id)
+	_refresh_level_ui()
+
+
+func _refresh_level_ui() -> void:
+	if _level_label == null or level_director == null:
+		return
+	var ids: Array[String] = level_director.level_ids()
+	var idx: int = maxi(ids.find(_selected_level_id), 0)
+	var info: Dictionary = LevelDirectorLib.LEVELS.get(_selected_level_id, {})
+	var level_name: String = str(info.get("name", _selected_level_id)).to_upper()
+	var tag: String = " [VOLCANO]" if str(info.get("theme", "trench")) == "volcanic" else ""
+	_level_label.text = "SECTOR %d/%d: %s%s" % [idx + 1, ids.size(), level_name, tag]
 
 
 func _add_soundtrack_selector() -> void:
@@ -184,6 +264,7 @@ func _exit_tree() -> void:
 	settings = null
 	settings_store = null
 	soundtrack = null
+	level_director = null
 
 
 func _process(delta: float) -> void:
@@ -196,6 +277,12 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	AudioUnlock.unlock(menu_music)
+	if event.is_action_pressed("screenshot"):
+		var shot_result: Dictionary = ScreenshotCapture.capture(get_viewport())
+		if _version_label != null and bool(shot_result.get("ok", false)):
+			_version_label.text = "SAVED: %s" % str(shot_result["path"])
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("move_left") or event.is_action_pressed("brake"):
 		cycle_soundtrack(-1)
 		get_viewport().set_input_as_handled()
@@ -205,6 +292,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_L:
+			cycle_level(1)
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_S:
 			get_tree().change_scene_to_file("res://scenes/settings.tscn")
 			get_viewport().set_input_as_handled()
@@ -230,5 +321,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("fire"):
+		if get_tree() != null:
+			get_tree().root.set_meta("klaxxxon_start_level", _selected_level_id)
 		get_tree().change_scene_to_file(GAME_SCENE)
 		get_viewport().set_input_as_handled()

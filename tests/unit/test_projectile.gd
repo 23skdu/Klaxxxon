@@ -39,11 +39,15 @@ func test_deactivate() -> void:
 
 func test_reset() -> void:
 	var shot: Projectile = Shot.new(Vector3.ZERO, Vector3(0, 0, 1), 10.0, 1, 0.5)
+	assert_eq(shot.kind, "laser")
 	shot.deactivate()
 	assert_false(shot.active)
-	shot.reset(Vector3(2, 1, 3), Vector3(0, 1, 0), 8.0, 3, 2.5)
+	shot.reset(Vector3(2, 1, 3), Vector3(0, 1, 0), 8.0, 3, 2.5, "lava_spout")
 	assert_true(shot.active)
 	assert_eq(shot.position, Vector3(2, 1, 3))
 	assert_eq(shot.velocity, Vector3(0, 8.0, 0))
 	assert_eq(shot.damage, 3)
 	assert_almost_eq(shot.ttl, 2.5, 0.0001)
+	assert_eq(shot.kind, "lava_spout")
+	shot.reset(Vector3.ZERO, Vector3(0, 1, 0), 3.0, 1, 2.0, "silo_missile")
+	assert_eq(shot.kind, "silo_missile")

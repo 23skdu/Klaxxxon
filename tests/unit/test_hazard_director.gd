@@ -23,10 +23,11 @@ func test_load_hazards() -> void:
 		{"kind": "gate", "cell": Vector3i(5, 0, 0), "period": 3.0, "phase": 1.0},
 		{"kind": "gate", "cell": Vector3i(6, 0, 0)},
 		{"kind": "silo", "cell": Vector3i(7, 0, 0), "period": 1.5, "phase": 0.5},
+		{"kind": "volcano", "cell": Vector3i(8, 0, 0), "period": 2.0, "phase": 0.25},
 		"not a dictionary",
 	]
 	director.load_hazards(source)
-	assert_eq(director.hazards.size(), 7)
+	assert_eq(director.hazards.size(), 8)
 	assert_eq(director.elapsed, 0.0)
 	assert_eq(director.hazards[0]["kind"], "mine")
 	assert_eq(director.hazards[0]["cell"], Vector3i(1, 0, 0))
@@ -41,9 +42,11 @@ func test_load_hazards() -> void:
 	assert_almost_eq(float(director.hazards[5]["phase"]), 0.0, 0.0001)
 	assert_eq(director.hazards[6]["kind"], "silo")
 	assert_almost_eq(float(director.hazards[6]["period"]), 1.5, 0.0001)
+	assert_eq(director.hazards[7]["kind"], "volcano")
 	for hazard in director.hazards:
 		assert_true(
-			hazard["kind"] == "mine" or hazard["kind"] == "gate" or hazard["kind"] == "silo"
+			hazard["kind"] == "mine" or hazard["kind"] == "gate"
+			or hazard["kind"] == "silo" or hazard["kind"] == "volcano"
 		)
 
 	source[0]["cell"] = Vector3i(9, 9, 9)
@@ -132,6 +135,21 @@ func test_update() -> void:
 		"active": true,
 	})
 	assert_true(silo_director.active_at(Vector3i(2, 0, 1)))
+
+	# Volcanoes erupt deterministically on each period boundary too.
+	var volcano_director: HazardDirector = Lib.new()
+	volcano_director.load_hazards([
+		{"kind": "volcano", "cell": Vector3i(4, 0, 2), "period": 1.0, "phase": 0.0},
+	])
+	assert_eq(volcano_director.update(0.5), [])
+	var vol_events: Array[Dictionary] = volcano_director.update(0.6)
+	assert_eq(vol_events.size(), 1)
+	assert_eq(vol_events[0], {
+		"kind": "volcano",
+		"cell": Vector3i(4, 0, 2),
+		"active": true,
+	})
+	assert_true(volcano_director.active_at(Vector3i(4, 0, 2)))
 
 
 func test_active_at() -> void:

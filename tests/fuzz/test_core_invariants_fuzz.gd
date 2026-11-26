@@ -42,6 +42,8 @@ func test_depth_order_stability() -> void:
 		assert_true(Iso.sort_by_depth(a, nearer))
 		var nearer_x := Vector3(a.x + 1.0, a.y, a.z)
 		assert_true(Iso.sort_by_depth(a, nearer_x))
+		var higher_y := Vector3(a.x, a.y + 1.0, a.z)
+		assert_true(Iso.sort_by_depth(a, higher_y))
 
 
 func test_movement_never_leaves_bounds() -> void:
@@ -269,3 +271,17 @@ func test_silo_missile_and_pool_invariants_fuzz() -> void:
 	assert_true(session.advance_level())
 	assert_eq(session.projectiles.size(), 0)
 	assert_eq(session.enemy_projectiles.size(), 0)
+	assert_true(session.load_level("level_03"))
+	session.spawn_wave({
+		"count": 8, "interval": 1.0, "types": ["scout"],
+		"lanes": [4, 6, 8], "altitudes": [1], "depth": 5,
+		"speed": 2.0, "total_waves": 2,
+	}, 0)
+	var eruptions: int = 0
+	for _j in range(CASES):
+		session.step_tick(rng.next_int(0, 6), rng.next_int(0, 3) == 0)
+		assert_true(session.enemy_projectiles.size() <= SessionClass.MAX_ENEMY_PROJECTILES)
+		for ev in session.drain_events():
+			if str(ev.get("type", "")) == "volcano_erupt":
+				eruptions += 1
+	assert_true(eruptions > 0)

@@ -8,13 +8,14 @@ extends Node2D
 const Iso = preload("res://scripts/core/iso_projection.gd")
 const Palette = preload("res://scripts/presentation/visual_palette.gd")
 
-const HULL_COLOR := Color(0.72, 0.88, 1.0, 1.0)
-const HULL_SHADOW := Color(0.14, 0.32, 0.58, 1.0)
-const WING_COLOR := Color(0.18, 0.52, 0.86, 1.0)
-const WING_EDGE := Color(0.05, 0.16, 0.34, 1.0)
-const CANOPY_COLOR := Color(0.20, 0.95, 1.0, 1.0)
-const ENGINE_COLOR := Color(1.0, 0.62, 0.20, 1.0)
-const ENGINE_GLOW := Color(1.0, 0.55, 0.15, 0.28)
+const HULL_COLOR := Color(0.96, 0.98, 1.0, 1.0)
+const HULL_SHADOW := Color(0.22, 0.30, 0.46, 1.0)
+const WING_COLOR := Color(0.76, 0.84, 0.96, 1.0)
+const WING_EDGE := Color(0.06, 0.10, 0.20, 1.0)
+const WING_TRIM := Color(1.0, 0.64, 0.18, 1.0)
+const CANOPY_COLOR := Color(0.18, 0.96, 1.0, 1.0)
+const ENGINE_COLOR := Color(1.0, 0.74, 0.26, 1.0)
+const ENGINE_GLOW := Color(1.0, 0.48, 0.12, 0.45)
 
 var visual_cell: Vector3 = Vector3.ZERO
 var facing: int = 1
@@ -80,8 +81,9 @@ func _draw_wings() -> void:
 	])
 	for wing in [left, right]:
 		draw_colored_polygon(wing, WING_COLOR)
-		draw_polyline(wing, WING_EDGE, 2.0, true)
-		draw_line(wing[1], wing[2], Color(1.0, 0.60, 0.22, 0.9), 2.0)
+		draw_polyline(wing, WING_EDGE, 2.2, true)
+		draw_line(wing[0], wing[1], WING_TRIM, 2.5)
+		draw_line(wing[1], wing[2], WING_TRIM, 2.5)
 
 	var canard_left := PackedVector2Array([
 		Vector2(-7.0, -20.0),

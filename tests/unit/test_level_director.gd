@@ -3,7 +3,7 @@ extends GutTest
 
 const LevelDirectorLib = preload("res://scripts/core/level_director.gd")
 
-const GLYPHS: String = ".#/^MXSPG"
+const GLYPHS: String = ".#/^MXSVPG"
 
 
 func _cell(values: Array) -> Vector3i:
@@ -13,9 +13,10 @@ func _cell(values: Array) -> Vector3i:
 func test_level_ids() -> void:
 	var director: LevelDirector = LevelDirectorLib.new()
 	var ids: Array[String] = director.level_ids()
-	assert_eq(ids.size(), 2)
+	assert_eq(ids.size(), 3)
 	assert_eq(ids[0], "level_01")
 	assert_eq(ids[1], "level_02")
+	assert_eq(ids[2], "level_03")
 	var copy: Array[String] = ids.duplicate()
 	copy[0] = "not_a_level"
 	assert_eq(director.level_ids()[0], "level_01")
@@ -81,6 +82,9 @@ func test_advance() -> void:
 	assert_true(director.advance())
 	assert_eq(director.level_index, 1)
 	assert_eq(director.snapshot()["id"], "level_02")
+	assert_true(director.advance())
+	assert_eq(director.level_index, 2)
+	assert_eq(director.snapshot()["id"], "level_03")
 	var at_last: Dictionary = director.snapshot()
 	assert_false(director.advance())
 	assert_eq(director.snapshot(), at_last)
@@ -88,6 +92,17 @@ func test_advance() -> void:
 	director.current = {}
 	assert_true(director.advance())
 	assert_eq(director.snapshot()["id"], "level_01")
+
+
+func test_current_theme() -> void:
+	var director: LevelDirector = LevelDirectorLib.new()
+	assert_eq(director.current_theme(), "trench")
+	assert_true(director.load_level("level_02"))
+	assert_eq(director.current_theme(), "trench")
+	assert_true(director.load_level("level_03"))
+	assert_eq(director.current_theme(), "volcanic")
+	director.current = {}
+	assert_eq(director.current_theme(), "trench")
 
 
 func test_reset() -> void:
@@ -126,7 +141,7 @@ func test_snapshot() -> void:
 
 
 func test_authored_levels_are_well_formed() -> void:
-	assert_eq(LevelDirectorLib.LEVELS.size(), 2)
+	assert_eq(LevelDirectorLib.LEVELS.size(), 3)
 	for level_id in LevelDirectorLib.LEVELS.keys():
 		var level: Dictionary = LevelDirectorLib.LEVELS[level_id]
 		assert_false(str(level["name"]).is_empty())

@@ -20,6 +20,7 @@ const CUE_MAP: Dictionary = {
 	"level_load": "sfx_wave_start", "level_advance": "sfx_wave_start",
 	"no_damage_bonus": "sfx_wave_clear", "spawn_rejected": "sfx_warning",
 	"perk": "sfx_wave_clear", "silo_launch": "sfx_enemy_shot",
+	"volcano_erupt": "sfx_explosion",
 }
 
 const CAPTION_MAP: Dictionary = {
@@ -35,6 +36,7 @@ const CAPTION_MAP: Dictionary = {
 	"level_load": "Level loaded", "level_advance": "Level advanced",
 	"no_damage_bonus": "No-damage bonus", "spawn_rejected": "Spawn blocked",
 	"perk": "Perk gained", "silo_launch": "Silo missile launched",
+	"volcano_erupt": "Volcano lava spout",
 }
 
 const CHANNELS: Array[String] = ["master", "music", "sfx"]

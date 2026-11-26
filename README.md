@@ -11,20 +11,25 @@ axonometric projection, while all gameplay rules live in a headless, determinist
 ## Status
 
 Phases 0–5R and Phase 7 (Performance, DoF & Motion Smoothness) are implemented: an axonometric
-arcade shooter with a menu, 8 selectable soundtracks, continuous sub-cell interpolated movement,
-swept-shot collision, seeded waves with archetype-specific behavior, authored ASCII levels, ground
-missile silos, hazards, pickups, phoenix space-birds, DoF occlusion, a dirty-flagged HUD/radar,
-overlays, settings, music and sound effects. Desktop and Web exports are published; automated
-checks cover determinism, rendered P95 frame time, leaks, deadcode, and 100% core API, fuzz-reach
-and Python coverage. Manual browser audio/input sign-off and playtest tuning remain; see
+arcade shooter with a menu, sector selector (including the volcanic *Magma Rift* level), 8
+selectable soundtracks, continuous sub-cell interpolated movement, swept-shot collision, seeded
+waves with archetype-specific behavior, three authored ASCII levels, detailed vertical silo
+missiles, volcano lava spouts, hazards, pickups, phoenix space-birds, per-voxel DoF cutaway
+occlusion, `F12` screenshot capture, a dirty-flagged HUD/radar, overlays, settings, music and
+sound effects. Desktop and Web exports are published; automated checks cover determinism,
+rendered P95 frame time, leaks, deadcode, and 100% core API, fuzz-reach and Python coverage.
+Manual browser audio/input sign-off and playtest tuning remain; see
 [docs/roadmap.md](docs/roadmap.md) for status and [docs/release-notes.md](docs/release-notes.md)
 for release details.
 
 The game opens on a main menu backed by the high-resolution `assets/ui/klaxxxon_logo.svg`
-logo, which also appears at the top of this README. Press **Enter** to launch, or use
-`Left`/`Right` (`[`/`]` / `M` / `<` `>`) to pick from 8 soundtracks or Auto (Per-Level).
-The menu footer shows the version and short commit SHA embedded in release builds. See
-[docs/release-notes.md](docs/release-notes.md) for the 0.3.0 release notes and controls.
+logo, which also appears at the top of this README. Press **Enter** to launch, `L` (or `<` `>`)
+to choose a starting sector (`Ion Thrust`, `Trench Run`, or `Magma Rift [Volcano]`),
+`Left`/`Right` (`[`/`]` / `M` / `<` `>`) to pick from 8 soundtracks or Auto (Per-Level), and
+`F12` at any time to capture a PNG screenshot (`user://screenshots/` on desktop or browser
+download on Web). The menu footer shows the version and short commit SHA embedded in release
+builds. See [docs/release-notes.md](docs/release-notes.md) for the 0.4.0 release notes and
+controls.
 
 ## Requirements
 

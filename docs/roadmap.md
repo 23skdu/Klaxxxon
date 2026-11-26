@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
-**Version:** 0.5
-**Status:** Living plan, updated 2026-11-25 after publishing v0.3.0 (commit `80fa7b4`, tag `v0.3.0`)
+**Version:** 0.6
+**Status:** Living plan, updated 2026-11-25 for v0.4.0 (DoF cutaway fix, detailed missiles, volcanic level_03, F12 screenshots)
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -46,9 +46,10 @@ Individual tasks for Phases 0, 1, 2, 3, 4, 5, 5R, and 7 have been verified as co
 - **Phase 0 (Foundation):** Pure-logic core classes under `scripts/core/`, GUT 9.7.1 unit test suite
   with 100% public API coverage, seeded fuzz suite with 100% module reach, Python verification scripts
   with 100% line coverage, post-run orphan guard, and GitHub Actions CI.
-- **Phase 1 (Projection & Movement):** Axonometric `IsoProjection`, painter-depth key
-  `(x - z) * 1000 + y` matching `+z` up-right travel, camera follow with altitude framing and forward
-  lookahead, `InputIntent` layer, and `GridMovement` with buffered steering and wall pushback recovery.
+- **Phase 1 (Projection & Movement):** Axonometric `IsoProjection`, isometric voxel depth key
+  `(x - z) + y` matching `+z` up-right travel without altitude inversions, camera follow with
+  altitude framing and forward lookahead, `InputIntent` layer, and `GridMovement` with buffered
+  steering and wall pushback recovery.
 - **Phase 2 (Combat & Collision):** Swept projectile collision against grid cells, pooled `Projectile`
   recycling in `GameSession`, wall pushback and auto-forward reset, shield invulnerability windows,
   fuel drain and periodic recovery, and typed `GameplayEvents`. Deferred items:
@@ -57,17 +58,20 @@ Individual tasks for Phases 0, 1, 2, 3, 4, 5, 5R, and 7 have been verified as co
   space-bird), `WaveDirector` spawn masks validated against level geometry, aimed/burst/spread/sweep/dive
   enemy fire patterns, combo scoring, bomb drops, and aerial mines.
 - **Phase 4 (Levels & Hazards):** `LevelParser` layered ASCII legend (`.`, `#`, `/`, `^`, `M`, `X`, `S`,
-  `P`, `G`), two authored multi-route levels (`level_01` and `level_02`) with widened first-wall approach
-  corridors, timed gates, mines, ground-placed (`y = 0`) upward-firing missile silos (`S`), deterministic
-  pickup trails, and the leak-safe `klaxxxon_level_validation` editor plugin.
-- **Phase 5 & 5R (Presentation, UX & Runtime Integration):** Direct MENU launch with interactive 8-track
-  soundtrack selector (`Auto` plus `level_01`..`level_08`, persisted in `AccessibilitySettings`), HUD and
+  `V`, `P`, `G`), three authored multi-route levels (`level_01` *Ion Thrust*, `level_02` *Trench Run*,
+  and volcanic `level_03` *Magma Rift*) with open launch corridors, timed gates, mines, ground-placed
+  (`y = 0`) detailed rocket silos (`S`), erupting lava-spout volcanoes (`V`), deterministic pickup
+  trails, and the leak-safe `klaxxxon_level_validation` editor plugin.
+- **Phase 5 & 5R (Presentation, UX & Runtime Integration):** Direct MENU launch with Sector picker
+  (`L` / `<` `>`), interactive 8-track soundtrack selector (`Auto` plus `level_01`..`level_08`), `F12`
+  in-game PNG screenshot capture (`ScreenshotNamer` + `ScreenshotCapture`) across every scene, HUD and
   compact radar, colorblind palettes and shape coding, accessibility remapping and one-handed presets,
-  SpacePort upgrade shop, and full runtime reachability across all 37 core modules.
+  SpacePort upgrade shop, and full runtime reachability across all 38 core modules.
 - **Phase 7 (Performance, DoF & Motion Smoothness):**
-  - Fixed painter's order across `IsoProjection.depth_key` (`x - z`), far-to-near atmospheric skyline
-    bands, full-viewport multi-plane parallax starfield, altitude-faithful wall/overpass segments, and
-    split-around-`ShipView` foreground occlusion with smart foreground DoF fade and altitude drop-lines.
+  - Fixed true isometric voxel depth sorting `(x - z) + y`, per-voxel walls with deep X-ray glass
+    cutaway (`0.08` fill alpha) + tactical fighter locator ring, deep-space clear color and far-horizon
+    isometric skyline, high-contrast fighter palette, detailed vertical rockets, and volcanic magma
+    theme with erupting volcano lava spouts.
   - Continuous sub-cell forward projection for both ship (`GameSession.visual_forward_fraction()`) and
     enemies (`Enemy.visual_position()`) without altering integer rules or `ReplayHash`.
   - Dirty-flagged `HudView` and `RadarView` rendering wired to `HudModel` formatters.
@@ -120,9 +124,29 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 - Scene churn leaves no orphan nodes, ObjectDB instances, or resources behind.
 - Web build passes the manual input/audio checklist on the deployed Pages artifact.
 
-## Gap Analysis - 2026-11-25 (Depth-of-Field, Leaks, Deadcode, Soundtracks & Phase 7)
+## Gap Analysis - 2026-11-25 (v0.4.0: DoF Overhaul, Rockets, Volcano Level & Screenshots)
 
-### Fixed in this pass
+### Fixed in v0.4.0
+
+- **Depth-of-Field & fighter visibility overhaul (visually verified via live Godot captures):**
+  - Switched `IsoProjection.depth_key()` to `(x - z) + y` so ground blocks and far-left walls no
+    longer invert ahead of an airborne fighter; switched `BattlefieldView` to per-voxel `(x, y, z)`
+    wall rendering with deep X-ray cutaway (`0.08` fill alpha) and a tactical locator ring on overlap.
+  - Cleared overhanging `y = 2` ceilings above launch corridors in `level_01` and `level_02`, added
+    deep-space `default_clear_color` and full-envelope atmospheric backdrop, anchored isometric
+    far-horizon skyline strictly beyond `+z`, and boosted fighter hull/wing contrast.
+- **Detailed vertical missiles:** Upgraded `silo_missile` rendering in `BattlefieldView` to metallic
+  white rockets with red warhead nosecones, dark-steel tail fins, hazard bands, animated thruster
+  flames, and launch smoke puffs from armored ground pads.
+- **Volcanic level (`level_03` *Magma Rift*) with erupting lava spouts:** Added `V` volcano glyph
+  (`LevelParser`, `HazardDirector`, `GameSession._spawn_lava_spout()`, `SoundCueDirector`), obsidian
+  volcanic theme in `TrenchView`/`BattlefieldView`, conical ground volcanoes, surging molten lava
+  geysers (`kind = "lava_spout"`), and a main-menu Sector picker (`L` or `<` / `>`).
+- **In-game screenshot capture (`F12` / `Print`):** Added pure-logic `ScreenshotNamer` (100% unit +
+  fuzz tested) and `ScreenshotCapture` wired across Main Menu, Settings, SpacePort, and Gameplay
+  (desktop PNG file save in `user://screenshots/` + Web browser download).
+
+### Fixed earlier in v0.3.0
 
 - **Depth-of-Field & 3D occlusion fixes:**
   - Fixed `IsoProjection.depth_key()` from `(x + z) * 1000 + y` to `(x - z) * 1000 + y` so painter's
@@ -191,6 +215,7 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 | 2026-11-25 | Cache static floor/skyline in `TrenchView` `CanvasGroup` and pool projectiles/render dicts | Eliminates per-frame static tessellation and steady-state GC churn |
 | 2026-11-25 | Expand soundtrack roster to 8 selectable scores persisted in `AccessibilitySettings` | Lets players preview and lock any score or leave per-level auto from the main menu |
 | 2026-11-25 | Publish `v0.3.0` (tag `v0.3.0`, commit `80fa7b4`) with 4 platform builds and checksums | Ships Phase 7 smoothness, DoF occlusion, missile silos, 8 soundtracks, and tightened gates |
+| 2026-11-25 | Use `(x - z) + y` per-voxel depth, X-ray cutaway, rockets, volcano `level_03`, `F12` shots | Eliminates fighter occlusion, adds Magma Rift lava spouts, and enables instant bug captures |
 
 ## Risk Register
 

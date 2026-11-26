@@ -21,6 +21,7 @@ const SoundtrackLib = preload("res://scripts/core/soundtrack_director.gd")
 const SpacePortLib = preload("res://scripts/core/space_port.gd")
 const InputBindings = preload("res://scripts/presentation/input_bindings.gd")
 const AudioUnlock = preload("res://scripts/presentation/audio_unlock.gd")
+const ScreenshotCapture = preload("res://scripts/presentation/screenshot_capture.gd")
 
 const SFX_PATHS: Dictionary = {
 	"sfx_bump": "res://assets/audio/sfx/sfx_bump.wav",
@@ -86,9 +87,16 @@ func _ready() -> void:
 	session.begin_run()
 	space_port = SpacePortLib.new()
 	session.apply_upgrades(space_port.upgrade_values())
-	if not session.load_level("level_01"):
-		push_error("Missing authored level_01; gameplay cannot start.")
-		return
+	var start_level: String = "level_01"
+	if get_tree() != null and get_tree().root.has_meta("klaxxxon_start_level"):
+		var requested: String = str(get_tree().root.get_meta("klaxxxon_start_level"))
+		if not requested.is_empty():
+			start_level = requested
+	if not session.load_level(start_level):
+		if not session.load_level("level_01"):
+			push_error("Missing authored level_01; gameplay cannot start.")
+			return
+		start_level = "level_01"
 	session.spawn_wave(_wave_config_for(session.grid), session.level_director.level_index)
 
 	var level: LevelGrid = session.grid
@@ -99,7 +107,9 @@ func _ready() -> void:
 	ship_view.set_visual_cell(_display_cell)
 	ship_view.set_facing(session.movement.facing)
 	trench_view.setup(level)
+	trench_view.set_theme(session.level_director.current_theme())
 	battlefield_view.set_level(level)
+	battlefield_view.set_theme(session.level_director.current_theme())
 	debug_overlay.update_info(0, session.movement.position, 0.0)
 
 	# Load persisted accessibility preferences and apply them before the first frame.
@@ -116,7 +126,7 @@ func _ready() -> void:
 
 	# Per-level or menu-selected score.
 	_soundtrack = SoundtrackLib.new()
-	_play_level_music("level_01")
+	_play_level_music(start_level)
 	sfx_player.volume_db = linear_to_db(settings.sfx_volume * settings.master_volume)
 	sound_cues.set_volume("master", settings.master_volume)
 	sound_cues.set_volume("sfx", settings.sfx_volume)
@@ -144,6 +154,14 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Browsers suspend WebAudio until the first gesture; unlock on any input.
 	AudioUnlock.unlock(music_player)
+	if event.is_action_pressed("screenshot"):
+		var shot_result: Dictionary = ScreenshotCapture.capture(get_viewport())
+		if bool(shot_result.get("ok", false)):
+			sound_cues.captions.append("Screenshot saved: %s" % str(shot_result["filename"]))
+			_last_caption_text = ""
+			_refresh_hud()
+		get_viewport().set_input_as_handled()
+		return
 	# Escape is also bound to `pause`, so cancel must win before the pause branch.
 	if event.is_action_pressed("ui_cancel"):
 		if session != null and session.state.transition(GameStateMachine.Event.QUIT_TO_MENU):
@@ -285,7 +303,9 @@ func _handoff_level() -> void:
 	_current_visual = start_visual
 	_display_cell = start_visual
 	trench_view.setup(level)
+	trench_view.set_theme(session.level_director.current_theme())
 	battlefield_view.set_level(level)
+	battlefield_view.set_theme(session.level_director.current_theme())
 	session.configure_movement_assist(settings.assist_speed, session.speed_boost)
 	game_camera.configure(0.0, float(level.dimensions().z) + 8.0, settings.camera_lookahead)
 	var ids: Array[String] = session.level_director.level_ids()

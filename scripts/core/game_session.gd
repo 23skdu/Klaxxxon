@@ -28,6 +28,8 @@ const ENEMY_SHOT_SPEED: float = 10.0
 const ENEMY_SHOT_TTL: float = 4.0
 const SILO_MISSILE_SPEED: float = 3.2
 const SILO_MISSILE_TTL: float = 2.0
+const LAVA_SPOUT_SPEED: float = 2.8
+const LAVA_SPOUT_TTL: float = 2.3
 const MAX_ENEMY_PROJECTILES: int = 24
 const PICKUP_TTL: float = 18.0
 
@@ -187,8 +189,11 @@ func tick(delta: float, action: int) -> Dictionary:
 	var hazard_events: Array[Dictionary] = hazards.update(delta)
 	for hazard_event in hazard_events:
 		events.emit("hazard", hazard_event)
-		if str(hazard_event.get("kind", "")) == "silo":
+		var hazard_kind: String = str(hazard_event.get("kind", ""))
+		if hazard_kind == "silo":
 			_spawn_silo_missile(hazard_event.get("cell", Vector3i.ZERO))
+		elif hazard_kind == "volcano":
+			_spawn_lava_spout(hazard_event.get("cell", Vector3i.ZERO))
 	if hazards.active_at(movement.position):
 		report["hazard_hit"] = true
 		_damage_ship("hazard", {"cell": movement.position})
@@ -681,13 +686,14 @@ func _acquire_projectile(
 		direction: Vector3,
 		speed: float,
 		hit_damage: int,
-		lifetime: float) -> Projectile:
+		lifetime: float,
+		shot_kind: String = "laser") -> Projectile:
 	## Reuse a pooled Projectile when available to avoid steady-state GC churn.
 	if not _projectile_pool.is_empty():
 		var reused: Projectile = _projectile_pool.pop_back()
-		reused.reset(origin, direction, speed, hit_damage, lifetime)
+		reused.reset(origin, direction, speed, hit_damage, lifetime, shot_kind)
 		return reused
-	return Projectile.new(origin, direction, speed, hit_damage, lifetime)
+	return Projectile.new(origin, direction, speed, hit_damage, lifetime, shot_kind)
 
 
 func _release_projectile(shot: Projectile) -> void:
@@ -713,9 +719,21 @@ func _spawn_silo_missile(silo_cell: Vector3i) -> void:
 		return
 	var origin: Vector3 = Vector3(float(silo_cell.x), float(silo_cell.y), float(silo_cell.z))
 	var missile: Projectile = _acquire_projectile(
-		origin, Vector3(0.0, 1.0, 0.0), SILO_MISSILE_SPEED, 1, SILO_MISSILE_TTL)
+		origin, Vector3(0.0, 1.0, 0.0), SILO_MISSILE_SPEED, 1, SILO_MISSILE_TTL, "silo_missile")
 	enemy_projectiles.append(missile)
 	events.emit("silo_launch", {"cell": silo_cell})
+
+
+func _spawn_lava_spout(volcano_cell: Vector3i) -> void:
+	## Erupt an upward spout of molten lava (+y) from a ground volcano crater.
+	if enemy_projectiles.size() >= MAX_ENEMY_PROJECTILES:
+		return
+	var origin: Vector3 = Vector3(
+		float(volcano_cell.x), float(volcano_cell.y), float(volcano_cell.z))
+	var spout: Projectile = _acquire_projectile(
+		origin, Vector3(0.0, 1.0, 0.0), LAVA_SPOUT_SPEED, 1, LAVA_SPOUT_TTL, "lava_spout")
+	enemy_projectiles.append(spout)
+	events.emit("volcano_erupt", {"cell": volcano_cell})
 
 
 func _spawn_enemy_shots(fire_events: Array[Dictionary]) -> void:
@@ -743,7 +761,7 @@ func _spawn_enemy_shots(fire_events: Array[Dictionary]) -> void:
 				return
 			var direction: Vector3 = (base + offset).normalized()
 			var shot: Projectile = _acquire_projectile(
-				origin, direction, ENEMY_SHOT_SPEED, 1, ENEMY_SHOT_TTL)
+				origin, direction, ENEMY_SHOT_SPEED, 1, ENEMY_SHOT_TTL, "enemy_shot")
 			enemy_projectiles.append(shot)
 
 

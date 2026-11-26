@@ -1188,16 +1188,19 @@ class ReleaseConfigurationTests(unittest.TestCase):
     def test_release_notes_document_version_and_controls(self) -> None:
         notes = (REPO_ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
 
+        self.assertIn("## 0.4.0", notes)
         self.assertIn("## 0.3.0", notes)
         self.assertIn("## 0.2.0", notes)
         self.assertIn("## 0.1.0", notes)
         self.assertIn("### Controls", notes)
         self.assertIn("`Space`", notes)
         project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
-        self.assertIn('config/version="0.3.0"', project)
+        self.assertIn('config/version="0.4.0"', project)
+        self.assertIn("environment/defaults/default_clear_color=", project)
+        self.assertIn("screenshot={", project)
         presets = (REPO_ROOT / "export_presets.cfg").read_text(encoding="utf-8")
-        self.assertIn('application/short_version="0.3.0"', presets)
-        self.assertIn('application/version="0.3.0"', presets)
+        self.assertIn('application/short_version="0.4.0"', presets)
+        self.assertIn('application/version="0.4.0"', presets)
 
     def test_readme_links_release_notes_and_pages_workflow(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -1309,7 +1312,11 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("AudioUnlock.unlock(music_player)", main_game)
         self.assertIn("event.is_action_pressed(\"ui_accept\")", main_game)
         self.assertIn("_play_level_music", main_game)
+        self.assertIn("ScreenshotCapture.capture(", main_game)
+        self.assertIn("ScreenshotCapture.capture(", menu)
+        self.assertIn("ScreenshotCapture.capture(", settings)
         self.assertIn("cycle_soundtrack", menu)
+        self.assertIn("cycle_level", menu)
         self.assertIn("soundtrack.next_level_id", menu)
 
     def test_phoenix_bird_presentation_is_wired(self) -> None:
@@ -1332,6 +1339,9 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("battlefield_view.set_reduced_motion(", main_game)
         self.assertIn('"shadow":', palette)
         self.assertIn("func _draw_shadow", battlefield)
+        self.assertIn("func _draw_vertical_missile", battlefield)
+        self.assertIn("func _draw_lava_spout", battlefield)
+        self.assertIn("func _draw_volcano_cone", battlefield)
         self.assertIn("_draw_shadow(world,", battlefield)
         self.assertIn("_draw_shadow(_player_cell,", battlefield)
 

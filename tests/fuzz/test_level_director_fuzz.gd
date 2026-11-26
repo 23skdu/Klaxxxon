@@ -17,7 +17,7 @@ func _is_sorted(ids: Array[String]) -> bool:
 
 
 func _random_id(rng: SeededRng, ids: Array[String]) -> String:
-	var choices: Array[String] = ["", "level_00", "level_03", "LEVEL_01", "bogus"]
+	var choices: Array[String] = ["", "level_00", "level_04", "LEVEL_01", "bogus"]
 	choices.append_array(ids)
 	return choices[rng.next_int(0, choices.size() - 1)]
 
@@ -41,7 +41,7 @@ func test_level_director_seeded_operations() -> void:
 	var failures: Array[String] = []
 	for case in range(CASES):
 		var ids: Array[String] = director.level_ids()
-		if ids.size() != 2 or not _is_sorted(ids):
+		if ids.size() != 3 or not _is_sorted(ids):
 			failures.append("case %d: level_ids not sorted or wrong size" % case)
 
 		var action: int = rng.next_int(0, 3)
@@ -100,7 +100,7 @@ func test_level_director_snapshot_is_history_independent() -> void:
 		var ids: Array[String] = director.level_ids()
 		var target: String = ids[rng.next_int(0, ids.size() - 1)]
 		if rng.next_int(0, 4) == 0:
-			target = "level_%02d" % rng.next_int(3, 9)
+			target = "level_%02d" % rng.next_int(4, 9)
 		var expected: bool = ids.has(target)
 		if director.load_level(target) != expected or reference.load_level(target) != expected:
 			failures.append("case %d: load_level result mismatch" % case)

@@ -9,7 +9,7 @@ const LevelParserLib = preload("res://scripts/core/level_parser.gd")
 const Rng = preload("res://scripts/core/seeded_rng.gd")
 
 const CASE_COUNT: int = 240
-const KNOWN_GLYPHS: Array[String] = [".", "#", "/", "^", "M", "X", "S", "P", "G"]
+const KNOWN_GLYPHS: Array[String] = [".", "#", "/", "^", "M", "X", "S", "V", "P", "G"]
 const UNKNOWN_GLYPHS: Array[String] = ["?", "~", "!", "@", "%"]
 
 
@@ -42,7 +42,7 @@ func test_level_parser_fuzz() -> void:
 			assert_true(entry.has("kind") and entry.has("cell"), "case %d hazard keys" % case)
 			var kind: String = str(entry["kind"])
 			assert_true(
-				kind == "mine" or kind == "gate" or kind == "silo",
+				kind == "mine" or kind == "gate" or kind == "silo" or kind == "volcano",
 				"case %d hazard kind %s" % [case, kind]
 			)
 
@@ -113,7 +113,7 @@ func _valid_layers(shape_rng: SeededRng, glyph_rng: SeededRng) -> Array:
 	var depth: int = shape_rng.next_int(1, 3)
 	var height: int = shape_rng.next_int(2, 4)
 	var width: int = shape_rng.next_int(2, 6)
-	var filler: Array[String] = [".", ".", "#", "/", "^", "M", "X", "S"]
+	var filler: Array[String] = [".", ".", "#", "/", "^", "M", "X", "S", "V"]
 	var positions: Array[Vector3i] = []
 
 	for z in range(depth):

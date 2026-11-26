@@ -533,3 +533,23 @@ func test_wave_clear_ends_run() -> void:
 	session.update_wave(0.1)
 	assert_eq(session.state.state, GameStateMachine.State.VICTORY)
 	assert_eq(session.score.score, 150)
+
+
+func test_volcano_erupts_lava_spout() -> void:
+	var session: GameSession = Session.new(null, Rng.new(12))
+	session.begin_run()
+	assert_true(session.load_level("level_03"))
+	session.movement.position = Vector3i(4, 1, 0)
+	session.hazards.load_hazards([
+		{"kind": "volcano", "cell": Vector3i(8, 0, 2), "period": 0.5, "phase": 0.0},
+	])
+	session.tick(0.6, Movement.Action.NONE)
+	var erupted: bool = false
+	for ev in session.drain_events():
+		if str(ev.get("type", "")) == "volcano_erupt":
+			erupted = true
+	assert_true(erupted)
+	var shots: Array = session.active_enemy_projectiles()
+	assert_eq(shots.size(), 1)
+	assert_eq(shots[0].kind, "lava_spout")
+	assert_true(shots[0].velocity.y > 0.0)

@@ -160,15 +160,47 @@ func test_presentation_helpers_support_result_flow() -> void:
 
 
 func test_battlefield_depth_orders_far_z_before_near_z() -> void:
-	## Regression: `+z` projects up-right (farther away), so wall segments and
-	## entities with larger z must sort before nearer cells with smaller z.
+	## Regression: `+z` projects up-right (farther away), so wall voxels and
+	## entities with larger z must sort before nearer cells, and an airborne
+	## fighter must sort ahead of lower ground blocks and far-left walls.
 	var session: GameSession = _session()
 	var battlefield: Node2D = load("res://scripts/presentation/battlefield_view.gd").new()
 	battlefield.set_level(session.grid)
-	var visual: Vector3 = Vector3(5.0, 1.0, 2.0)
+	var visual: Vector3 = Vector3(4.0, 1.0, 0.0)
 	battlefield.render(session, visual)
 	var items: Array[Dictionary] = battlefield.get("_render_items")
 	assert_true(items.size() > 1)
 	for i in range(1, items.size()):
 		assert_true(float(items[i - 1]["depth"]) <= float(items[i]["depth"]))
+	var player_index: int = int(battlefield.get("_player_sort_index"))
+	for i in range(items.size()):
+		if str(items[i]["kind"]) == "wall":
+			var wcell: Vector3i = items[i]["data"]["cell"]
+			if wcell == Vector3i(3, 2, 0) or wcell == Vector3i(5, 0, 0):
+				assert_true(i < player_index,
+					"wall %s must paint behind airborne fighter" % wcell)
 	battlefield.free()
+
+
+func test_volcanic_level_erupts_lava_spouts_without_silos() -> void:
+	var session: GameSession = _session(4040)
+	assert_true(session.load_level("level_03"))
+	assert_eq(session.level_director.current_theme(), "volcanic")
+	var volcano_count: int = 0
+	var silo_count: int = 0
+	for h in session.hazards.hazards:
+		if str(h["kind"]) == "volcano":
+			volcano_count += 1
+		elif str(h["kind"]) == "silo":
+			silo_count += 1
+	assert_true(volcano_count > 0)
+	assert_eq(silo_count, 0)
+	session.resources.max_shield = 99
+	session.resources.shield = 99
+	var erupted: bool = false
+	for _step in range(180):
+		session.tick(GameSession.DEFAULT_DELTA, Movement.Action.NONE)
+		for shot in session.active_enemy_projectiles():
+			if shot.kind == "lava_spout" and shot.velocity.y > 0.0:
+				erupted = true
+	assert_true(erupted, "level_03 volcanoes must erupt upward lava spouts")

@@ -1,5 +1,40 @@
 # Klaxxxon Release Notes
 
+## 0.4.0 (2026-11-25)
+
+Klaxxxon 0.4.0 overhauls isometric Depth-of-Field and fighter visibility, upgrades vertical
+silo missiles into detailed rockets, adds a third volcanic level (`level_03` *Magma Rift*)
+with erupting lava spouts, and adds `F12` in-game screenshot capture across every screen.
+
+### 0.4 highlights
+
+- **Fixed Depth-of-Field & unobstructed fighter:** Switched `IsoProjection.depth_key()` to true
+  isometric voxel depth `(x - z) + y`, rendered walls per-voxel in `BattlefieldView` with deep
+  X-ray glass cutaway (`0.08` fill alpha) plus a tactical locator ring when occluded, cleared
+  overhanging launch ceilings in `level_01`/`level_02`, set a deep-space viewport clear color
+  and far-horizon isometric skyline, and boosted fighter figure-ground contrast.
+- **Detailed vertical missiles:** Silo missiles now render as upright metallic-white rockets
+  with red warhead nosecones, dark-steel stabilizer fins, hazard bands, animated flame plumes,
+  and trailing launch smoke rising from armored floor launch pads.
+- **Volcanic level (`level_03` *Magma Rift*):** Added the `V` volcano glyph in `LevelParser`
+  and `HazardDirector`, a volcanic obsidian/magma visual theme in `TrenchView`/`BattlefieldView`,
+  conical ground volcanoes that erupt molten `+y` lava spouts (`kind = "lava_spout"`), and a
+  main-menu Sector picker (`L` or `<` / `>`) to launch directly into any sector.
+- **In-game screenshot capture (`F12` / `Print`):** Added pure-logic `ScreenshotNamer` plus
+  `ScreenshotCapture` wired across Main Menu, Settings, SpacePort, and Gameplay — saving
+  timestamped PNGs to `user://screenshots/` on desktop (or downloading PNGs on Web) with
+  on-screen filename confirmation.
+- **Verification gates:** 390 GUT tests (69,234 asserts, 0 orphans), 257/257 public core API
+  functions (100%), 38/38 core scripts fuzzed (100%), 100% Python line coverage, zero leaks,
+  zero deadcode, rendered P95 `4.883 ms`, and live rendered screenshots visually inspected for
+  menu, trench, and volcano levels.
+
+### 0.4 known limitations
+
+- Web audio and input still require the human browser/gamepad sign-off recorded in
+  `docs/web-verification.md`.
+- Extended playtest data is still needed to finalize late-wave difficulty curves and fuel economy.
+
 ## 0.3.0 (2026-11-25)
 
 Klaxxxon 0.3.0 completes Phase 7 (Performance, Depth-of-Field & Motion Smoothness), introduces

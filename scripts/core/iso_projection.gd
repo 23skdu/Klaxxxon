@@ -13,8 +13,11 @@ extends RefCounted
 const TILE_HALF_WIDTH: float = 32.0
 const TILE_HALF_HEIGHT: float = 16.0
 const TILE_VERTICAL: float = 24.0
-## Multiplier that keeps altitude from overtaking ground depth in the sort key.
-const DEPTH_STRIDE: float = 1000.0
+## Isometric voxel depth weights: `(x - z) + y` matches `project()` so `+x`,
+## `-z`, and `+y` all move toward the camera without inverting altitude over
+## adjacent ground or far-wall cells.
+const DEPTH_GROUND_WEIGHT: float = 1.0
+const DEPTH_ALTITUDE_WEIGHT: float = 1.0
 
 
 static func project(
@@ -43,9 +46,10 @@ static func unproject_ground(
 
 
 static func depth_key(world: Vector3) -> float:
-	## Painter's algorithm key matching `project()`: `+x` moves down-right
-	## (nearer) and `+z` moves up-right (farther).  Lower values paint first.
-	return (world.x - world.z) * DEPTH_STRIDE + world.y
+	## Exact 3D camera-ray painter's key matching `project()`: `+x` (down-right),
+	## `-z` (down-left), and `+y` (higher altitude) all move toward the camera.
+	## Lower values paint first.
+	return (world.x - world.z) * DEPTH_GROUND_WEIGHT + world.y * DEPTH_ALTITUDE_WEIGHT
 
 
 static func sort_by_depth(a: Vector3, b: Vector3) -> bool:

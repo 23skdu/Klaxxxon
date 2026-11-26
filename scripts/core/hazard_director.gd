@@ -31,7 +31,7 @@ func load_hazards(descriptors: Array) -> void:
 			continue
 		var descriptor: Dictionary = entry
 		var kind: String = str(descriptor.get("kind", ""))
-		if kind != "mine" and kind != "gate" and kind != "silo":
+		if kind != "mine" and kind != "gate" and kind != "silo" and kind != "volcano":
 			continue
 		var period: float = float(descriptor.get("period", DEFAULT_PERIOD))
 		if not is_finite(period) or period < MIN_PERIOD:
@@ -68,12 +68,12 @@ func update(delta: float) -> Array[Dictionary]:
 					"active": true,
 				})
 			continue
-		if hazard["kind"] == "silo":
+		if hazard["kind"] == "silo" or hazard["kind"] == "volcano":
 			var cycle: int = _silo_index(hazard, elapsed)
 			if cycle != _silo_cycle[i]:
 				_silo_cycle[i] = cycle
 				events.append({
-					"kind": "silo",
+					"kind": hazard["kind"],
 					"cell": hazard["cell"],
 					"active": true,
 				})
@@ -95,7 +95,8 @@ func active_at(cell: Vector3i) -> bool:
 		if hazards[i]["cell"] != cell:
 			continue
 		var kind: String = str(hazards[i]["kind"])
-		if kind == "mine" or kind == "silo" or (kind == "gate" and _gate_active[i]):
+		if kind == "mine" or kind == "silo" or kind == "volcano" \
+				or (kind == "gate" and _gate_active[i]):
 			return true
 	return false
 

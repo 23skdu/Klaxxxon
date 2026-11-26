@@ -27,7 +27,7 @@ func _cell_kinds(cells: Array[Dictionary]) -> Array[String]:
 
 func test_legend() -> void:
 	var legend: Dictionary = LevelParserLib.legend()
-	assert_eq(legend.size(), 9)
+	assert_eq(legend.size(), 10)
 	assert_eq(legend["."], "open")
 	assert_eq(legend["#"], "solid")
 	assert_eq(legend["/"], "low_wall")
@@ -35,6 +35,7 @@ func test_legend() -> void:
 	assert_eq(legend["M"], "mine")
 	assert_eq(legend["X"], "gate")
 	assert_eq(legend["S"], "silo")
+	assert_eq(legend["V"], "volcano")
 	assert_eq(legend["P"], "spawn")
 	assert_eq(legend["G"], "goal")
 
@@ -173,6 +174,13 @@ func test_parse() -> void:
 	assert_eq(empty_hazards.size(), 0)
 	assert_eq(empty["spawn"], Vector3i.ZERO)
 	assert_eq(empty["goal"], Vector3i.ZERO)
+
+	var volcanic: Dictionary = LevelParserLib.parse([["P.V", "..G"]])
+	assert_true(volcanic["valid"])
+	var vol_hazards: Array[Dictionary] = volcanic["hazards"]
+	assert_eq(vol_hazards.size(), 1)
+	assert_eq(vol_hazards[0]["kind"], "volcano")
+	assert_eq(vol_hazards[0]["cell"], Vector3i(2, 0, 0))
 
 	assert_eq(
 		LevelParserLib.parse(_valid_layers()),

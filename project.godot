@@ -5,7 +5,7 @@
 
 config/name="Klaxxxon"
 config/description="Isometric axonometric space shooter inspired by Zaxxon."
-config/version="0.3.0"
+config/version="0.4.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.02, 0.03, 0.08, 1)
@@ -22,6 +22,7 @@ window/stretch/aspect="keep"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.02, 0.03, 0.08, 1)
 textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
 
@@ -90,6 +91,10 @@ debug_toggle={
 mine={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":77), Object(InputEventJoypadButton,"button_index":3)]
+}
+screenshot={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194343), Object(InputEventKey,"physical_keycode":4194313)]
 }
 
 [editor_plugins]
