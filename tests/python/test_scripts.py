@@ -1188,6 +1188,7 @@ class ReleaseConfigurationTests(unittest.TestCase):
     def test_release_notes_document_version_and_controls(self) -> None:
         notes = (REPO_ROOT / "docs" / "release-notes.md").read_text(encoding="utf-8")
 
+        self.assertIn("## 0.4.1", notes)
         self.assertIn("## 0.4.0", notes)
         self.assertIn("## 0.3.0", notes)
         self.assertIn("## 0.2.0", notes)
@@ -1195,12 +1196,12 @@ class ReleaseConfigurationTests(unittest.TestCase):
         self.assertIn("### Controls", notes)
         self.assertIn("`Space`", notes)
         project = (REPO_ROOT / "project.godot").read_text(encoding="utf-8")
-        self.assertIn('config/version="0.4.0"', project)
+        self.assertIn('config/version="0.4.1"', project)
         self.assertIn("environment/defaults/default_clear_color=", project)
         self.assertIn("screenshot={", project)
         presets = (REPO_ROOT / "export_presets.cfg").read_text(encoding="utf-8")
-        self.assertIn('application/short_version="0.4.0"', presets)
-        self.assertIn('application/version="0.4.0"', presets)
+        self.assertIn('application/short_version="0.4.1"', presets)
+        self.assertIn('application/version="0.4.1"', presets)
 
     def test_readme_links_release_notes_and_pages_workflow(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -1247,7 +1248,7 @@ class GameplayWiringTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn("session.step_tick(action, fire_held)", source)
+        self.assertIn("session.step_tick(_movement_action_for_tick(), fire_held)", source)
         self.assertNotIn("session.waves.update(FIXED_TICK)", source)
         self.assertNotIn("session.update_wave(FIXED_TICK)", source)
         self.assertNotIn("_auto_forward_ticks", source)

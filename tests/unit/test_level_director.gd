@@ -51,11 +51,11 @@ func test_load_level_deep_copy() -> void:
 	first_layer[1] = "##########"
 	director.current["name"] = "mutated"
 	assert_eq(authored["spawn"][0], 4)
-	assert_eq(authored["layers"][0][1], "####P....X..####")
+	assert_eq(authored["layers"][0][1], "##..P....X....##")
 	assert_eq(authored["name"], "Ion Thrust")
 	assert_true(director.load_level("level_01"))
 	assert_eq(director.current["spawn"][0], 4)
-	assert_eq(director.current["layers"][0][1], "####P....X..####")
+	assert_eq(director.current["layers"][0][1], "##..P....X....##")
 	assert_eq(str(director.current["name"]), "Ion Thrust")
 	assert_eq(director.snapshot()["spawn"], Vector3i(4, 1, 0))
 

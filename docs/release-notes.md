@@ -1,5 +1,40 @@
 # Klaxxxon Release Notes
 
+## 0.4.1 (2026-11-26)
+
+Klaxxxon 0.4.1 closes the gaps found by a fresh design-vs-build gap analysis: exact
+camera-ray Depth-of-Field sorting, readable altitude everywhere, calmer and diagonal
+steering, a wider navigable field, and the missing end-of-run results overlay.
+
+### 0.4.1 highlights
+
+- **Exact Depth-of-Field depth:** `IsoProjection.DEPTH_ALTITUDE_WEIGHT` is now derived from
+  the tile constants (`2 * 16 / 24 = 4/3`) instead of `1.0`, removing every painter-order tie
+  between airborne cells and adjacent ground/wall cells; the foreground X-ray cutaway fades by
+  distance to each voxel's full screen-space cube rect so tall tower edges no longer stay
+  opaque over the fighter.
+- **Fixed height visualizations:** the fighter now draws a bright altitude drop-line with one
+  pip per climbed step plus a `LOW/MID/HIGH` badge at its ground reticle, entity tethers are
+  stronger, and the radar encodes altitude with 1–3 pips beside every blip and the player
+  marker (no longer color-only).
+- **Improved controls:** held steering repeats every 6 ticks (10 cells/s) instead of every
+  frame (60 cells/s), the first press is immediate, sub-frame taps are buffered, and holding
+  two axes steers diagonally via round-robin alternation.
+- **Wider field:** all three authored levels trim rim walls to 2 columns (12 usable lanes
+  instead of ~8) with spawn, goal, and internal geometry unchanged; wave lanes and floor lane
+  guides widened to match.
+- **Results overlay fix:** natural death and victory now surface the GAME_OVER / VICTORY
+  overlay from the `run_end` event instead of leaving a frozen trench.
+- **Verification:** full GUT suite green (390 tests), 100% core API / fuzz-reach / Python
+  coverage, zero orphans, zero leaks, zero deadcode, and live Godot captures inspected for
+  cruise, high-altitude, cutaway, and game-over states.
+
+### 0.4.1 known limitations
+
+- Web audio and input still require the human browser/gamepad sign-off recorded in
+  `docs/web-verification.md`.
+- Extended playtest data is still needed to finalize late-wave difficulty curves and fuel economy.
+
 ## 0.4.0 (2026-11-25)
 
 Klaxxxon 0.4.0 overhauls isometric Depth-of-Field and fighter visibility, upgrades vertical

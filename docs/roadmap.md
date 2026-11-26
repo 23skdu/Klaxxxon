@@ -1,7 +1,7 @@
 # Klaxxxon - Implementation Roadmap
 
-**Version:** 0.6
-**Status:** Living plan, updated 2026-11-25 for v0.4.0 (DoF cutaway fix, detailed missiles, volcanic level_03, F12 screenshots)
+**Version:** 0.7
+**Status:** Living plan, updated 2026-11-26 for v0.4.1 (exact DoF depth, height readouts, steering cadence, wider corridors)
 **Owner:** TBD
 **Related document:** `docs/design.md`
 
@@ -187,6 +187,47 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 - Manual Web audio, keyboard and gamepad sign-off in `docs/web-verification.md` (P0).
 - Extended playtest tuning for `DifficultyTuner` and fuel economy (P1).
 
+## Gap Analysis - 2026-11-26 (v0.4.1: Exact DoF Depth, Height Readouts, Steering & Wider Field)
+
+A fresh gap analysis against `docs/design.md` pillars (readable depth, deliberate motion,
+color-independent meaning) found five concrete gaps between the documented intent and the
+live build; all five are fixed in v0.4.1 and verified by tests plus live Godot captures.
+
+### Fixed in v0.4.1
+
+- **Depth-of-Field sort was not the exact camera ray (design §6.3 gap):** `depth_key()` used
+  altitude weight `1.0`, but the projection's view ray requires `2 * TILE_HALF_HEIGHT /
+  TILE_VERTICAL = 4/3`. The shortcut tied airborne cells against adjacent ground/wall cells
+  (e.g. fighter `(4,1,z)` vs wall `(5,0,z)` and `(3,2,z)` all keyed `5 - z`) and mis-ordered
+  high walls behind the fighter. `DEPTH_ALTITUDE_WEIGHT` is now derived from the tile
+  constants, ties are gone, and the integration regression asserts the corrected order.
+- **Cutaway fade ignored voxel extent:** the foreground X-ray fade measured distance from the
+  fighter to each voxel's *center*, so tall/wide towers whose edges overlapped the fighter
+  stayed opaque. Fade and locator-ring triggers now use the distance to the voxel's full
+  screen-space cube rect.
+- **Broken height visualizations (design §2/§17 gap):** the player had no altitude readout at
+  all and the generic drop-line was nearly invisible; radar altitude was color-only, violating
+  the shape-coding pillar. Added a bright player altitude drop-line with one pip per climbed
+  step and a `LOW/MID/HIGH` badge at the ground reticle, strengthened entity tethers, and added
+  1–3 altitude pips to every radar blip and to the radar player marker.
+- **Controls too twitchy and single-axis (design §5/§9 gap):** held steering moved one cell
+  *per frame* (60 cells/s) and only the alphabetically-first held action was read, so diagonal
+  steering was impossible and sub-frame taps could drop. Steering now samples per tick with an
+  immediate first step, a 6-tick repeat cadence (10 cells/s), round-robin alternation when two
+  axes are held together, and a 3-slot tap buffer fed by `_unhandled_input`.
+- **Field too narrow to navigate:** rim walls consumed 3–4 columns per side of every 16-wide
+  level, leaving ~8 usable lanes. All three authored levels now keep 2-column rims (12 usable
+  lanes) with spawn, goal, and internal geometry byte-identical; wave lanes and floor lane
+  guides were widened to match.
+- **Results overlay never appeared on natural death/victory:** `run_end` only awarded credits;
+  `show_for()` was called on pause/handoff but not on core-driven `end_run()`. The GAME_OVER /
+  VICTORY overlay now surfaces from the `run_end` event (verified by live capture).
+
+### Still open after v0.4.1
+
+- Manual Web audio, keyboard and gamepad sign-off in `docs/web-verification.md` (P0).
+- Extended playtest tuning for `DifficultyTuner` and fuel economy (P1).
+
 ## Decision Log
 
 | Date | Decision | Rationale |
@@ -216,6 +257,12 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 | 2026-11-25 | Expand soundtrack roster to 8 selectable scores persisted in `AccessibilitySettings` | Lets players preview and lock any score or leave per-level auto from the main menu |
 | 2026-11-25 | Publish `v0.3.0` (tag `v0.3.0`, commit `80fa7b4`) with 4 platform builds and checksums | Ships Phase 7 smoothness, DoF occlusion, missile silos, 8 soundtracks, and tightened gates |
 | 2026-11-25 | Use `(x - z) + y` per-voxel depth, X-ray cutaway, rockets, volcano `level_03`, `F12` shots | Eliminates fighter occlusion, adds Magma Rift lava spouts, and enables instant bug captures |
+| 2026-11-26 | Derive `DEPTH_ALTITUDE_WEIGHT` as `2 * TILE_HALF_HEIGHT / TILE_VERTICAL` (4/3) | Weight 1.0 tied airborne cells against ground/wall cells; the exact camera-ray ratio removes every painter-order tie |
+| 2026-11-26 | Fade foreground cutaway by point-to-cube-rect distance | Center-distance fade let tall tower edges stay opaque over the fighter |
+| 2026-11-26 | Player altitude drop-line + pips + LOW/MID/HIGH badge; radar altitude pips | Height must read without color and without hunting for the faint generic tether |
+| 2026-11-26 | Per-tick steering with 6-tick repeat, dual-axis round-robin, 3-slot tap buffer | 60 cells/s held movement and single-axis sampling made the trench unnavigable |
+| 2026-11-26 | Trim level rims to 2 columns (12 usable lanes), keep spawn/goal/internal cells | Wider field is easier to navigate without rewriting authored routes or replay geometry |
+| 2026-11-26 | Show results overlay from the `run_end` event | Natural death/victory previously left a frozen trench with no GAME_OVER/VICTORY screen |
 
 ## Risk Register
 

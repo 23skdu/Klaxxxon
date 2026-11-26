@@ -28,7 +28,7 @@ to choose a starting sector (`Ion Thrust`, `Trench Run`, or `Magma Rift [Volcano
 `Left`/`Right` (`[`/`]` / `M` / `<` `>`) to pick from 8 soundtracks or Auto (Per-Level), and
 `F12` at any time to capture a PNG screenshot (`user://screenshots/` on desktop or browser
 download on Web). The menu footer shows the version and short commit SHA embedded in release
-builds. See [docs/release-notes.md](docs/release-notes.md) for the 0.4.0 release notes and
+builds. See [docs/release-notes.md](docs/release-notes.md) for the 0.4.1 release notes and
 controls.
 
 ## Requirements
@@ -54,7 +54,9 @@ Every push to `main` also builds the Web export and deploys it to GitHub Pages t
 
 In the demo: `A`/`D` or arrows change lane, `W`/`S` change altitude, `E`/`Q` thrust and brake,
 `Space`/`J` fire, `K` drops a bomb, `M` drops a mine, `P` pauses, `R` restarts after a run,
-`Esc` returns to the menu, and `F1` toggles the debug overlay. The HUD shows score, high score, combo, wave progress, remaining
+`Esc` returns to the menu, and `F1` toggles the debug overlay. Steering steps once per press,
+repeats every 6 ticks while held, buffers quick taps, and holding two axes (e.g. `D`+`W`)
+steers diagonally. The HUD shows score, high score, combo, wave progress, remaining
 enemies and shield/fuel gauges; PAUSED, GAME_OVER and VICTORY use full-screen overlays.
 
 Run `make help` for the full target list. For editor integration, `opencode.jsonc` in this

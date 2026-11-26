@@ -24,14 +24,20 @@ func test_unproject_ground() -> void:
 
 
 func test_depth_key() -> void:
+	## Exact camera-ray key: altitude weighs 2 * TILE_HALF_HEIGHT / TILE_VERTICAL
+	## (= 4/3), so distinct cells never tie and high far-left walls correctly
+	## sort in front of (and get cut away around) an airborne fighter.
 	assert_eq(Iso.depth_key(Vector3.ZERO), 0.0)
-	assert_eq(Iso.depth_key(Vector3(1, 2, 3)), 0.0)
-	assert_eq(Iso.depth_key(Vector3(4, 1, 0)), 5.0)
-	assert_eq(Iso.depth_key(Vector3(5, 0, 0)), 5.0)
-	assert_eq(Iso.depth_key(Vector3(3, 2, 0)), 5.0)
+	assert_almost_eq(Iso.depth_key(Vector3(1, 2, 3)), 2.0 / 3.0, 0.0001)
+	assert_almost_eq(Iso.depth_key(Vector3(4, 1, 0)), 16.0 / 3.0, 0.0001)
+	assert_almost_eq(Iso.depth_key(Vector3(5, 0, 0)), 5.0, 0.0001)
+	assert_almost_eq(Iso.depth_key(Vector3(3, 2, 0)), 17.0 / 3.0, 0.0001)
 	assert_true(Iso.depth_key(Vector3(4, 2, 0)) > Iso.depth_key(Vector3(4, 1, 0)))
-	assert_true(Iso.depth_key(Vector3(4, 2, 0)) > Iso.depth_key(Vector3(5, 0, 0)))
+	assert_true(Iso.depth_key(Vector3(4, 1, 0)) > Iso.depth_key(Vector3(5, 0, 0)))
+	assert_true(Iso.depth_key(Vector3(3, 2, 0)) > Iso.depth_key(Vector3(4, 1, 0)))
 	assert_true(Iso.depth_key(Vector3(0, 0, 1)) < Iso.depth_key(Vector3.ZERO))
+	assert_ne(Iso.depth_key(Vector3(4, 1, 0)), Iso.depth_key(Vector3(5, 0, 0)))
+	assert_ne(Iso.depth_key(Vector3(4, 1, 0)), Iso.depth_key(Vector3(3, 2, 0)))
 
 
 func test_sort_by_depth() -> void:

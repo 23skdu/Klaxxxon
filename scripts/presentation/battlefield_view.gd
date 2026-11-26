@@ -456,11 +456,20 @@ func _draw_wall_voxel(voxel: Dictionary) -> void:
 
 	# Deep X-ray glass cutaway for foreground walls near the fighter so even
 	# multiple overlapping foreground voxels never hide the ship silhouette.
+	# Distance is measured to the voxel's full screen-space cube rect, not just
+	# its center, so tall/wide towers whose edges overlap the fighter still fade.
 	var fill_alpha: float = 1.0
 	var edge_alpha: float = 1.0
 	if _drawing_foreground:
-		var mid_screen: Vector2 = base + Vector2(0.0, -Iso.TILE_VERTICAL * 0.5)
-		var dist: float = mid_screen.distance_to(_player_screen)
+		var hw: float = Iso.TILE_HALF_WIDTH
+		var hh: float = Iso.TILE_HALF_HEIGHT
+		var cube_rect := Rect2(
+			base.x - hw, base.y - Iso.TILE_VERTICAL - hh,
+			hw * 2.0, Iso.TILE_VERTICAL + hh * 2.0)
+		var closest := Vector2(
+			clampf(_player_screen.x, cube_rect.position.x, cube_rect.end.x),
+			clampf(_player_screen.y, cube_rect.position.y, cube_rect.end.y))
+		var dist: float = closest.distance_to(_player_screen)
 		if dist < PLAYER_OCCLUDE_RADIUS:
 			_foreground_overlapped_player = true
 		if dist < FOREGROUND_FADE_RADIUS:
@@ -872,6 +881,26 @@ func _draw_popup(popup: Dictionary) -> void:
 func _draw_player_shadow() -> void:
 	## Ground the player with shadow + altitude reticle without duplicating ShipView.
 	_draw_shadow(_player_cell, 1.05, int(round(_player_cell.y)))
+	_draw_player_altitude()
+
+
+func _draw_player_altitude() -> void:
+	## Bright altitude drop-line with one pip per climbed step plus a LOW/MID/HIGH
+	## badge at the ground reticle, so fighter height reads instantly even over
+	## busy wall geometry (the faint generic tether alone was unreadable).
+	var lift: int = clampi(int(round(_player_cell.y)), 0, 3)
+	var ground: Vector2 = Iso.project(Vector3(_player_cell.x, 0.0, _player_cell.z))
+	var tether: Color = _color("player")
+	tether.a = 0.55
+	if lift > 0:
+		_canvas.draw_line(ground, _player_screen, tether, 1.5)
+		for step in range(1, lift + 1):
+			var pip: Vector2 = ground.lerp(_player_screen, float(step) / float(lift + 1))
+			_canvas.draw_line(pip + Vector2(-4.0, 0.0), pip + Vector2(4.0, 0.0), tether, 1.5)
+	var badge: Color = _color("player")
+	badge.a = 0.9
+	_canvas.draw_string(ThemeDB.fallback_font, ground + Vector2(9.0, 4.0),
+		Palette.altitude_mark(lift), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, badge)
 
 
 func _draw_tracer(tracer: Dictionary) -> void:
@@ -978,7 +1007,7 @@ func _draw_shadow(world: Vector3, size: float = 1.0, altitude: int = 0) -> void:
 	if world.y > 0.08:
 		var airborne: Vector2 = Iso.project(world)
 		var tether: Color = _color("wall_edge")
-		tether.a = clampf(0.28 - 0.04 * float(lift), 0.12, 0.28)
+		tether.a = clampf(0.38 - 0.05 * float(lift), 0.18, 0.38)
 		_canvas.draw_line(ground, airborne, tether, 1.0)
 		_canvas.draw_circle(ground, 2.2, tether)
 

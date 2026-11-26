@@ -210,7 +210,7 @@ func _draw_floor(canvas: CanvasItem, dims: Vector3i) -> void:
 				base = _color("floor") if (x + z) % 2 == 0 else FLOOR_ALT
 			var color: Color = base.lerp(haze, depth_t)
 			_draw_diamond(canvas, center, color)
-			if x == 3 or x == dims.x - 4:
+			if x == 1 or x == dims.x - 2:
 				var guide: Color = (VOLCANIC_LAVA_EDGE if volcanic else _color("player")) \
 					.lerp(haze, depth_t * 0.8)
 				guide.a *= 0.65

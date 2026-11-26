@@ -13,11 +13,14 @@ extends RefCounted
 const TILE_HALF_WIDTH: float = 32.0
 const TILE_HALF_HEIGHT: float = 16.0
 const TILE_VERTICAL: float = 24.0
-## Isometric voxel depth weights: `(x - z) + y` matches `project()` so `+x`,
-## `-z`, and `+y` all move toward the camera without inverting altitude over
-## adjacent ground or far-wall cells.
+## Isometric voxel depth weights matching the exact camera ray of `project()`.
+## The view ray is `(TILE_VERTICAL, 2 * TILE_HALF_HEIGHT, -TILE_VERTICAL)`
+## (up to scale), so with the default 32/16/24 tiles one altitude step counts
+## as `2 * 16 / 24 = 4/3` lateral steps.  Using weight 1.0 for altitude tied
+## airborne cells against adjacent ground/wall cells and mis-ordered high
+## far-left walls behind the fighter; the exact ratio removes every tie.
 const DEPTH_GROUND_WEIGHT: float = 1.0
-const DEPTH_ALTITUDE_WEIGHT: float = 1.0
+const DEPTH_ALTITUDE_WEIGHT: float = (2.0 * TILE_HALF_HEIGHT) / TILE_VERTICAL
 
 
 static func project(
@@ -47,8 +50,8 @@ static func unproject_ground(
 
 static func depth_key(world: Vector3) -> float:
 	## Exact 3D camera-ray painter's key matching `project()`: `+x` (down-right),
-	## `-z` (down-left), and `+y` (higher altitude) all move toward the camera.
-	## Lower values paint first.
+	## `-z` (down-left), and `+y` (higher altitude, weighted 4/3) all move toward
+	## the camera.  Lower values paint first; distinct cells never tie.
 	return (world.x - world.z) * DEPTH_GROUND_WEIGHT + world.y * DEPTH_ALTITUDE_WEIGHT
 
 

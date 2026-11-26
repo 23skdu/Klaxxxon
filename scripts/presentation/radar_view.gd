@@ -2,7 +2,8 @@ extends Control
 ## Compact tactical radar showing lane, altitude and forward depth.
 ##
 ## The player sits at the center.  Forward enemy depth rises toward the top of
-## the widget, while lane offset runs left/right; altitude is encoded by colour.
+## the widget, while lane offset runs left/right; altitude is encoded by colour
+## AND by a stack of 1-3 pips so height stays readable without color.
 
 const RANGE: int = 8
 const GRID_COLOR: Color = Color(0.16, 0.42, 0.38, 0.55)
@@ -57,6 +58,13 @@ func _draw_player(center: Vector2) -> void:
 		center + Vector2(-6.0, 5.0),
 	])
 	draw_colored_polygon(points, PLAYER_COLOR)
+	_draw_altitude_pips(center + Vector2(8.0, 3.0), clampi(_player_cell.y, 0, 2), PLAYER_COLOR)
+
+
+func _draw_altitude_pips(origin: Vector2, altitude: int, color: Color) -> void:
+	## Non-color altitude code: one pip per altitude band (LOW=1 .. HIGH=3).
+	for i in range(altitude + 1):
+		draw_rect(Rect2(origin + Vector2(0.0, -float(i) * 3.0), Vector2(2.0, 2.0)), color)
 
 
 func _draw_blip(blip: Dictionary, center: Vector2, radar_scale: float) -> void:
@@ -79,3 +87,4 @@ func _draw_blip(blip: Dictionary, center: Vector2, radar_scale: float) -> void:
 	draw_line(
 		pos + Vector2(-radius - 2.0, 0.0), pos + Vector2(radius + 2.0, 0.0),
 		Color(color.r, color.g, color.b, 0.55), 1.0)
+	_draw_altitude_pips(pos + Vector2(radius + 3.0, 2.0), altitude, color)

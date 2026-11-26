@@ -1,8 +1,8 @@
 # Klaxxxon - Game and Technical Design Document
 
-**Version:** 0.4
-**Status:** Shipped v0.4.0; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
-**Date:** 2026-11-25
+**Version:** 0.5
+**Status:** Shipped v0.4.1; Phases 0-5R and Phase 7 complete, with manual Web sign-off and playtest tuning pending
+**Date:** 2026-11-26
 **Engine:** Godot 4.7.2 stable, GDScript, 2D renderer with axonometric look
 **Targets:** Linux, Windows, macOS; Web as a stretch goal
 
@@ -58,8 +58,8 @@ Keyboard is the reference scheme; gamepad actions are equivalent.
 
 | Action | Keyboard | Gamepad | Notes |
 | --- | --- | --- | --- |
-| Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press; buffered across auto-forward ticks |
-| Climb / dive | W / S or arrows | Stick up / down or D-pad | One altitude step per press |
+| Strafe left / right | A / D or arrows | Stick left / right or D-pad | One lane per press; held keys repeat every 6 ticks; buffered across auto-forward ticks |
+| Climb / dive | W / S or arrows | Stick up / down or D-pad | One altitude step per press; holding two axes steers diagonally (round-robin) |
 | Fire | Space or J | A (button 0) | Held for repeated shots |
 | Thrust / brake | E / Q | Shoulder buttons 10 / 9 | Forward/backward step, fuel cost |
 | Bomb | K | B (button 1) | Screen-clearing secondary |
@@ -70,7 +70,11 @@ Keyboard is the reference scheme; gamepad actions are equivalent.
 | Menu sector / music | L; Left / Right, `[` / `]`, M | D-pad / shoulders | Pick sector (1–3) and soundtrack (Auto + 8 scores) |
 | Menu screens | Enter, S, U | A, Y, X | Launch, Settings, SpacePort |
 
-All bindings feed an intent layer; no game rule reads a raw key directly.
+All bindings feed an intent layer; no game rule reads a raw key directly. Steering cadence is
+presentation-only: the first press steps immediately, held keys repeat every `MOVE_REPEAT_TICKS`
+(6) ticks, sub-frame taps are buffered (3 slots) so they never drop, and holding two axes
+alternates them round-robin for diagonal steering. The simulation still consumes exactly one
+integer action per tick.
 
 ## 6. Coordinate System and Projection
 
@@ -108,17 +112,23 @@ projects to `(96, -40)`: `x = (1+2)*32`, `y = (1-2)*16 - 24`.
 Painter order uses exact isometric voxel depth matching `project()`, sorted ascending (far to near):
 
 ```gdscript
+const DEPTH_ALTITUDE_WEIGHT := (2.0 * TILE_HALF_HEIGHT) / TILE_VERTICAL  # 4/3
+
 static func depth_key(cell: Vector3) -> float:
-    return (cell.x - cell.z) * 1.0 + cell.y * 1.0
+    return (cell.x - cell.z) * 1.0 + cell.y * DEPTH_ALTITUDE_WEIGHT
 ```
 
-Because `+z` moves up-right (farther away), `+x` moves down-right (nearer), and `+y` rises toward
-the camera, `(x - z) + y` strictly orders every topological 3D voxel overlap without letting lower
-ground blocks or far-left wall blocks jump in front of a higher airborne fighter. `BattlefieldView`
+The camera view ray of `project()` is `(TILE_VERTICAL, 2 * TILE_HALF_HEIGHT, -TILE_VERTICAL)`
+up to scale, so one altitude step must count as `4/3` lateral steps. Because `+z` moves up-right
+(farther away), `+x` moves down-right (nearer), and `+y` rises toward the camera, this exact ratio
+strictly orders every topological 3D voxel overlap without ties: an airborne fighter never shares
+a key with an adjacent ground block or high wall. `BattlefieldView`
 sorts individual `(x, y, z)` wall voxels, hazards, pickups, enemies, projectiles, and the player
 anchor in one list, painting everything up to the player at `z_index = 2`, letting `ShipView` paint
 at `z_index = 3`, and painting strictly nearer foreground occluders at `z_index = 4` with deep
-X-ray glass cutaway (`0.08` fill alpha) and a tactical locator ring when overlapped. Sorting is
+X-ray glass cutaway (`0.08` fill alpha) and a tactical locator ring when overlapped. The cutaway
+fade and ring trigger measure distance from the fighter to each foreground voxel's full
+screen-space cube rect (not just its center) so tall tower edges also fade. Sorting is
 stable when keys match.
 
 ## 7. Camera Behavior
@@ -263,6 +273,8 @@ Example layer for altitude 0:
 Parsing rules:
 
 - Rows run front to back; row index is `z`, and rows in a layer must have equal length.
+- Authored levels keep 2-column solid rims on a 16-wide grid, leaving 12 usable lanes for
+  navigation; spawn, goal, and internal route geometry are authored per level.
 - Layers are cross-validated so a solid wall is not hidden by an open layer.
 - Exactly one `P` is required; `X` cells are suggestions the director may relocate.
 - Unknown characters are rejected, not treated as open space.
@@ -290,7 +302,10 @@ Parsing rules:
 | VICTORY | Results | Restart, quit to menu |
 
 HUD shows score and multiplier, high score, shield, fuel, wave number, enemies left, event
-captions, and a compact lane/altitude radar. `HudView` and `RadarView` use dirty flags and
+captions, and a compact lane/altitude radar. Radar altitude is encoded by color **and** by a
+stack of 1–3 pips beside every blip and the player marker; in the world, the fighter carries a
+bright altitude drop-line with one pip per climbed step and a `LOW/MID/HIGH` badge at its ground
+reticle. `HudView` and `RadarView` use dirty flags and
 `HudModel` formatters (`score_text()`, `combo_text()`, `wave_text()`) to skip redundant label
 and draw updates on steady frames. Callouts are short and never obscure the trench center.
 Menus support keyboard, mouse, and gamepad with clearly outlined controls.

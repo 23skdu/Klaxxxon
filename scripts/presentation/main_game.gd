@@ -7,6 +7,11 @@ extends Node2D
 const FIXED_TICK: float = 1.0 / 60.0
 const MAX_FRAME_DELTA: float = 0.25
 const SHIP_SMOOTHING_RATE: float = 20.0
+## Held steering repeats every N ticks (10 cells/s) instead of every frame
+## (60 cells/s), which made the trench impossible to navigate precisely.
+const MOVE_REPEAT_TICKS: int = 6
+## Sub-frame taps captured in _unhandled_input so quick presses never drop.
+const MAX_BUFFERED_MOVES: int = 3
 
 const Session = preload("res://scripts/core/game_session.gd")
 const Movement = preload("res://scripts/core/grid_movement.gd")
@@ -41,7 +46,7 @@ const WAVE_CONFIG := {
 	"count": 5,
 	"interval": 1.4,
 	"types": ["scout", "scout", "gunner", "escort"],
-	"lanes": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+	"lanes": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
 	"altitudes": [0, 1, 2],
 	"depth": 5,
 	"speed": 3.0,
@@ -72,7 +77,10 @@ var _previous_visual: Vector3 = Vector3.ZERO
 var _current_visual: Vector3 = Vector3.ZERO
 var _display_cell: Vector3 = Vector3.ZERO
 var _tick_count: int = 0
-var _pending_action: int = Movement.Action.NONE
+var _move_repeat_countdown: int = 0
+var _steer_index: int = 0
+var _held_moves: Array[int] = []
+var _buffered_moves: Array[int] = []
 var _last_credit_award: int = 0
 var _soundtrack: SoundtrackDirector = null
 var _last_hud_snapshot: Dictionary = {}
@@ -146,6 +154,8 @@ func _exit_tree() -> void:
 	_sfx_cache.clear()
 	_last_hud_snapshot.clear()
 	_last_radar_cells.clear()
+	_buffered_moves.clear()
+	_held_moves.clear()
 	session = null
 	_soundtrack = null
 	space_port = null
@@ -189,6 +199,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("mine"):
 		session.drop_mine()
 		get_viewport().set_input_as_handled()
+	# Buffer discrete steering taps so presses shorter than a frame still move
+	# the ship exactly one cell; held keys are sampled per tick with a repeat
+	# cadence in _movement_action_for_tick().
+	for action_name in Intent.action_names():
+		var intent: int = Intent.from_action(action_name)
+		if Intent.is_movement(intent) and event.is_action_pressed(action_name):
+			if _buffered_moves.size() < MAX_BUFFERED_MOVES:
+				_buffered_moves.append(Intent.to_movement_action(intent))
 
 
 func _process(delta: float) -> void:
@@ -198,18 +216,18 @@ func _process(delta: float) -> void:
 	battlefield_view.update_effects(delta)
 	var visual: Vector3 = _display_cell
 	if not session.state.is_playing():
+		_buffered_moves.clear()
 		screen_overlay.set_score(
 			session.score.score, session.score.high_score, _last_credit_award)
 	else:
-		# Sample input once per frame so a stalled frame cannot move several cells.
-		# Movement assist, auto-forward and firing cooldown all live in GameSession.
-		_pending_action = _current_movement_action()
+		# Steering is sampled per tick with a deterministic repeat cadence and
+		# sub-frame tap buffering; movement assist, auto-forward and firing
+		# cooldown all live in GameSession.
 		var fire_held: bool = Input.is_action_pressed("fire")
 		_accumulator += minf(delta, MAX_FRAME_DELTA)
 		while _accumulator >= FIXED_TICK:
 			_accumulator -= FIXED_TICK
-			_step_once(_pending_action, fire_held)
-			_pending_action = Movement.Action.NONE
+			_step_once(fire_held)
 		var alpha: float = InterpolationLib.clamp_alpha(_accumulator / FIXED_TICK)
 		var target_cell: Vector3 = _previous_visual.lerp(_current_visual, alpha)
 		if settings.reduced_motion:
@@ -253,6 +271,9 @@ func _drain_events() -> void:
 			_handoff_level()
 		elif event_type == "run_end":
 			_last_credit_award = space_port.award_run(session.score.score)
+			# Natural death/victory must surface the results overlay; previously
+			# only pause/handoff called show_for, leaving a frozen trench.
+			screen_overlay.show_for(session.state.state)
 		elif event_type == "enemy_fire":
 			var payload: Dictionary = event.get("payload", {})
 			var from_cell: Vector3i = payload.get("cell", Vector3i.ZERO)
@@ -411,19 +432,48 @@ func _wave_config_for(level: LevelGrid) -> Dictionary:
 	return config
 
 
-func _step_once(action: int, fire_held: bool) -> void:
+func _step_once(fire_held: bool) -> void:
 	## Advance one deterministic core tick.  Auto-forward, firing cooldown and
 	## wave/enemy stepping are all owned by GameSession.
 	_previous_visual = _current_visual
-	session.step_tick(action, fire_held)
+	session.step_tick(_movement_action_for_tick(), fire_held)
 	_current_visual = _session_visual_cell()
 	_tick_count += 1
 
 
-func _current_movement_action() -> int:
-	## Read one movement action per frame; fire/bomb/mine are handled separately.
+func _held_movement_actions() -> Array[int]:
+	## Every steering action currently held, in stable action-name order.
+	var held: Array[int] = []
 	for action_name in Intent.action_names():
 		var intent: int = Intent.from_action(action_name)
 		if Intent.is_movement(intent) and Input.is_action_pressed(action_name):
-			return Intent.to_movement_action(intent)
-	return Movement.Action.NONE
+			held.append(Intent.to_movement_action(intent))
+	return held
+
+
+func _movement_action_for_tick() -> int:
+	## Resolve one steering action per tick: buffered taps first, then held keys
+	## with an immediate first step and a MOVE_REPEAT_TICKS repeat cadence.
+	## Holding two axes (e.g. right + climb) alternates them round-robin so the
+	## ship steers diagonally instead of dropping one axis entirely.
+	if not _buffered_moves.is_empty():
+		_held_moves = _held_movement_actions()
+		_move_repeat_countdown = MOVE_REPEAT_TICKS - 1
+		_steer_index = 0
+		return _buffered_moves.pop_front()
+	var held: Array[int] = _held_movement_actions()
+	if held.is_empty():
+		_held_moves = held
+		_move_repeat_countdown = 0
+		return Movement.Action.NONE
+	if held != _held_moves:
+		_held_moves = held
+		_move_repeat_countdown = MOVE_REPEAT_TICKS - 1
+		_steer_index = 0
+		return held[0]
+	if _move_repeat_countdown > 0:
+		_move_repeat_countdown -= 1
+		return Movement.Action.NONE
+	_move_repeat_countdown = MOVE_REPEAT_TICKS - 1
+	_steer_index = (_steer_index + 1) % held.size()
+	return held[_steer_index]

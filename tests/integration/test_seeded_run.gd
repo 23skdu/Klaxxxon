@@ -161,8 +161,10 @@ func test_presentation_helpers_support_result_flow() -> void:
 
 func test_battlefield_depth_orders_far_z_before_near_z() -> void:
 	## Regression: `+z` projects up-right (farther away), so wall voxels and
-	## entities with larger z must sort before nearer cells, and an airborne
-	## fighter must sort ahead of lower ground blocks and far-left walls.
+	## entities with larger z must sort before nearer cells.  With the exact
+	## camera-ray altitude weight (4/3), a farther ground block sorts behind
+	## the airborne fighter while a camera-nearer high wall sorts in front of
+	## it and is handled by the foreground X-ray cutaway instead of a wrong sort.
 	var session: GameSession = _session()
 	var battlefield: Node2D = load("res://scripts/presentation/battlefield_view.gd").new()
 	battlefield.set_level(session.grid)
@@ -176,9 +178,12 @@ func test_battlefield_depth_orders_far_z_before_near_z() -> void:
 	for i in range(items.size()):
 		if str(items[i]["kind"]) == "wall":
 			var wcell: Vector3i = items[i]["data"]["cell"]
-			if wcell == Vector3i(3, 2, 0) or wcell == Vector3i(5, 0, 0):
+			if wcell == Vector3i(8, 0, 3):
 				assert_true(i < player_index,
 					"wall %s must paint behind airborne fighter" % wcell)
+			elif wcell == Vector3i(6, 2, 2):
+				assert_true(i > player_index,
+					"high wall %s is camera-nearer and must cut away" % wcell)
 	battlefield.free()
 
 
