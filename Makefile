@@ -45,7 +45,7 @@ GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile playtest \
 	lint lint-gd lint-python lint-docs lint-workflows fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
-	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web verify-web \
+	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web verify-web smoke-linux \
 	clean clean-all
 
 # Default target
@@ -112,6 +112,7 @@ help:
 	@echo "  build-all         Export Web, Linux, Windows, and macOS builds"
 	@echo "  serve-web         Serve $(WEB_DIR) locally with COOP/COEP headers on :8080"
 	@echo "  verify-web        Headless Chrome smoke test of the Web build (scripts/web_verify.mjs)"
+	@echo "  smoke-linux       Launch the exported Linux build headless for 120 frames (no script errors)"
 	@echo ""
 	@echo "Cleanup:"
 	@echo "  clean             Remove exported build artifacts ($(BUILD_DIR)/ and builds/)"
@@ -376,6 +377,16 @@ build-linux: check-godot templates prep-build import
 	@mkdir -p "$(LINUX_DIR)"
 	"$(GODOT)" --headless --export-release "Linux" "$(LINUX_DIR)/Klaxxxon.x86_64"
 	@echo "Linux build exported to $(LINUX_DIR)/"
+
+smoke-linux: build-linux
+	@echo "Running Linux build smoke test (headless, 120 frames)..."
+	@tmp=$$(mktemp); \
+	"$(LINUX_DIR)/Klaxxxon.x86_64" --headless --quit-after 120 > "$$tmp" 2>&1; \
+	status=$$?; \
+	if [ $$status -ne 0 ]; then echo "smoke-linux: binary exited $$status"; cat "$$tmp"; rm -f "$$tmp"; exit $$status; fi; \
+	if grep -qi "SCRIPT ERROR" "$$tmp"; then echo "smoke-linux: script errors detected"; cat "$$tmp"; rm -f "$$tmp"; exit 1; fi; \
+	rm -f "$$tmp"; \
+	echo "smoke-linux: PASS (exit 0, no script errors)"
 
 build-windows: check-godot templates prep-build import
 	@mkdir -p "$(WINDOWS_DIR)"

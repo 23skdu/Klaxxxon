@@ -32,8 +32,8 @@ Estimates: `S` = days, `M` = one to two weeks, `L` = multiple weeks or parallel 
 | 4 | Levels & Hazards | ASCII levels, hazards, missile silos, pickups | M | Parser and level validation gates | Done |
 | 5 | Presentation & UX | Menus, HUD, audio, art, accessibility | L | UX and accessibility checklist | Done |
 | 5R | Runtime Integration | Wire tested core modules into the live run | M | Integration tests, no unwired core modules | Done |
-| 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress |
-| 6V | Verification Hardening | Replay input scripts, profiling, leak gate, manual Web check | M | Integration regression, perf and leak gates | In progress (manual Web check pending) |
+| 6 | Release Hardening | Desktop builds, Web stretch, polish | L | Release candidate gate | In progress (CI green; manual Web audio/gamepad + tuning pending) |
+| 6V | Verification Hardening | Replay input scripts, profiling, leak gate, manual Web check | M | Integration regression, perf and leak gates | In progress (manual audio/gamepad/restart/accessibility visual pending; build/serve/console/keyboard/settings + deployed artifact machine-verified) |
 | 7 | Performance, DoF & Smoothness | Sub-cell glide, DoF occlusion, pooling, static caching, frame gate | M | P95 < 16.67 ms, 0 leaks, 0 deadcode | Done |
 
 ## Completed Phases (0 through 5R, and Phase 7)
@@ -112,7 +112,9 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 ### Phase 6 acceptance criteria
 
 - `make check` and CI are green on the release commit.
-- Each desktop build launches and completes a full wave.
+- Each desktop build launches and completes a full wave (Linux launch verified via
+  `make smoke-linux`: 120 headless frames, exit 0, no script errors; wave completion is
+  covered by `make profile` Stage 1's dense seeded wave run).
 - No orphan, runtime memory-leak, dead-code, or coverage exceptions are present.
 - Web build passes a manual audio and input check.
 
@@ -125,9 +127,10 @@ notes, GitHub Pages deployment, and cold-clone CI verification — are verified 
 - [~] Complete manual Web audio, keyboard and gamepad verification in the target browser
   (checklist in `docs/web-verification.md`). The automated slice — `make verify-web` driving
   headless Chrome through build/serve headers, first-frame title art, a full keyboard session,
-  settings persistence across reload, and a clean console — passed 9/9 on 2026-11-26 and is
-  re-runnable on every export; still human-only: audio unlock, gamepad, result-overlay restart,
-  visual accessibility states
+  settings persistence across reload, and a clean console — passed 9/9 on 2026-11-26 locally
+  and against the deployed GitHub Pages artifact, and `make smoke-linux` proves the desktop
+  build launches; still human-only: audio unlock, gamepad, result-overlay restart, visual
+  accessibility states
 
 *(All automated Phase 6V tasks — `DifficultyTuner` runtime wiring, `test_session_hash_state_trace_is_deterministic`,
 `make profile` fixed-tick + rendered frame-time gate, `test_runtime_reachability.gd`, and tightened
@@ -308,6 +311,7 @@ visual accessibility states remain human-only (see `docs/web-verification.md`).
 | 2026-11-26 | Mark input handled before `change_scene_to_file()` in all eight transition handlers | Swapping scenes first left the viewport out of the tree, logging `!is_inside_tree()` on every Web transition |
 | 2026-11-26 | Automate the Web checklist with `make verify-web` (headless Chrome CDP harness) | Audio/gamepad still need a human, but build/serve, console, keyboard and settings persistence are machine-checkable on every export |
 | 2026-11-26 | Re-enable CI, add `workflow_dispatch`, and lint workflows with `actionlint` in `make lint` | CI had been `disabled_manually` since 11-23 and every run failed on `env` in a job name, so pushes only ran the Pages deploy while Phase 6 acceptance required green CI |
+| 2026-11-26 | Add `make smoke-linux` desktop launch gate | Exported Linux build runs 120 headless frames with exit 0 and no script errors; wave completion stays covered by `make profile` Stage 1 |
 
 ## Risk Register
 

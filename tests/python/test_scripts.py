@@ -1333,6 +1333,12 @@ class GameplayWiringTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", ci)
         self.assertIn("run: make check", ci)
 
+    def test_desktop_smoke_is_wired(self) -> None:
+        makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("smoke-linux:", makefile)
+        self.assertIn("quit-after 120", makefile)
+        self.assertIn("SCRIPT ERROR", makefile)
+
     def test_phase5_runtime_helpers_are_referenced(self) -> None:
         main_game = (REPO_ROOT / "scripts" / "presentation" / "main_game.gd").read_text(
             encoding="utf-8"

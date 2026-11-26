@@ -261,6 +261,9 @@ func _exit_tree() -> void:
 	if menu_music != null and is_instance_valid(menu_music):
 		menu_music.stop()
 		menu_music.stream = null
+		remove_child(menu_music)
+		menu_music.queue_free()
+	menu_music = null
 	settings = null
 	settings_store = null
 	soundtrack = null
