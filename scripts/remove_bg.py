@@ -8,6 +8,7 @@ transparent background.  Pixels whose channels are all within *tolerance* of
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -65,6 +66,20 @@ def remove_background(
     return True
 
 
+def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
+    """Fold '--color VALUE' into '--color=VALUE' so leading dashes in the value
+    survive argument parsing on every supported Python version."""
+    values = list(argv if argv is not None else sys.argv[1:])
+    normalized: list[str] = []
+    i = 0
+    while i < len(values):
+        if values[i] == "--color" and i + 1 < len(values):
+            normalized.append(f"--color={values[i + 1]}")
+            i += 2
+        else:
+            normalized.append(values[i])
+            i += 1
+    return normalized
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line background remover and return an exit code."""
     parser = argparse.ArgumentParser(
@@ -85,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=DEFAULT_TOLERANCE,
         help="maximum per-channel delta to remove (default: %(default)s)",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_normalize_argv(argv))
 
     color = _parse_color(args.color)
     remove_background(args.input, args.output, color, args.tolerance)
