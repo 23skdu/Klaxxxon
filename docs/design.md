@@ -643,7 +643,10 @@ rules, collisions, and `ReplayHash` values remain strictly driven by integer gri
 - `make profile` runs Stage 1 fixed-tick 250 ms stall determinism plus Stage 2 live rendered
   frame profiling gated at P95 < 16.67 ms.
 - `make playtest` runs `scripts/playtest_telemetry.gd`: seeded rush/combat bots across all three
-  levels for difficulty and fuel-economy tuning data.
+  levels for difficulty and fuel-economy tuning data. The combat bot predicts shot crossings
+  against the player's hit box (matching `CollisionLib.swept_hit`) and refuses to steer into a
+  cell an incoming shot will cross, so its win rate measures the difficulty curve rather than
+  its own clumsiness.
 - `make verify-web` runs `scripts/web_verify.mjs`: serves the Web export with COOP/COEP headers,
   boots it in headless Chrome over the DevTools protocol, drives a real keyboard session, and
   asserts first-frame title art, a clean console, and `settings.cfg` persistence across reload

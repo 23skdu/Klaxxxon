@@ -89,16 +89,21 @@ Individual tasks for Phases 0, 1, 2, 3, 4, 5, 5R, and 7 have been verified as co
 ### Phase 6 active tasks
 
 - [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
-  wired into `spawn_wave()`; `make playtest` now drives seeded bots — **rush** and **combat**
+  wired into `spawn_wave()`; `make playtest` drives seeded bots — **rush** and **combat**
   profiles across all three levels — and reports victory rate, fuel floor/end, damage causes
-  and wave clears). First tuning pass applied from telemetry: wave progression bug fixed,
-  `FUEL_RECOVERY_PERIOD` 10 → 30 (6 → 2 fuel/s so thrust spends a real budget),
-  `ENEMY_SHOT_SPEED` 10 → 7 (dodge window ≈ 0.5 s), wave drift `3.0` → `1.2` cells/s
-  (engagement window now exceeds the 2 s fire interval instead of enemies being culled
-  untouched). Rush profile: 12/12 victories, fuel floor 95. Combat profile: enemies now
-  actually engage (≈ 4 aimed hits/run) but a naive stationary bot still loses — the next
-  iteration needs a smarter dodge bot or a `base_fire_interval` tweak before calling the
-  curve tuned; extended human playtest telemetry remains the acceptance gate
+  and wave clears).
+
+  **Pass 1 (v0.4.1):** wave progression bug fixed; `FUEL_RECOVERY_PERIOD` 10 → 30 (6 → 2 fuel/s
+  so thrust spends a real budget), `ENEMY_SHOT_SPEED` 10 → 7 (dodge window ≈ 0.5 s), wave drift
+  `3.0` → `1.2` cells/s (engagement window now exceeds the 2 s fire interval instead of enemies
+  being culled untouched).
+  **Pass 2 (2026-11-26):** the combat bot gained predictive dodging — exact line-versus-player-box
+  crossing prediction matching `CollisionLib.swept_hit`, with a cell-score penalty for any cell a
+  shot will cross. Combat went from 0/36 to **33/36 victories** (rush stays 36/36), damage fell
+  from ≈ 45 to ≤ 19 hits per 12 runs, and every wave now gets fought. Difficulty reads as
+  winnable-but-not-trivial for a competent pilot. **Fuel is still non-binding** (floor 95–97 of
+  100 in every profile), so the remaining lever is thrust cost / recovery rather than enemy
+  pressure; extended human playtest telemetry remains the acceptance gate
 
 *(All other Phase 6 tasks — desktop/Web exports for `v0.3.0` (`linux-x86_64`, `macos-universal`,
 `web`, `windows-x86_64`, and `SHA256SUMS`), crash-safe `SaveDataStore` / `SettingsStore`, release
@@ -261,7 +266,9 @@ visual accessibility states remain human-only (see `docs/web-verification.md`).
 - Manual Web audio, gamepad, result-overlay restart and visual accessibility sign-off in
   `docs/web-verification.md` (P0; the build/serve, console, keyboard and settings-persistence
   slices are now machine-verified by `make verify-web`).
-- Extended playtest tuning for `DifficultyTuner` and fuel economy (P1).
+- Extended playtest tuning for `DifficultyTuner` and fuel economy (P1): two bot-driven passes
+  are recorded in Phase 6 (difficulty now winnable at 33/36 combat victories); fuel remains
+  non-binding, so the next data point must come from human play.
 
 ## Decision Log
 

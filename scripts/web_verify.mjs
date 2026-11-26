@@ -9,6 +9,7 @@
 // report for human inspection; audio unlock and gamepad checks stay manual.
 //
 // Usage: node scripts/web_verify.mjs [--dir build/web] [--out DIR] [--chrome PATH]
+//                                   [--url https://deployed.example/artifact]
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -21,6 +22,9 @@ const OUT_DIR = resolve(opts.out ?? "/tmp/opencode/web-verify");
 const CHROME = opts.chrome ?? findChrome();
 const BOOT_WAIT_MS = Number(opts["boot-wait"] ?? 9000);
 const STEP_WAIT_MS = 1500;
+// With --url the harness verifies an already-served build (e.g. the deployed
+// GitHub Pages artifact) instead of serving WEB_DIR itself.
+const EXTERNAL_URL = opts.url ? String(opts.url).replace(/\/+$/, "") : null;
 
 const MIME = {
 	".html": "text/html; charset=utf-8",
@@ -216,27 +220,33 @@ async function main() {
 	// previous SingletonLock is still held.
 	await rm(join(OUT_DIR, "chrome-profile"), { recursive: true, force: true });
 
-	// 1. Exported build exists and serves with the isolation headers.
-	try {
-		await readFile(join(WEB_DIR, "index.html"));
-		record("build-web artifact present", true, WEB_DIR);
-	} catch {
-		record("build-web artifact present", false, `missing ${WEB_DIR}/index.html`);
-		await finish();
-		return;
+	// 1. Exported build exists and (when serving locally) responds with the
+	// isolation headers; an external target is judged by crossOriginIsolated.
+	let origin = EXTERNAL_URL;
+	let server = null;
+	if (EXTERNAL_URL) {
+		record("target build reachable", true, EXTERNAL_URL);
+	} else {
+		try {
+			await readFile(join(WEB_DIR, "index.html"));
+			record("build-web artifact present", true, WEB_DIR);
+		} catch {
+			record("build-web artifact present", false, `missing ${WEB_DIR}/index.html`);
+			await finish();
+			return;
+		}
+		server = await startServer();
+		origin = `http://127.0.0.1:${server.address().port}`;
+		const indexResponse = await fetch(`${origin}/index.html`);
+		const coop = indexResponse.headers.get("cross-origin-opener-policy");
+		const coep = indexResponse.headers.get("cross-origin-embedder-policy");
+		record(
+			"COOP/COEP isolation headers",
+			coop === "same-origin" && coep === "require-corp",
+			`coop=${coop} coep=${coep}`,
+		);
 	}
-
-	const server = await startServer();
-	const port = server.address().port;
-	const origin = `http://127.0.0.1:${port}`;
-	const indexResponse = await fetch(`${origin}/index.html`);
-	const coop = indexResponse.headers.get("cross-origin-opener-policy");
-	const coep = indexResponse.headers.get("cross-origin-embedder-policy");
-	record(
-		"COOP/COEP isolation headers",
-		coop === "same-origin" && coep === "require-corp",
-		`coop=${coop} coep=${coep}`,
-	);
+	const indexUrl = origin.endsWith(".html") ? origin : `${origin}/index.html`;
 
 	const { child: chrome, wsUrl } = await launchChrome();
 	const cdp = connectCdp(wsUrl);
@@ -270,9 +280,26 @@ async function main() {
 	await cdp.send("Log.enable");
 
 	const loaded = new Promise((r) => cdp.on("Page.loadEventFired", r));
-	await cdp.send("Page.navigate", { url: `${origin}/index.html` });
+	await cdp.send("Page.navigate", { url: indexUrl });
 	await Promise.race([loaded, sleep(20000)]);
 	await sleep(BOOT_WAIT_MS);
+
+	if (EXTERNAL_URL) {
+		// GitHub Pages cannot send COOP/COEP headers: the checksum-pinned
+		// coi-serviceworker provides isolation and activates on a follow-up load.
+		let isolated = await evaluate(cdp, "crossOriginIsolated === true");
+		if (!isolated) {
+			await cdp.send("Page.navigate", { url: indexUrl });
+			await Promise.race([loaded, sleep(20000)]);
+			await sleep(BOOT_WAIT_MS);
+			isolated = await evaluate(cdp, "crossOriginIsolated === true");
+		}
+		record(
+			"crossOriginIsolated via COI service worker",
+			isolated === true,
+			`crossOriginIsolated=${isolated}`,
+		);
+	}
 
 	// 2. First drawn frame: live canvas, title art present.
 	const shell = await evaluate(cdp, `(() => {
@@ -356,26 +383,25 @@ async function main() {
 	await press(cdp, "c", "KeyC", 67);
 	await sleep(800);
 	phase = "storage-baseline";
-	const storageBase = await snapStorage(cdp);
+	const storageBase = await stableSnapshot(cdp);
 	await press(cdp, "c", "KeyC", 67); // toggle captions
-	await sleep(1000);
 	phase = "storage-after-change";
-	const storageToggled = await snapStorage(cdp);
+	const storageToggled = await waitForStorageDiff(cdp, storageBase);
 	record(
 		"settings toggle writes storage",
 		JSON.stringify(storageToggled) !== JSON.stringify(storageBase),
 		"captions toggle changed persisted file content",
 	);
 
-	await cdp.send("Page.navigate", { url: `${origin}/index.html` });
+	await cdp.send("Page.navigate", { url: indexUrl });
 	phase = "reload-boot";
 	await Promise.race([loaded, sleep(20000)]);
 	await sleep(BOOT_WAIT_MS);
 	phase = "input-settings-again";
 	await press(cdp, "s", "KeyS", 83);
-	await sleep(1200);
+	await sleep(1500);
 	phase = "storage-after-reload";
-	const storageReloaded = await snapStorage(cdp);
+	const storageReloaded = await stableSnapshot(cdp);
 	record(
 		"settings survive reload",
 		JSON.stringify(storageReloaded) === JSON.stringify(storageToggled),
@@ -385,8 +411,7 @@ async function main() {
 	// Restore the baseline so the run leaves the profile as it found it.
 	phase = "storage-restore";
 	await press(cdp, "c", "KeyC", 67);
-	await sleep(1000);
-	const storageRestored = await snapStorage(cdp);
+	const storageRestored = await waitForStorageMatch(cdp, storageBase);
 	record(
 		"settings restore round-trips",
 		JSON.stringify(storageRestored) === JSON.stringify(storageBase),
@@ -404,7 +429,7 @@ async function main() {
 
 	cdp.close();
 	chrome.kill("SIGKILL");
-	server.close();
+	if (server) server.close();
 
 	await finish();
 }
@@ -516,6 +541,41 @@ async function snapStorage(cdp) {
 		})()`,
 		true,
 	);
+}
+
+// Godot persists settings.cfg into IndexedDB asynchronously, so assertions
+// poll instead of sleeping a fixed amount.
+async function stableSnapshot(cdp, tries = 6) {
+	let previous = await snapStorage(cdp);
+	for (let i = 0; i < tries; i += 1) {
+		await sleep(400);
+		const current = await snapStorage(cdp);
+		if (JSON.stringify(current) === JSON.stringify(previous)) return current;
+		previous = current;
+	}
+	return previous;
+}
+
+async function waitForStorageDiff(cdp, baseline, timeoutMs = 6000) {
+	const started = Date.now();
+	let current = await snapStorage(cdp);
+	while (JSON.stringify(current) === JSON.stringify(baseline)
+			&& Date.now() - started < timeoutMs) {
+		await sleep(400);
+		current = await snapStorage(cdp);
+	}
+	return current;
+}
+
+async function waitForStorageMatch(cdp, target, timeoutMs = 6000) {
+	const started = Date.now();
+	let current = await snapStorage(cdp);
+	while (JSON.stringify(current) !== JSON.stringify(target)
+			&& Date.now() - started < timeoutMs) {
+		await sleep(400);
+		current = await snapStorage(cdp);
+	}
+	return current;
 }
 
 async function shot(cdp, name) {

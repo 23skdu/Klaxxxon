@@ -14,6 +14,10 @@ const Movement = preload("res://scripts/core/grid_movement.gd")
 
 const SEEDS: Array[int] = [11, 23, 37, 41, 59, 67, 79, 83, 97, 101, 113, 127]
 const MAX_TICKS: int = 60 * 150
+## Seconds of shot travel the bot plans its dodge against.
+const DODGE_LOOKAHEAD: float = 0.5
+## Half-extent of the predicted hit test: the core's 0.7 player box plus margin.
+const DODGE_HALF_EXTENT: float = 0.5
 ## Bot profiles: "rush" heads for the goal immediately; "combat" clears every
 ## wave first and spends fuel on thrust, exercising the fuel economy honestly.
 const PROFILES: Array[String] = ["rush", "combat"]
@@ -175,26 +179,54 @@ func _waves_done(session: GameSession) -> bool:
 
 
 func _dodge_action(session: GameSession, pos: Vector3i) -> int:
-	## Sidestep when an aimed enemy shot is closing on our lane and altitude.
-	var threatened: bool = false
+	## Predictive sidestep: when an incoming shot will cross our cell inside the
+	## lookahead window, step to the first adjacent cell it will not cross.
+	if not _shot_threatens(session, pos, DODGE_LOOKAHEAD):
+		return Movement.Action.NONE
+	var dims: Vector3i = session.grid.dimensions()
+	for i in range(STEER_ACTIONS.size()):
+		var candidate: Vector3i = pos + STEER_DELTAS[i]
+		if candidate.x < 0 or candidate.x >= dims.x or candidate.y < 0 \
+				or candidate.y >= dims.y or candidate.z < 0 or candidate.z >= dims.z:
+			continue
+		if session.grid.is_blocked(candidate):
+			continue
+		if not _shot_threatens(session, candidate, DODGE_LOOKAHEAD):
+			return STEER_ACTIONS[i]
+	return Movement.Action.NONE
+
+
+func _shot_threatens(session: GameSession, cell: Vector3i, horizon: float) -> bool:
+	## Straight-line prediction matching the core's hit test: an enemy shot
+	## threatens `cell` when its path enters the 0.7 player box (plus a small
+	## safety margin) at any time inside the lookahead window.
 	for shot in session.enemy_projectiles:
 		if not shot.active or shot.velocity.z >= 0.0:
 			continue
-		var gap: float = shot.position.z - float(pos.z)
-		if gap > 0.0 and gap <= 2.5 \
-				and absf(shot.position.x - float(pos.x)) < 0.75 \
-				and absf(shot.position.y - float(pos.y)) < 0.75:
-			threatened = true
-			break
-	if not threatened:
-		return Movement.Action.NONE
-	var dims: Vector3i = session.grid.dimensions()
-	for delta in [Vector3i(-1, 0, 0), Vector3i(1, 0, 0)]:
-		var candidate: Vector3i = pos + delta
-		if candidate.x >= 0 and candidate.x < dims.x \
-				and not session.grid.is_blocked(candidate):
-			return Movement.Action.LEFT if delta.x < 0 else Movement.Action.RIGHT
-	return Movement.Action.NONE
+		var entry: float = 0.0
+		var exit: float = horizon
+		var viable: bool = true
+		for axis in range(3):
+			var coord: float = float(cell[axis])
+			var origin: float = shot.position[axis]
+			var speed: float = shot.velocity[axis]
+			var low: float = coord - DODGE_HALF_EXTENT
+			var high: float = coord + DODGE_HALF_EXTENT
+			if absf(speed) < 0.0001:
+				if origin < low or origin > high:
+					viable = false
+					break
+				continue
+			var t0: float = (low - origin) / speed
+			var t1: float = (high - origin) / speed
+			entry = maxf(entry, minf(t0, t1))
+			exit = minf(exit, maxf(t0, t1))
+			if entry > exit:
+				viable = false
+				break
+		if viable and exit >= 0.0:
+			return true
+	return false
 
 
 func _cell_score(session: GameSession, cell: Vector3i, profile: String) -> int:
@@ -219,6 +251,9 @@ func _cell_score(session: GameSession, cell: Vector3i, profile: String) -> int:
 	for enemy in session.enemies.enemies:
 		if enemy.alive and enemy.cell == ahead:
 			score -= 20
+	# Never steer into a cell an incoming shot will cross.
+	if _shot_threatens(session, cell, DODGE_LOOKAHEAD):
+		score -= 150
 	# Goal-seeking bias so telemetry covers full runs, not just survival.
 	# Combat profile holds the trench until every wave is cleared.
 	var waves_done: bool = session.waves.is_wave_complete() \

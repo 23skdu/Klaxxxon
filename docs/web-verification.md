@@ -69,4 +69,4 @@ Record the browser, OS and gamepad model here when the checklist passes, then ti
 Phase 6V roadmap box. Until then 6V remains "in progress (manual Web check pending)".
 
 Automated slice sign-off: headless Chrome 158 on Ubuntu 26.04, `make verify-web` 9/9 on
-2026-11-26 against the `4b6511f` Web export.
+2026-11-26 against the `137264d` Web export.
