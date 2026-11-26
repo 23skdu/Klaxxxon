@@ -58,6 +58,7 @@ func load_data() -> Dictionary:
 func save_data(data: Dictionary) -> bool:
 	if not data is Dictionary:
 		return false
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var payload: Dictionary = data.duplicate(true)
 	payload["_version"] = version
 	# write temp

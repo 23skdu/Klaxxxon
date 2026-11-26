@@ -35,6 +35,7 @@ func load_settings() -> Dictionary:
 
 func save_settings(settings: Dictionary) -> bool:
 	## Write through a temp file so a crash cannot leave a half-written config.
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		return false
