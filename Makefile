@@ -42,7 +42,7 @@ PYTHON_SCRIPTS := scripts/check_bg.py scripts/remove_bg.py scripts/check_coverag
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
-	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile \
+	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python profile playtest \
 	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-orphans check-leaks check-layout deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-android build-ios build-all serve-web \
 	clean clean-all
@@ -78,6 +78,7 @@ help:
 	@echo "  test-scripts      Run unified test script (scripts/run_tests.sh)"
 	@echo "  test-python       Run Python utility unit and fuzz tests (tests/python)"
 	@echo "  profile           Profile fixed-tick stability incl. a 250 ms stall (scripts/profile_fixed_tick.gd)"
+	@echo "  playtest          Seeded bot playtest telemetry for difficulty/fuel tuning (scripts/playtest_telemetry.gd)"
 	@echo "  check-orphans     Run the GUT suite with the post-run orphan guard (fails on any orphan)"
 	@echo "  check-leaks       Cycle every scene and fail on orphan/ObjectDB/resource leaks (scripts/check_leaks.gd)"
 	@echo ""
@@ -231,6 +232,9 @@ test-python:
 
 profile: check-godot
 	"$(GODOT)" --headless -s scripts/profile_fixed_tick.gd
+
+playtest: check-godot
+	"$(GODOT)" --headless -s scripts/playtest_telemetry.gd
 
 # ==============================================================================
 # Linting & Verification

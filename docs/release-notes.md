@@ -28,6 +28,11 @@ steering, a wider navigable field, and the missing end-of-run results overlay.
 - **Verification:** full GUT suite green (390 tests), 100% core API / fuzz-reach / Python
   coverage, zero orphans, zero leaks, zero deadcode, and live Godot captures inspected for
   cruise, high-altitude, cutaway, and game-over states.
+- **Seeded playtest telemetry & first tuning pass:** added `make playtest`
+  (`scripts/playtest_telemetry.gd`) driving deterministic rush/combat bots through all three
+  levels. Telemetry exposed and locked a wave-progression bug (clear bonus re-awarded every
+  tick, waves never advanced) and drove the first tuning pass: fuel recovery 6 → 2/s,
+  enemy shot speed 10 → 7 cells/s, wave drift 3.0 → 1.2 cells/s.
 
 ### 0.4.1 known limitations
 

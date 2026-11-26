@@ -535,6 +535,32 @@ func test_wave_clear_ends_run() -> void:
 	assert_eq(session.score.score, 150)
 
 
+func test_wave_clear_advances_to_next_wave() -> void:
+	## Regression: clearing wave 0 of a multi-wave run must start wave 1 exactly
+	## once; previously the clear bonus re-awarded every tick and waves never
+	## progressed (found by seeded playtest telemetry).
+	var session: GameSession = _playing_session()
+	session.spawn_wave({
+		"count": 1, "interval": 0.5, "types": ["scout"],
+		"lanes": [2], "altitudes": [1], "total_waves": 2, "clear_bonus": 50,
+	}, 0)
+	session.update_wave(0.5)
+	session.kill_enemy(Vector3i(2, 1, 0))
+	session.update_wave(0.1)
+	assert_eq(session.waves.wave_index, 1)
+	assert_eq(session.state.state, GameStateMachine.State.PLAYING)
+	var clears: int = 0
+	for ev in session.drain_events():
+		if str(ev.get("type", "")) == "wave_clear":
+			clears += 1
+	assert_eq(clears, 1)
+	var score_after_clear: int = session.score.score
+	for _i in range(30):
+		session.update_wave(0.1)
+	assert_eq(session.score.score, score_after_clear)
+	assert_eq(session.waves.wave_index, 1)
+
+
 func test_volcano_erupts_lava_spout() -> void:
 	var session: GameSession = Session.new(null, Rng.new(12))
 	session.begin_run()

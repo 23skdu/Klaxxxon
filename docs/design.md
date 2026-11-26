@@ -187,6 +187,8 @@ allocated instances across steady-state frames, resetting all fields on reuse.
 - Scouts die in one hit; armored enemies and space-birds need two or more.
 - Enemy shots aim at the player's cell when fired (single, burst, spread, sweep, dive) and then
   follow a fixed vector; silo missiles launch straight up along `+y` from ground silos (`y = 0`).
+  Tuned shot speed: 7 cells/s (`ENEMY_SHOT_SPEED`), giving a readable ≈ 0.5 s dodge window at
+  engagement range (playtest telemetry, v0.4.1).
 - Fire rate uses a deterministic tick cooldown (`FIRE_COOLDOWN_TICKS`, or `RAPID_FIRE_COOLDOWN_TICKS`
   while rapid-fire is active), keeping cadence frame-rate independent.
 - Projectiles recycle to `_projectile_pool` on hit, TTL expiry, or level handoff.
@@ -208,7 +210,9 @@ allocated instances across steady-state frames, resetting all fields on reuse.
 `ShipResources` owns budgets and transitions:
 
 - Fuel is finite; forward motion drains a fixed amount per cell, boost drains more.
-  Climbing and firing may carry a smaller cost.
+  Climbing and firing may carry a smaller cost. Periodic recovery is 1 fuel per 30 ticks
+  (2 fuel/s, `FUEL_RECOVERY_PERIOD`), so sustained thrust spends a real budget
+  (playtest telemetry, v0.4.1).
 - At zero fuel, speed drops to a drift. Fuel pickups restore a capped amount.
 - Shield absorbs damage; each unblocked hit removes points, and zero emits `DIE`.
 - After a hit, an invulnerability window measured in ticks is handled entirely in logic.
@@ -238,9 +242,13 @@ collision before a full encounter is authored.
   hazard and pickup directives.
 - Spawns are scheduled in ticks. `SeededRng` selects only among declared options.
 - Lane and altitude choices are validated against `LevelGrid` geometry.
-- A wave is clear when all spawns happened and no enemies remain.
-- Clearing grants a bonus and advances; the last wave emits `WIN`.
+- A wave is clear when all spawns happened and no enemies remain.  Clearing grants a bonus
+  and advances to the next authored wave (re-scheduled from the stored wave config); the
+  final wave emits `WIN`.
 - Identical seed, config, and tick sequence yield identical waves.
+- Tuned wave drift is 1.2 cells/s so the engagement window exceeds the 2 s enemy fire
+  interval; enemies are fought, not culled untouched behind the ship (playtest telemetry,
+  v0.4.1).
 
 ## 15. Level Structure and ASCII Levels
 

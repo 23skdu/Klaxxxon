@@ -88,8 +88,17 @@ Individual tasks for Phases 0, 1, 2, 3, 4, 5, 5R, and 7 have been verified as co
 
 ### Phase 6 active tasks
 
-- [-] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
-  wired into `spawn_wave()`; further tuning awaits extended human playtest telemetry)
+- [~] Tune difficulty curves and fuel economy with playtest data (`DifficultyTuner.scale_for()` is
+  wired into `spawn_wave()`; `make playtest` now drives seeded bots — **rush** and **combat**
+  profiles across all three levels — and reports victory rate, fuel floor/end, damage causes
+  and wave clears). First tuning pass applied from telemetry: wave progression bug fixed,
+  `FUEL_RECOVERY_PERIOD` 10 → 30 (6 → 2 fuel/s so thrust spends a real budget),
+  `ENEMY_SHOT_SPEED` 10 → 7 (dodge window ≈ 0.5 s), wave drift `3.0` → `1.2` cells/s
+  (engagement window now exceeds the 2 s fire interval instead of enemies being culled
+  untouched). Rush profile: 12/12 victories, fuel floor 95. Combat profile: enemies now
+  actually engage (≈ 4 aimed hits/run) but a naive stationary bot still loses — the next
+  iteration needs a smarter dodge bot or a `base_fire_interval` tweak before calling the
+  curve tuned; extended human playtest telemetry remains the acceptance gate
 
 *(All other Phase 6 tasks — desktop/Web exports for `v0.3.0` (`linux-x86_64`, `macos-universal`,
 `web`, `windows-x86_64`, and `SHA256SUMS`), crash-safe `SaveDataStore` / `SettingsStore`, release
@@ -205,11 +214,16 @@ live build; all five are fixed in v0.4.1 and verified by tests plus live Godot c
   fighter to each voxel's *center*, so tall/wide towers whose edges overlapped the fighter
   stayed opaque. Fade and locator-ring triggers now use the distance to the voxel's full
   screen-space cube rect.
-- **Broken height visualizations (design §2/§17 gap):** the player had no altitude readout at
+- **Fixed height visualizations (design §2/§17 gap):** the player had no altitude readout at
   all and the generic drop-line was nearly invisible; radar altitude was color-only, violating
   the shape-coding pillar. Added a bright player altitude drop-line with one pip per climbed
   step and a `LOW/MID/HIGH` badge at the ground reticle, strengthened entity tethers, and added
   1–3 altitude pips to every radar blip and to the radar player marker.
+- **Wave progression was broken (playtest telemetry find):** `update_wave()` awarded the clear
+  bonus but never started the next wave, so multi-wave runs re-awarded 250 points every tick
+  (8,562 "clears" in a seeded bot run) and never ended. `spawn_wave()` now advances
+  `wave_index + 1` from the stored `wave_config`; `test_wave_clear_advances_to_next_wave`
+  locks the behavior.
 - **Controls too twitchy and single-axis (design §5/§9 gap):** held steering moved one cell
   *per frame* (60 cells/s) and only the alphabetically-first held action was read, so diagonal
   steering was impossible and sub-frame taps could drop. Steering now samples per tick with an

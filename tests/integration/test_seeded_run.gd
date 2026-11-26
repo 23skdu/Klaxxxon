@@ -58,17 +58,23 @@ func test_seeded_run_advances_every_subsystem() -> void:
 		Movement.Action.FORWARD, Movement.Action.NONE, Movement.Action.ASCEND,
 		Movement.Action.NONE, Movement.Action.LEFT,
 	]
+	var spawns: int = 0
 	for step in range(320):
 		session.step_tick(actions[step % actions.size()], step % 6 == 0)
 		if step == 120:
 			session.drop_bomb()
 		if step == 160:
 			session.drop_mine()
+		# Count spawn events across the run: `snapshot.spawned` resets when a
+		# cleared wave advances to the next one.
+		for event in session.drain_events():
+			if str(event.get("type", "")) == "spawn":
+				spawns += 1
 	session.drain_events()
 	var snapshot: Dictionary = session.snapshot()
 	assert_true(int(snapshot["tick"]) > 0)
 	assert_true(int(snapshot["wave"]) >= 0)
-	assert_true(int(snapshot["spawned"]) > 0)
+	assert_true(spawns > 0)
 	assert_true(snapshot.has("hazards"))
 	assert_true(snapshot.has("pickups"))
 	assert_true(snapshot.has("space"))

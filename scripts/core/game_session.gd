@@ -10,7 +10,7 @@ const MAX_PROJECTILES: int = 8
 const SHOT_SPEED: float = 24.0
 const SHOT_TTL: float = 3.0
 const DEFAULT_DELTA: float = 1.0 / 60.0
-const FUEL_RECOVERY_PERIOD: int = 10
+const FUEL_RECOVERY_PERIOD: int = 30
 const FUEL_RECOVERY_AMOUNT: int = 1
 const UPGRADE_FUEL_PER_LEVEL: int = 20
 const UPGRADE_MAX_FUEL: int = 3
@@ -24,7 +24,7 @@ const FIRE_COOLDOWN_TICKS: int = 8
 const RAPID_FIRE_COOLDOWN_TICKS: int = 3
 const RAPID_FIRE_SECONDS: float = 8.0
 const NO_DAMAGE_BONUS: int = 500
-const ENEMY_SHOT_SPEED: float = 10.0
+const ENEMY_SHOT_SPEED: float = 7.0
 const ENEMY_SHOT_TTL: float = 4.0
 const SILO_MISSILE_SPEED: float = 3.2
 const SILO_MISSILE_TTL: float = 2.0
@@ -80,6 +80,7 @@ var wave_spawns: int = 0
 var tick_counter: int = 0
 var total_waves: int = 1
 var wave_clear_bonus: int = 250
+var wave_config: Dictionary = {}
 var auto_forward_interval: int = AUTO_FORWARD_TICKS
 var assist_speed_setting: float = 1.0
 var fire_cooldown: int = 0
@@ -503,6 +504,7 @@ func spawn_wave(config: Dictionary, index: int = 0) -> void:
 		config.get("fire_interval", scaled["fire_interval"]))
 	waves.set_spawn_mask(_blocked_spawn_cells())
 	waves.start_wave(tuned, index)
+	wave_config = config.duplicate(true)
 	total_waves = maxi(int(config.get("total_waves", 1)), 1)
 	wave_clear_bonus = maxi(int(config.get("clear_bonus", 250)), 0)
 	events.emit("wave_start", {"wave": index, "difficulty": scaled})
@@ -562,6 +564,10 @@ func update_wave(delta: float) -> Array[Dictionary]:
 		events.emit("wave_clear", {"wave": waves.wave_index, "bonus": wave_clear_bonus})
 		if waves.wave_index + 1 >= total_waves:
 			end_run(true)
+		else:
+			# Advance to the next authored wave; without this the clear bonus
+			# re-awarded every tick and the run never progressed (playtest find).
+			spawn_wave(wave_config, waves.wave_index + 1)
 	return fire_events
 
 

@@ -49,7 +49,7 @@ const WAVE_CONFIG := {
 	"lanes": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
 	"altitudes": [0, 1, 2],
 	"depth": 5,
-	"speed": 3.0,
+	"speed": 1.2,
 	"total_waves": 2,
 	"clear_bonus": 250,
 }
