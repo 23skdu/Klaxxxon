@@ -1,56 +1,41 @@
 name: Publish Web Build
-
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
+  workflow_dispatch: null
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: github-pages
   cancel-in-progress: false
-
 jobs:
   build:
     name: Verify and export web build
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Setup Godot 4.7.2
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.7.2
-          use-dotnet: false
-
-      - name: Install GUT
-        run: make deps
-
-      - name: Generate build info
-        run: make build-info
-
-      - name: Import resources
-        run: make import
-
-      - name: Build web export
-        run: make build-web
-
-      - name: Prepare site
-        run: touch build/web/.nojekyll
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: build/web
-
+    - name: Check out source
+      uses: actions/checkout@v7
+    - name: Setup Godot 4.7.2
+      uses: chickensoft-games/setup-godot@v2
+      with:
+        version: 4.7.2
+        use-dotnet: false
+    - name: Install GUT
+      run: make deps
+    - name: Generate build info
+      run: make build-info
+    - name: Import resources
+      run: make import
+    - name: Build web export
+      run: make build-web
+    - name: Prepare site
+      run: touch build/web/.nojekyll
+    - name: Configure GitHub Pages
+      uses: actions/configure-pages@v6
+    - name: Upload Pages artifact
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: build/web
   deploy:
     name: Deploy to GitHub Pages
     needs: build
@@ -59,6 +44,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy Pages artifact
-        id: deployment
-        uses: actions/deploy-pages@v5
+    - name: Deploy Pages artifact
+      id: deployment
+      uses: actions/deploy-pages@v5
