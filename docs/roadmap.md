@@ -1,5 +1,8 @@
 # Klaxxxon - Implementation Roadmap
 
+This project is released under the [Unlicense](https://unlicense.org).
+
+
 **Version:** 0.7
 **Status:** Living plan, updated 2026-11-26 for v0.4.2 (release hardening: CI, Web verification, desktop smoke, tuning telemetry)
 **Owner:** TBD
